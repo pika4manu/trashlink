@@ -12,7 +12,7 @@ Bug reports, translations, documentation and code are welcome.
 2. A feature is complete with database, API, rights, interface, translations, tests and documentation. Say openly what is missing.
 3. Every request of the API declares who may use it. The tests fail otherwise.
 4. Do not copy code from Airlink V1, Pterodactyl, Pelican or their forks.
-5. Run the checks from the setup page. CI runs the same ones.
+5. Run the checks from the setup page. A maintainer can start all tests on GitHub under Actions, CI.
 
 By contributing you agree that your work is published under the [MIT licence](LICENSE).
 

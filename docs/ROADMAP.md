@@ -18,7 +18,7 @@
 
 Foundation
 
-- [~] 1.1 Monorepo, CI (format, lint, types, tests, audits, builds), `LICENSE`, `SECURITY.md`, `CONTRIBUTING.md`, changelog. _Open: all checks pass locally; the workflows have never run on GitHub._
+- [~] 1.1 Monorepo, CI (format, lint, types, tests, audits, builds), `LICENSE`, `SECURITY.md`, `CONTRIBUTING.md`, changelog. _Open: the tests on GitHub are started by hand, not on every push._
 - [x] 1.2 Design tokens, core components, dark, light and system modes
 - [x] 1.3 Translation framework, English catalogue, missing-key check, pseudo-locale
 - [x] 1.4 Schemas → OpenAPI → typed client pipeline
@@ -101,7 +101,7 @@ Servers
 - [x] 2.24 Transfers between nodes
 - [x] 2.25 Mounts, approved by panel and node
 - [x] 2.26 Crash detection and restart limits
-- [~] 2.27 Disk quotas through the filesystem, fallback, I/O and bandwidth limits. _Open: tests for file system quotas and cgroup v2 run only in CI, which has not run yet._
+- [~] 2.27 Disk quotas through the filesystem, fallback, I/O and bandwidth limits. _Open: tests for file system quotas and cgroup v2 run only in CI. The quota test passed there, cgroup v2 limits have no test of their own._
 - [x] 2.28 Automatic placement; quotas; self-service creation
 
 Backups

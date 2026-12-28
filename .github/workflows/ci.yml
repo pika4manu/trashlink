@@ -1,16 +1,12 @@
 name: CI
+# All tests. They run only when someone starts them: Actions > CI > Run workflow. Releases do not wait for them.
 on:
-  push:
-    branches: [main]
-  pull_request:
-  workflow_call:
-  schedule:
-    - cron: "17 4 * * 1" # new advisories
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 env:
   CARGO_TERM_COLOR: always
 

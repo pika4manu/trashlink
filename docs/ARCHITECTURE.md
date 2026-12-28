@@ -346,7 +346,7 @@ Everything in §17 was run on 2026-12-28 on x86_64. The questions that decided t
 | Do client generators work on TypeScript 7?                                                    | **No.** They work on 6.0.3, hence the separate package.                                   |
 | Is `rustic_core` durable enough?                                                              | **Yes.** Interrupted backups and damaged data are noticed, and `restic` reads the result. |
 
-**Not verified**, because the development machine cannot do it: Firefox and Safari, project quotas and cgroup v2 limits (a CI step tests quotas), certificates from the real Let's Encrypt (tested with its test server Pebble), and running on ARM64 (it is built, not started). The CI workflows are checked for errors but have never run on GitHub.
+**Not verified**, because the development machine cannot do it: Firefox and Safari, project quotas and cgroup v2 limits (a CI step tests quotas), certificates from the real Let's Encrypt (tested with its test server Pebble), and running on ARM64 (CI installs it there, but no games were played on it). The tests on GitHub run only when someone starts them, and releases do not wait for them.
 
 ## 19. Known risks
 

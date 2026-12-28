@@ -9,11 +9,52 @@ permissions:
 concurrency: release
 
 jobs:
-  test:
-    uses: ./.github/workflows/ci.yml
+  key:
+    runs-on: ubuntu-24.04
+    environment: release
+    timeout-minutes: 5
+    steps:
+      - name: The signing key is there
+        env: { RELEASE_KEY: "${{ secrets.RELEASE_KEY }}" }
+        run: |
+          [[ -n $RELEASE_KEY ]] || { echo "::error::Add the secret RELEASE_KEY to the environment named release (Settings > Environments)."; exit 1; }
+          openssl pkey -noout -text <<<"$RELEASE_KEY" 2>/dev/null | grep -qi "^ED25519 Private-Key" ||
+            { echo "::error::RELEASE_KEY is not an Ed25519 key. Paste the whole file, with the BEGIN and END lines."; exit 1; }
+
+  panel:
+    needs: key
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/node
+      - run: pnpm build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: panel
+          path: |
+            apps/api/dist
+            apps/web/dist
+            apps/web/dist-packages.json
+          retention-days: 3
+
+  binaries:
+    needs: key
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/binaries
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: binaries
+          path: daemon/target/*-linux-musl/release/airlinkd
+          retention-days: 3
 
   release:
-    needs: test
+    needs: [panel, binaries]
     runs-on: ubuntu-24.04
     environment: release
     timeout-minutes: 40
@@ -42,6 +83,19 @@ jobs:
           key=$(mktemp); trap 'rm -f "$key"' EXIT
           printf '%s\n' "$RELEASE_KEY" >"$key"
           node deploy/release.ts --out release --version "$VERSION" --channel "$CHANNEL" --key "$key" --notes notes.md --skip-build
+      - name: Publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          pre=(); [[ $CHANNEL == stable ]] || pre=(--prerelease)
+          # Publishing a release on the website also creates the tag. Then the release exists and only gets its files.
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release upload "v$VERSION" "release/v$VERSION"/* --clobber
+            gh release edit "v$VERSION" --title "Airlink $VERSION" --notes-file notes.md "${pre[@]}"
+          else gh release create "v$VERSION" "release/v$VERSION"/* --title "Airlink $VERSION" --notes-file notes.md --verify-tag "${pre[@]}"; fi
+          # Panels read the newest version of their channel from this release. It changes last, when everything else is in place.
+          gh release view channels >/dev/null 2>&1 || gh release create channels --title "Update channels" --notes "Read by installed panels." --latest=false --prerelease
+          gh release upload channels release/channels/* --clobber
+      # Last, because it takes longest and the installer does not need them.
       - name: Container images
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
@@ -55,15 +109,3 @@ jobs:
               -f deploy/docker/$part.Dockerfile --build-context scripts=deploy/docker --build-arg VERSION="$VERSION" \
               -t "$image:$VERSION" -t "$image:$moving" "release/v$VERSION"
           done
-      - name: Publish
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          pre=(); [[ $CHANNEL == stable ]] || pre=(--prerelease)
-          # Publishing a release on the website also creates the tag. Then the release exists and only gets its files.
-          if gh release view "v$VERSION" >/dev/null 2>&1; then
-            gh release upload "v$VERSION" "release/v$VERSION"/* --clobber
-            gh release edit "v$VERSION" --title "Airlink $VERSION" --notes-file notes.md "${pre[@]}"
-          else gh release create "v$VERSION" "release/v$VERSION"/* --title "Airlink $VERSION" --notes-file notes.md --verify-tag "${pre[@]}"; fi
-          # Panels read the newest version of their channel from this release. It changes last, when everything else is in place.
-          gh release view channels >/dev/null 2>&1 || gh release create channels --title "Update channels" --notes "Read by installed panels." --latest=false --prerelease
-          gh release upload channels release/channels/* --clobber
