@@ -44,17 +44,27 @@ impl Quota {
         let Self::Project { mount } = self else { return Ok(()) };
         let id = (1_000_000 + slot).to_string();
         let kb = bytes.div_ceil(1024).to_string();
-        for (cmd, args) in [
-            ("chattr", vec!["-R", "+P", "-p", &id, dir.to_str().unwrap_or("")]),
-            ("setquota", vec!["-P", &id, "0", &kb, "0", "0", mount]),
-        ] {
-            let o = Command::new(cmd).args(&args).output().map_err(|e| format!("{cmd}: {e}"))?;
-            if !o.status.success() {
-                return Err(format!("{cmd}: {}", String::from_utf8_lossy(&o.stderr).trim()));
-            }
+        let path = dir.to_str().ok_or("the folder name is not valid")?;
+        // The folder itself is marked last. Once it is, everything in it is as well, because new files inherit it.
+        if run("lsattr", &["-pd", path])?.split_whitespace().next() != Some(&id) {
+            // Only folders can pass the project on. `-execdir` keeps swapped folders from leading outside.
+            #[rustfmt::skip]
+            run("find", &[
+                path, "-xdev", "-mindepth", "1",
+                "(", "-type", "d", "-execdir", "chattr", "+P", "-p", &id, "{}", "+", ")", "-o",
+                "(", "-type", "f", "-execdir", "chattr", "-p", &id, "{}", "+", ")",
+            ])?;
+            run("chattr", &["+P", "-p", &id, path])?;
         }
-        Ok(())
+        run("setquota", &["-P", &id, "0", &kb, "0", "0", mount]).map(drop)
     }
+}
+fn run(cmd: &str, args: &[&str]) -> Result<String, String> {
+    let o = Command::new(cmd).args(args).output().map_err(|e| format!("{cmd}: {e}"))?;
+    if !o.status.success() {
+        return Err(format!("{cmd}: {}", String::from_utf8_lossy(&o.stderr).trim()));
+    }
+    Ok(String::from_utf8_lossy(&o.stdout).into_owned())
 }
 
 #[cfg(test)]
@@ -99,5 +109,13 @@ mod tests {
         assert_eq!(fill(&b), 20, "0 means no limit");
         q.set(&a, 1, 20 << 20).unwrap();
         assert!(fill(&a) >= 18, "a raised limit applies at once");
+        // A server that had files before it got a limit, for example after quotas were switched on.
+        let c = base.join("c");
+        std::fs::create_dir_all(c.join("world")).unwrap();
+        std::fs::write(c.join("world/old"), vec![7; 3 << 20]).unwrap();
+        std::os::unix::fs::symlink("/etc/passwd", c.join("link")).unwrap();
+        q.set(&c, 3, 5 << 20).unwrap();
+        let n = fill(&c.join("world"));
+        assert!((1..=2).contains(&n), "{n} MiB fit next to 3 MiB in a limit of 5 MiB");
     }
 }
