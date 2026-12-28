@@ -234,11 +234,58 @@ static class Airlink {
     t.Start();
     if (!send) { t.Join(); return 0; }
     string line;
-    while ((line = Console.ReadLine()) != null) {
+    while ((line = Console.IsInputRedirected ? Console.ReadLine() : Type()) != null) {
       if (line.Trim() == "") continue;
-      if (!Transmit(new Dictionary<string, object> { { "t", "command" }, { "text", line } }).Result) Console.WriteLine("There is no connection right now.");
+      // The server repeats the command in its output, so it is not printed here as well.
+      if (!Transmit(new Dictionary<string, object> { { "t", "command" }, { "text", line } }).Result) Print("There is no connection right now.");
     }
     return 0;
+  }
+  // The input stays on the last line, and the output of the server moves up above it.
+  static readonly object screen = new object();
+  static readonly List<string> sent = new List<string>();
+  static string typed = "";
+  static int caret;
+  static bool prompt;
+  static void Print(string text) {
+    lock (screen) {
+      Console.Write((prompt ? "\r\x1b[K" : "") + text + "\r\n");
+      if (prompt) Draw();
+    }
+  }
+  static void Draw() {
+    // A command that is wider than the window shows the part around the cursor.
+    int room = Math.Max(10, Console.WindowWidth - 4), from = Math.Max(0, caret - room);
+    string part = typed.Substring(from, Math.Min(room, typed.Length - from));
+    int back = part.Length - (caret - from);
+    Console.Write("\r\x1b[K\x1b[0m> " + part + (back > 0 ? "\x1b[" + back + "D" : ""));
+  }
+  static string Type() {
+    int at = sent.Count;
+    lock (screen) { typed = ""; caret = 0; prompt = true; Draw(); }
+    while (true) {
+      var k = Console.ReadKey(true);
+      lock (screen) {
+        switch (k.Key) {
+          case ConsoleKey.Enter:
+            string line = typed;
+            if (line.Trim() != "" && (sent.Count == 0 || sent[sent.Count - 1] != line)) sent.Add(line);
+            typed = ""; caret = 0; Draw();
+            return line;
+          case ConsoleKey.Backspace: if (caret > 0) typed = typed.Remove(--caret, 1); break;
+          case ConsoleKey.Delete: if (caret < typed.Length) typed = typed.Remove(caret, 1); break;
+          case ConsoleKey.LeftArrow: if (caret > 0) caret--; break;
+          case ConsoleKey.RightArrow: if (caret < typed.Length) caret++; break;
+          case ConsoleKey.Home: caret = 0; break;
+          case ConsoleKey.End: caret = typed.Length; break;
+          case ConsoleKey.Escape: typed = ""; caret = 0; break;
+          case ConsoleKey.UpArrow: if (at > 0) { typed = sent[--at]; caret = typed.Length; } break;
+          case ConsoleKey.DownArrow: if (at < sent.Count) { typed = ++at < sent.Count ? sent[at] : ""; caret = typed.Length; } break;
+          default: if (!char.IsControl(k.KeyChar)) typed = typed.Insert(caret++, k.KeyChar.ToString()); break;
+        }
+        Draw();
+      }
+    }
   }
   static async Task<bool> Transmit(object o) {
     var s = socket;
@@ -298,17 +345,17 @@ static class Airlink {
               foreach (Dictionary<string, object> l in (System.Collections.IEnumerable)e["lines"]) {
                 last = Convert.ToInt64(l["s"]);
                 object code;
-                Console.WriteLine((l.TryGetValue("c", out code) && code != null ? "\x1b[94m* " + Clean(((string)code).Replace('_', ' ')) + " " : "") + Clean((string)l["x"]) + "\x1b[0m");
+                Print((l.TryGetValue("c", out code) && code != null ? "\x1b[94m* " + Clean(((string)code).Replace('_', ' ')) + " " : "") + Clean((string)l["x"]) + "\x1b[0m");
               }
-            else if (kind == "state") Console.WriteLine("\x1b[90m* " + Clean((string)e["state"]) + "\x1b[0m");
+            else if (kind == "state") Print("\x1b[90m* " + Clean((string)e["state"]) + "\x1b[0m");
           }
         }
       } catch (Exception e) {
         Exception x = e is AggregateException ? e.InnerException : e;
-        if (Status(x) == 401 || Status(x) == 403) { Console.WriteLine(Status(x) == 401 ? "This window is too old. Open it again from the panel." : Reason(x)); if (!Quiet) Thread.Sleep(15000); Environment.Exit(1); }
+        if (Status(x) == 401 || Status(x) == 403) { Print(Status(x) == 401 ? "This window is too old. Open it again from the panel." : Reason(x)); if (!Quiet) Thread.Sleep(15000); Environment.Exit(1); }
       }
       socket = null;
-      if (tries++ == 1) Console.WriteLine("\x1b[90m* Connection lost. Trying again.\x1b[0m");
+      if (tries++ == 1) Print("\x1b[90m* Connection lost. Trying again.\x1b[0m");
       await Task.Delay(Math.Min(15000, 500 * (1 << Math.Min(tries, 5))));
     }
   }

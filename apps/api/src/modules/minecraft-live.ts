@@ -114,7 +114,8 @@ export function pictures(route: ReturnType<typeof router>) {
     summary: 'The head of a player as a picture',
     policy: { user: true },
     raw: true,
-    params: z.object({ uuid: z.uuid() }),
+    // Ids of Bedrock players do not follow the rules for UUIDs, only their shape.
+    params: z.object({ uuid: z.guid() }),
     query: z.object({ name: z.string().max(40).default('') }),
     handler: async ({ params, query, reply }) => {
       const b = await head(params.uuid.toLowerCase(), query.name).catch(() => {

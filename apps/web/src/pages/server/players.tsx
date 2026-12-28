@@ -218,7 +218,7 @@ function PlayerList() {
           )
         }
       >
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,230px),1fr))] gap-3">
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] gap-3">
           {l.map((p) => (
             <li
               key={p.uuid}

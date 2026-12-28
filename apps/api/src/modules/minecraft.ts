@@ -332,6 +332,8 @@ export default function minecraft(app: FastifyInstance) {
   // ── Content ─────────────────────────────────────────────────────────────
   const kinds = z.enum(['plugin', 'mod', 'modpack', 'datapack', 'resourcepack'])
   const target = (i: Info) => ({ loaders: i.loaders, version: i.kind === 'proxy' ? '' : i.version })
+  const inspected = new Map<string, Awaited<ReturnType<typeof inspect>>[number]>()
+  const nobody = new Map<string, number>()
   const scan = async (s: Srv, i: Info) => {
     if (!i.folder) return []
     const files = (await serverFiles(s).list(i.folder)).filter(
@@ -343,12 +345,37 @@ export default function minecraft(app: FastifyInstance) {
         r,
       ]),
     )
-    const unknown = files
-      .filter((e) => !rows.has(`${i.folder}/${e.name.replace(/\.disabled$/, '')}`))
-      .map((e) => `${i.folder}/${e.name}`)
-    const seen = new Map((await inspect(s, unknown, descriptors, true)).map((x) => [x.path, x]))
+    const unknown = files.filter((e) => !rows.has(`${i.folder}/${e.name.replace(/\.disabled$/, '')}`))
+    // Reading and hashing big files takes seconds, so the result is kept until the file changes.
+    const mark = (e: (typeof files)[number]) => `${s.id}:${i.folder}/${e.name}:${e.size}:${e.modified}`
+    const fresh = unknown.filter((e) => !inspected.has(mark(e)))
+    for (const x of await inspect(
+      s,
+      fresh.map((e) => `${i.folder}/${e.name}`),
+      descriptors,
+      true,
+    )) {
+      const e = fresh.find((y) => `${i.folder}/${y.name}` === x.path)
+      if (e) inspected.set(mark(e), x)
+    }
+    const seen = new Map(
+      unknown.flatMap((e) => {
+        const x = inspected.get(mark(e))
+        return x ? [[x.path, x] as const] : []
+      }),
+    )
+    while (inspected.size > 5000) inspected.delete(inspected.keys().next().value!)
     // Files that were uploaded by hand are matched by checksum, so they can be updated as well.
-    const hits = await identify([...seen.values()].flatMap((x) => (x.sha512 ? [x.sha512] : []))).catch(
+    // Files that nobody knew are asked for again after some hours.
+    const ask = [...seen.values()].flatMap((x) =>
+      x.sha512 && (nobody.get(x.sha512) ?? 0) < Date.now() ? [x.sha512] : [],
+    )
+    const hits = await identify(ask).then(
+      (l) => {
+        for (const h of ask) if (!l.has(h)) nobody.set(h, Date.now() + 6 * 3_600_000)
+        while (nobody.size > 5000) nobody.delete(nobody.keys().next().value!)
+        return l
+      },
       () => new Map(),
     )
     for (const [path, x] of seen) {
@@ -394,7 +421,7 @@ export default function minecraft(app: FastifyInstance) {
             .execute()
         }
     }
-    return files.map((e) => {
+    const list = files.map((e) => {
       const base = `${i.folder}/${e.name.replace(/\.disabled$/, '')}`
       const r = rows.get(base)
       const d = seen.get(`${i.folder}/${e.name}`)
@@ -418,6 +445,24 @@ export default function minecraft(app: FastifyInstance) {
           ),
       }
     })
+    // Test versions and files from elsewhere have no known checksum. A project with the same name lends its logo.
+    const plain = (n: string) =>
+      n
+        .toLowerCase()
+        .replace(/[-_ ](spigot|paper|bukkit|velocity|bungee(cord)?|fabric|neoforge|forge|plugin)$/, '')
+        .replaceAll(/[^a-z0-9]+/g, '-')
+        .replaceAll(/^-|-$/g, '')
+    const without = [...new Set(list.filter((x) => !x.icon).map((x) => plain(x.name)))].filter(Boolean)
+    if (without.length) {
+      const l = await logos(without.sort().slice(0, 100)).catch(
+        () => ({}) as Awaited<ReturnType<typeof logos>>,
+      )
+      for (const x of list) {
+        const p = l[plain(x.name)]
+        if (!x.icon && p && plain(p.name) === plain(x.name)) x.icon = p.icon
+      }
+    }
+    return list
   }
   const autoMode = z
     .enum(['off', 'install', 'restart'])
@@ -789,7 +834,7 @@ export default function minecraft(app: FastifyInstance) {
   route('GET /players/:uuid', {
     summary: 'Inventory, position and statistics of a player',
     policy: { server: 'server.players.read' },
-    params: z.object({ serverId: z.string(), uuid: z.uuid() }),
+    params: z.object({ serverId: z.string(), uuid: z.guid() }),
     response: json,
     handler: async ({ access, params }) => {
       const { s, f } = await use(access, 'players')
@@ -853,7 +898,7 @@ export default function minecraft(app: FastifyInstance) {
     summary: 'Change inventory, health, level or place of a player',
     policy: { server: 'server.players.manage' },
     rate: 120,
-    params: z.object({ serverId: z.string(), uuid: z.uuid() }),
+    params: z.object({ serverId: z.string(), uuid: z.guid() }),
     body: z.discriminatedUnion('do', [
       z.object({ do: z.literal('set'), at: spot, id: itemId.nullable(), count }),
       z.object({ do: z.literal('count'), at: spot, count }),

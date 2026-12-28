@@ -1,3 +1,4 @@
+import { User } from 'lucide-react'
 import { useState } from 'react'
 import { useApi } from '../../lib/api.ts'
 import { t } from '../../lib/i18n.ts'
@@ -110,24 +111,17 @@ export function Framed({
     </span>
   )
 }
-/** A grass block next to the name: this person plays the Bedrock Edition. */
+/** The bedrock block of the game next to the name: this person plays the Bedrock Edition. */
 export function Bedrock() {
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      className="inline-block size-4 flex-none align-[-2px]"
-      role="img"
-      aria-label={t('Bedrock Edition')}
-    >
-      <title>{t('Bedrock Edition')}</title>
-      <path fill="#3b3b3b" d="M1 1h14v14H1z" />
-      <path
-        fill="#6f6f6f"
-        d="M1 1h4v3H1zM8 1h3v2H8zM12 4h3v3h-3zM5 5h4v3H5zM1 8h3v3H1zM9 9h4v3H9zM5 12h3v3H5zM13 13h2v2h-2z"
-      />
-      <path fill="#a3a3a3" d="M6 2h2v2H6zM2 5h2v2H2zM10 6h2v2h-2zM6 9h2v2H6zM2 12h2v2H2zM10 13h2v1h-2z" />
-    </svg>
-  )
+  const src = useIcons(['bedrock']).bedrock
+  return src ? (
+    <img
+      src={src}
+      alt={t('Bedrock Edition')}
+      title={t('Bedrock Edition')}
+      className="inline-block size-5 flex-none align-[-4px]"
+    />
+  ) : null
 }
 export function Face({
   p,
@@ -136,11 +130,22 @@ export function Face({
   p: { uuid: string; name: string }
   className?: string
 }) {
+  const [bad, setBad] = useState(false)
+  if (bad)
+    return (
+      <span
+        aria-hidden
+        className={clsx('grid flex-none place-items-center rounded-md bg-raise text-dim', className)}
+      >
+        <User className="size-1/2" />
+      </span>
+    )
   return (
     <img
       src={image.url(`/minecraft/heads/${p.uuid}?${new URLSearchParams({ name: p.name })}`)}
       alt=""
       loading="lazy"
+      onError={() => setBad(true)}
       className={clsx('flex-none rounded-md bg-raise [image-rendering:pixelated]', className)}
     />
   )

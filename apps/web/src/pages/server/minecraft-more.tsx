@@ -610,7 +610,7 @@ function Settings({ proxy }: { proxy: boolean }) {
         )}
         {p && <Config key={p} path={p} proxy={proxy} />}
       </Load>
-      {m.motd && (
+      {m.motd && p && (proxy ? !p.includes('/') : p === 'server.properties') && (
         <div className="mt-5">
           <Motd />
         </div>
@@ -694,23 +694,31 @@ function Config({ path }: { path: string; proxy: boolean }) {
                     {g}
                   </h3>
                 )}
-                <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2">
-                  {l.map((r) => (
-                    <One
-                      key={key(r)}
-                      r={r}
-                      props={props}
-                      disabled={!write}
-                      value={key(r) in edit ? edit[key(r)]! : r.value}
-                      onChange={(v) => {
-                        const n = { ...edit }
-                        if (JSON.stringify(v) === JSON.stringify(r.value)) delete n[key(r)]
-                        else n[key(r)] = v
-                        setEdit(n)
-                      }}
-                    />
+                {/* Switches are lower than fields, so mixing them leaves holes. */}
+                {[
+                  l.filter((r) => typeof r.value !== 'boolean'),
+                  l.filter((r) => typeof r.value === 'boolean'),
+                ]
+                  .filter((x) => x.length)
+                  .map((x, i) => (
+                    <div key={i} className="grid gap-x-8 gap-y-4 not-first:mt-5 lg:grid-cols-2">
+                      {x.map((r) => (
+                        <One
+                          key={key(r)}
+                          r={r}
+                          props={props}
+                          disabled={!write}
+                          value={key(r) in edit ? edit[key(r)]! : r.value}
+                          onChange={(v) => {
+                            const n = { ...edit }
+                            if (JSON.stringify(v) === JSON.stringify(r.value)) delete n[key(r)]
+                            else n[key(r)] = v
+                            setEdit(n)
+                          }}
+                        />
+                      ))}
+                    </div>
                   ))}
-                </div>
               </section>
             ))}
             {!shown.length && <EmptyState title={t('Nothing found')} />}

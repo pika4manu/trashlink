@@ -8,6 +8,7 @@ description: The file manager, versions, the recycle bin, SFTP and Git.
 
 Drop files or whole folders into the window to upload them. Big uploads continue after the connection was lost. Folders with 50,000 entries open in about a second.
 
+- In config files, Minecraft colors are shown as in the game: `&c`, `§c`, hex colors and MiniMessage.
 - On a computer the editor opens in a window of its own, one for each file. **Show changes** compares with the saved file. If somebody else changed the file in the meantime, Airlink asks instead of overwriting it.
 - Every save keeps the **earlier version**, by default the last 20.
 - Deleted files go to the **recycle bin** for seven days and count toward your disk space.

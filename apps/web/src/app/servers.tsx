@@ -282,7 +282,7 @@ const Usage = ({
   max: number
 }) => (
   <div className="min-w-0">
-    <p className="text-xs text-dim">{label}</p>
+    <p className="truncate text-xs text-dim">{label}</p>
     <p className="truncate font-medium" title={sub ? `${value} / ${sub}` : undefined}>
       {value}
     </p>
@@ -345,7 +345,7 @@ export function ServerCard({
           : undefined
       }
     >
-      <div className="flex items-start gap-2">
+      <div className="flex items-start gap-3">
         {select}
         <ServerIcon s={s} own={p?.icon} />
         <div className="min-w-0 flex-1">
@@ -377,7 +377,7 @@ export function ServerCard({
           max={s.limits.cpu || 100}
         />
         <Usage
-          label={t('Memory')}
+          label="RAM"
           value={on ? bytes(u?.memory ?? 0) : '–'}
           {...(s.limits.memory ? { sub: bytes(s.limits.memory) } : {})}
           now={on ? (u?.memory ?? 0) : 0}

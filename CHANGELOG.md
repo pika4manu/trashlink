@@ -11,6 +11,9 @@ This project follows [semantic versioning](https://semver.org). The newest relea
 - **Console:** pausing keeps the output, a wide search field with all its buttons, the filter as a menu, a clearer history
 - **Dialogs:** new tickets, invitations, repositories and all others are popups in the middle
 - **Look:** administration is folded at first, Git is part of the settings, icons in every menu, a calendar for dates, no gaps between cards
+- **Colors in the editor:** config files show `&c`, `§c`, hex colors and MiniMessage as in the game, gradients included
+- **Plugins:** files added by hand show their logo, and the list opens faster
+- **Fixed:** heads of Bedrock players, gaps in the game settings, names that broke in server cards
 - **Fixed:** showing tasks no longer moves the page, files need no empty space below a short list
 
 ## [1.0.0-beta.3]

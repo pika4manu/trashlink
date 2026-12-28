@@ -2,12 +2,20 @@ import { autocompletion, type CompletionContext, completeAnyWord } from '@codemi
 import { indentWithTab } from '@codemirror/commands'
 import { HighlightStyle, indentUnit, StreamLanguage, syntaxHighlighting } from '@codemirror/language'
 import { type Diagnostic, linter, lintGutter } from '@codemirror/lint'
-import { Compartment, EditorState, type Extension } from '@codemirror/state'
-import { EditorView, keymap } from '@codemirror/view'
+import { Compartment, EditorState, type Extension, Prec, RangeSetBuilder } from '@codemirror/state'
+import {
+  Decoration,
+  type DecorationSet,
+  EditorView,
+  keymap,
+  ViewPlugin,
+  type ViewUpdate,
+} from '@codemirror/view'
 import { tags as T } from '@lezer/highlight'
 import { basicSetup } from 'codemirror'
 import { useEffect, useRef } from 'react'
 import { t } from '../lib/i18n.ts'
+import { type Span, spans } from '../lib/motd.ts'
 import { clsx } from './core.tsx'
 
 export const theme = EditorView.theme({
@@ -170,6 +178,53 @@ async function check(name: string, text: string): Promise<Diagnostic[]> {
   }
   return []
 }
+/** Shows Minecraft colors as the game does. */
+const css = (x: Span) => {
+  const light = x.color
+    ? [1, 3, 5].reduce(
+        (n, i, k) => n + Number.parseInt(x.color!.slice(i, i + 2), 16) * [0.299, 0.587, 0.114][k]!,
+        0,
+      )
+    : 128
+  return [
+    x.color && `color:${x.color}`,
+    // Colors that would vanish on the background get one of their own.
+    x.color && (light >= 45 || x.to - x.from === 1) && 'background:light-dark(#2b2b2b,transparent)',
+    light < 45 && x.to - x.from > 1 && 'background:light-dark(transparent,#b5b5b5)',
+    x.bold && 'font-weight:700',
+    x.italic && 'font-style:italic',
+    (x.underline || x.strike) &&
+      `text-decoration:${[x.underline && 'underline', x.strike && 'line-through'].filter(Boolean).join(' ')}`,
+    x.code && 'opacity:.6',
+  ]
+    .filter(Boolean)
+    .join(';')
+}
+const paint = (view: EditorView): DecorationSet => {
+  const b = new RangeSetBuilder<Decoration>()
+  for (const { from, to } of view.visibleRanges)
+    for (let at = from; at <= to; ) {
+      const line = view.state.doc.lineAt(at)
+      for (const x of spans(line.text).sort((p, q) => p.from - q.from))
+        b.add(line.from + x.from, line.from + x.to, Decoration.mark({ attributes: { style: css(x) } }))
+      at = line.to + 1
+    }
+  return b.finish()
+}
+const minecraftColors = Prec.highest(
+  ViewPlugin.fromClass(
+    class {
+      decorations: DecorationSet
+      constructor(v: EditorView) {
+        this.decorations = paint(v)
+      }
+      update(u: ViewUpdate) {
+        if (u.docChanged || u.viewportChanged) this.decorations = paint(u.view)
+      }
+    },
+    { decorations: (x) => x.decorations },
+  ),
+)
 const words = (c: CompletionContext) =>
   c.matchBefore(/[\w-]{3,}$/) || c.explicit ? completeAnyWord(c) : null
 export const setup = (name: string, readOnly: boolean, lang: Compartment, wrap: Compartment): Extension[] => [
@@ -184,6 +239,7 @@ export const setup = (name: string, readOnly: boolean, lang: Compartment, wrap: 
   ...(/\.(json|mcmeta|ya?ml|toml|properties)$/i.test(name)
     ? [lintGutter(), linter((v) => check(name, v.state.doc.toString()), { delay: 500 })]
     : []),
+  ...(/\.(ya?ml|properties|toml|json5?|conf|cfg|txt|lang|mcmeta|sk)$/i.test(name) ? [minecraftColors] : []),
   EditorState.readOnly.of(readOnly),
   EditorView.contentAttributes.of({ 'aria-label': name }),
 ]

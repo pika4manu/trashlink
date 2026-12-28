@@ -99,6 +99,7 @@ export function drawItem(id: string) {
   const n = id.replace('minecraft:', '')
   const block: Record<string, [string, string]> = {
     grass_block: ['#6aa343', '#7a5638'],
+    bedrock: ['#8a8a8a', '#3d3d3d'],
     netherrack: ['#7a3030', '#5e2424'],
     end_stone: ['#e0e2a4', '#c6c88a'],
     hay_block: ['#c9a227', '#a8841c'],
