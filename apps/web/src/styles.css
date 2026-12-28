@@ -1,0 +1,335 @@
+@import "tailwindcss";
+@import "@fontsource-variable/geist/index.css";
+@import "@fontsource-variable/geist-mono/index.css";
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+
+:root {
+  --bg: #141414;
+  --side: #101010;
+  --panel: #1b1b1b;
+  --raise: #242424;
+  --line: #303030;
+  --ctl: #6f6f6f;
+  --ink: #f3f3f2;
+  --dim: #a6a6a3;
+  --ok: #5fca85;
+  --warn: #e5ad4a;
+  --bad: #ff7f73;
+  --info: #7ab4ff;
+  --term: #0c0c0c;
+  --brand: var(--ink);
+  --brand-ink: var(--bg);
+  --shadow: 0 12px 40px #000a;
+  --radius: 6px;
+  --radius-lg: 10px;
+  --sidebar: 224px;
+  --control: 32px;
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --bg: #fafaf9;
+  --side: #f3f3f1;
+  --panel: #fff;
+  --raise: #eeeeec;
+  --line: #dededb;
+  --ctl: #858581;
+  --ink: #1a1a19;
+  --dim: #61615d;
+  --ok: #1b7a41;
+  --warn: #8d5b00;
+  --bad: #bb2b20;
+  --info: #1c62c0;
+  --term: #fff;
+  --shadow: 0 12px 40px #0002;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  color-scheme: light;
+}
+@media (pointer: coarse) {
+  :root {
+    --control: 44px;
+  }
+}
+@theme inline {
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-side: var(--side);
+  --color-panel: var(--panel);
+  --color-raise: var(--raise);
+  --color-line: var(--line);
+  --color-ctl: var(--ctl);
+  --color-ink: var(--ink);
+  --color-dim: var(--dim);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-info: var(--info);
+  --color-term: var(--term);
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --text-xs: 12px;
+  --text-xs--line-height: 1.4;
+  --text-sm: 13px;
+  --text-sm--line-height: 1.5;
+  --text-base: 14px;
+  --text-base--line-height: 1.5;
+  --text-lg: 16px;
+  --text-lg--line-height: 1.35;
+  --text-xl: 20px;
+  --text-xl--line-height: 1.3;
+  --text-2xl: 28px;
+  --text-2xl--line-height: 1.2;
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius-lg);
+  --shadow-float: var(--shadow);
+}
+@layer base {
+  html {
+    font-size: 16px;
+    background: var(--bg);
+  }
+  body {
+    @apply bg-bg text-ink font-sans text-base;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  * {
+    border-color: var(--line);
+  }
+  :focus-visible {
+    outline: 2px solid var(--info);
+    outline-offset: 2px;
+  }
+  h1 {
+    @apply text-xl font-semibold;
+  }
+  h2 {
+    @apply text-base font-semibold;
+  }
+  h3 {
+    @apply text-base font-medium;
+  }
+  button:not(:disabled),
+  [role="button"],
+  summary,
+  label:has(input) {
+    cursor: pointer;
+  }
+  input,
+  textarea,
+  select,
+  button {
+    font: inherit;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--info) 35%, transparent);
+  }
+  ::placeholder {
+    color: var(--dim);
+    opacity: 1;
+  }
+}
+@utility control {
+  min-height: var(--control);
+  border-radius: var(--radius);
+  border: 1px solid var(--ctl);
+  background: var(--panel);
+  padding-inline: 10px;
+  width: 100%;
+  min-width: 0;
+  &[aria-invalid="true"] {
+    border-color: var(--bad);
+  }
+  &:disabled {
+    opacity: 0.6;
+  }
+}
+@utility panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+@utility prose {
+  & > * + * {
+    margin-top: 0.7em;
+  }
+  & :is(h1, h2, h3) {
+    margin-top: 1.2em;
+    font-weight: 600;
+  }
+  & :is(ul, ol) {
+    padding-inline-start: 1.4em;
+    list-style: disc;
+  }
+  & ol {
+    list-style: decimal;
+  }
+  & a {
+    color: var(--info);
+    text-decoration: underline;
+  }
+  & code {
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+    background: var(--raise);
+    border-radius: 3px;
+    padding: 0 0.25em;
+  }
+  & pre {
+    background: var(--term);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    overflow-x: auto;
+  }
+  & pre code {
+    background: none;
+    padding: 0;
+  }
+  & blockquote {
+    border-inline-start: 3px solid var(--line);
+    padding-inline-start: 0.9em;
+    color: var(--dim);
+  }
+  & img {
+    max-width: 100%;
+  }
+  & :is(td, th) {
+    border: 1px solid var(--line);
+    padding: 3px 8px;
+  }
+}
+@utility rows {
+  & > * + * {
+    border-top: 1px solid var(--line);
+  }
+}
+@utility link {
+  color: var(--info);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+}
+@utility table-list {
+  width: 100%;
+  border-collapse: collapse;
+  & th {
+    font-weight: 500;
+    color: var(--dim);
+    font-size: 13px;
+    text-align: start;
+    white-space: nowrap;
+  }
+  & th,
+  & td {
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: middle;
+  }
+  & tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  & tbody tr:hover {
+    background: color-mix(in oklab, var(--raise) 60%, transparent);
+  }
+  /* Phones: every row becomes a small block. The first cell is its title. */
+  @media (width < 48rem) {
+    &,
+    & tbody,
+    & tr,
+    & td {
+      display: block;
+    }
+    & thead {
+      position: absolute;
+      clip-path: inset(50%);
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    }
+    & tr {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    & tr:last-child {
+      border-bottom: 0;
+    }
+    & td {
+      padding: 2px 0;
+      border: 0;
+    }
+    & td[data-label] {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    & td[data-label]::before {
+      content: attr(data-label);
+      color: var(--dim);
+    }
+    & td:empty {
+      display: none;
+    }
+  }
+}
+@layer components {
+  [data-density="compact"] {
+    --control: 28px;
+  }
+  [data-density="compact"] .table-list :is(th, td) {
+    padding-block: 4px;
+  }
+  .layer {
+    transition:
+      opacity 180ms ease-out,
+      transform 180ms ease-out;
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+      transform: translateY(4px) scale(0.99);
+    }
+  }
+  .late {
+    animation: late 0s 200ms both;
+  }
+  @keyframes late {
+    from {
+      visibility: hidden;
+    }
+    to {
+      visibility: visible;
+    }
+  }
+  .xterm {
+    padding: 12px 14px;
+    height: 100%;
+  }
+  .xterm .xterm-viewport {
+    background: transparent !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition-property: opacity !important;
+      animation-duration: 0s !important;
+      scroll-behavior: auto !important;
+    }
+  }
+  .uplot {
+    font-family: var(--font-sans);
+  }
+}

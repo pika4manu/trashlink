@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "name": "Airlink",
+  "packages": [
+    {
+      "versions": [
+        {
+          "changelog": "",
+          "version": "1.0.0",
+          "airlink": ">=0.1.0",
+          "url": "dev.airlink.harbor-1.0.0.tgz",
+          "sha256": "6c5ffc743ba03d4a94b550a11c4be752fc6a408b6bdea96a760b6e8cb1e8bed8",
+          "size": 1045,
+          "permissions": []
+        }
+      ],
+      "tags": [],
+      "screenshots": [],
+      "kind": "theme",
+      "id": "dev.airlink.harbor",
+      "name": "Harbor",
+      "description": "Deep blue surfaces, rounder corners, navigation on top and server cards in a grid. Shows all three levels of theming.",
+      "author": "Airlink"
+    },
+    {
+      "versions": [
+        {
+          "changelog": "",
+          "version": "1.0.0",
+          "airlink": ">=0.1.0",
+          "url": "dev.airlink.notes-1.0.0.tgz",
+          "sha256": "021477cb59239c37d6b493a918dbf209bcb2f159039347204898c5d425254103",
+          "size": 32669,
+          "permissions": ["database", "admin.servers.read", "daemon:files:read", "daemon:stats:read"]
+        }
+      ],
+      "tags": [],
+      "screenshots": [],
+      "kind": "plugin",
+      "id": "dev.airlink.notes",
+      "name": "Notes",
+      "description": "Shared notes for each server, an automation action that writes a note, and a check for worlds that grow too large.",
+      "author": "Airlink"
+    }
+  ]
+}

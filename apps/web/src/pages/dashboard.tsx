@@ -1,0 +1,485 @@
+import { Link } from '@tanstack/react-router'
+import { FolderPlus, LayoutGrid, List, Plus } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Slot } from '../app/plugins.tsx'
+import {
+  addressOf,
+  always,
+  PowerButtons,
+  type Prefs,
+  type Server,
+  ServerCard,
+  ServerMenu,
+  StatusBadge,
+  setPrefs,
+  useServersLive,
+} from '../app/servers.tsx'
+import { savePrefs, useCan, useLook, useMe } from '../app/session.tsx'
+import { api, refresh, useApi, usePages } from '../lib/api.ts'
+import { bytes, dateTime, percent } from '../lib/format.ts'
+import { t } from '../lib/i18n.ts'
+import { part } from '../lib/theme.ts'
+import {
+  Button,
+  buttonClass,
+  confirm,
+  Dialog,
+  EmptyState,
+  Field,
+  Form,
+  IconButton,
+  Input,
+  Load,
+  Menu,
+  More,
+  Note,
+  PageHeader,
+  Segmented,
+  Select,
+  Sensitive,
+  toast,
+  useAction,
+  useDebounced,
+} from '../ui/core.tsx'
+
+const key = (s: Server) => (s.prefs as Prefs | null)?.folderId ?? ''
+export default function Dashboard() {
+  const me = useMe()
+  const look = useLook()
+  const can = useCan()
+  const [search, setSearch] = useState('')
+  const [status, setStatus] = useState('')
+  const [tag, setTag] = useState('')
+  const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [tagging, setTagging] = useState<Server | null>(null)
+  const [folder, setFolder] = useState<{ id?: string; name: string } | null>(null)
+  const view = me.preferences.dashboardView ?? 'grid'
+  const sort = me.preferences.dashboardSort ?? 'name'
+  const q = usePages('/servers', { query: { search: useDebounced(search), status, limit: 100 } as any })
+  const folders = useApi('/account/folders', {}).data ?? []
+  const gone = useApi('/deleted-servers', {}).data ?? []
+  useServersLive(q.items.map((s) => s.id))
+  const items = useMemo(() => {
+    const l = q.items.filter((s) => !tag || (s.prefs as Prefs)?.tags.includes(tag))
+    const by: Record<string, (a: Server, b: Server) => number> = {
+      name: (a, b) => a.name.localeCompare(b.name),
+      status: (a, b) =>
+        Number(b.status === 'crashed') - Number(a.status === 'crashed') || b.status.localeCompare(a.status),
+      memory: (a, b) => (b.usage?.memory ?? 0) - (a.usage?.memory ?? 0),
+      cpu: (a, b) => (b.usage?.cpu ?? 0) - (a.usage?.cpu ?? 0),
+    }
+    return [...l].sort(
+      (a, b) =>
+        Number((b.prefs as Prefs)?.favorite) - Number((a.prefs as Prefs)?.favorite) ||
+        (by[sort] ?? by.name)!(a, b),
+    )
+  }, [q.items, tag, sort])
+  const tags = [...new Set(q.items.flatMap((s) => (s.prefs as Prefs)?.tags ?? []))].sort()
+  const groups = [
+    ...folders.map((f) => ({ id: f.id, name: f.name, list: items.filter((s) => key(s) === f.id) })),
+    {
+      id: '',
+      name: folders.length ? t('Other servers') : '',
+      list: items.filter((s) => !folders.some((f) => f.id === key(s))),
+    },
+  ]
+  const toggle = (id: string) => {
+    const n = new Set(picked)
+    if (!n.delete(id)) n.add(id)
+    setPicked(n)
+  }
+  const bulk = useAction(async (action: 'start' | 'stop' | 'restart' | 'kill') => {
+    if (
+      action !== 'start' &&
+      !(await confirm({
+        title:
+          action === 'restart'
+            ? t('Restart {n, plural, one {# server} other {# servers}}?', { n: picked.size })
+            : t('Stop {n, plural, one {# server} other {# servers}}?', { n: picked.size }),
+        body: t('Players on these servers are disconnected.'),
+        action: action === 'restart' ? t('Restart') : t('Stop'),
+      }))
+    )
+      return
+    const r = await api.post('/servers/power', { body: { serverIds: [...picked], action } })
+    const bad = r.filter((x) => !x.ok).length
+    toast(
+      bad
+        ? t('{bad} of {n} servers refused this.', { bad, n: r.length })
+        : t('Sent to {n, plural, one {# server} other {# servers}}.', { n: r.length }),
+      { bad: bad > 0 },
+    )
+    setPicked(new Set())
+  })
+  const undo = useAction(
+    async (id: string) => {
+      await api.post('/deleted-servers/{id}/restore', { path: { id } })
+      await refresh('/servers', '/deleted-servers')
+    },
+    { done: t('The server is back.') },
+  )
+  const remove = useAction(async (id: string) => {
+    await api.delete('/account/folders/{folderId}', { path: { folderId: id } })
+    await refresh('/account/folders', '/servers')
+  })
+  const Themed = part('DashboardPage')
+  const create = look.selfService && (
+    <Link to="/servers/new" className={buttonClass('primary')}>
+      <Plus className="size-4" />
+      {t('New server')}
+    </Link>
+  )
+  const check = (s: Server) => (
+    <input
+      type="checkbox"
+      aria-label={t('Select {name}', { name: s.name })}
+      checked={picked.has(s.id)}
+      onChange={() => toggle(s.id)}
+      className="relative z-1 mt-1.5 size-4 accent-(--ink)"
+    />
+  )
+  const content = (
+    <Load
+      q={q}
+      empty={
+        !q.items.length &&
+        !search &&
+        !status &&
+        !gone.length && (
+          <div className="panel">
+            <EmptyState
+              title={t('No servers yet')}
+              hint={
+                look.selfService
+                  ? t('Create your first server. It takes about a minute.')
+                  : t('Servers appear here once someone gives you access.')
+              }
+              action={
+                create ||
+                (can('admin.servers.create') && (
+                  <Link to="/admin/servers/new" className={buttonClass('primary')}>
+                    {t('New server')}
+                  </Link>
+                ))
+              }
+            />
+          </div>
+        )
+      }
+    >
+      {groups
+        .filter((g) => g.list.length || g.id)
+        .map((g) => (
+          <section key={g.id} className="mb-6">
+            {g.name && (
+              <div className="mb-2 flex items-center gap-1">
+                <h2>
+                  {g.name} <span className="font-normal text-dim">{g.list.length}</span>
+                </h2>
+                {g.id && (
+                  <Menu
+                    label={t('Folder {name}', { name: g.name })}
+                    items={[
+                      { label: t('Rename'), onClick: () => setFolder(g) },
+                      { label: t('Delete folder'), danger: true, onClick: () => void remove.run(g.id) },
+                    ]}
+                  />
+                )}
+              </div>
+            )}
+            {!g.list.length ? (
+              <p className="rounded-lg border border-dashed px-4 py-5 text-dim">
+                {t('Move servers here with their menu.')}
+              </p>
+            ) : view === 'grid' ? (
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-3">
+                {g.list.map((s) => (
+                  <ServerCard
+                    key={s.id}
+                    server={s}
+                    {...(picked.size ? { select: check(s) } : {})}
+                    menu={<ServerMenu server={s} folders={folders} onTags={() => setTagging(s)} />}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="panel overflow-x-auto">
+                <table className="table-list">
+                  <thead>
+                    <tr>
+                      <th className="w-8">
+                        <span className="sr-only">{t('Select')}</span>
+                      </th>
+                      <th>{t('Name')}</th>
+                      <th>{t('Status')}</th>
+                      <th>{t('Address')}</th>
+                      <th>CPU</th>
+                      <th>{t('Memory')}</th>
+                      <th>{t('Disk')}</th>
+                      <th>
+                        <span className="sr-only">{t('Actions')}</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {g.list.map((s) => (
+                      <tr key={s.id}>
+                        <td className="max-md:hidden">{check(s)}</td>
+                        <td>
+                          <Link
+                            to={`/servers/${s.shortId}` as string}
+                            className="font-medium hover:underline"
+                          >
+                            {s.name}
+                          </Link>
+                        </td>
+                        <td>
+                          <StatusBadge status={s.status} />
+                        </td>
+                        <td className="font-mono text-sm">
+                          {s.address && <Sensitive copyable>{addressOf(s.address)}</Sensitive>}
+                        </td>
+                        <td data-label="CPU">{percent(s.usage?.cpu ?? 0)}</td>
+                        <td data-label={t('Memory')}>{bytes(s.usage?.memory ?? 0)}</td>
+                        <td data-label={t('Disk')}>{bytes(s.usage?.disk ?? 0)}</td>
+                        <td>
+                          <div className="flex justify-end">
+                            <PowerButtons id={s.id} status={s.status} can={always} />
+                            <ServerMenu server={s} folders={folders} onTags={() => setTagging(s)} />
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        ))}
+      {!items.length && (search || status || tag) && (
+        <EmptyState
+          title={t('No server matches')}
+          action={
+            <Button
+              onClick={() => {
+                setSearch('')
+                setStatus('')
+                setTag('')
+              }}
+            >
+              {t('Clear filters')}
+            </Button>
+          }
+        />
+      )}
+      <More q={q} />
+    </Load>
+  )
+  return (
+    <>
+      <PageHeader
+        title={t('Servers')}
+        actions={
+          <>
+            <Input
+              type="search"
+              aria-label={t('Search servers')}
+              placeholder={t('Search')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-52! max-sm:w-full!"
+            />
+            <Select
+              aria-label={t('Status')}
+              className="w-36"
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+              options={[
+                { value: '', label: t('All states') },
+                { value: 'running', label: t('Running') },
+                { value: 'offline', label: t('Offline') },
+                { value: 'crashed', label: t('Crashed') },
+                { value: 'suspended', label: t('Suspended') },
+              ]}
+            />
+            {tags.length > 0 && (
+              <Select
+                aria-label={t('Tag')}
+                className="w-32"
+                value={tag}
+                onChange={(e) => setTag(e.target.value)}
+                options={[{ value: '', label: t('All tags') }, ...tags.map((x) => ({ value: x, label: x }))]}
+              />
+            )}
+            <Select
+              aria-label={t('Sort by')}
+              className="w-36"
+              value={sort}
+              onChange={(e) => void savePrefs({ dashboardSort: e.target.value })}
+              options={[
+                { value: 'name', label: t('By name') },
+                { value: 'status', label: t('By status') },
+                { value: 'memory', label: t('By memory') },
+                { value: 'cpu', label: t('By CPU') },
+              ]}
+            />
+            <Segmented
+              label={t('View')}
+              value={view}
+              onChange={(v) => void savePrefs({ dashboardView: v })}
+              options={[
+                { value: 'grid', label: <LayoutGrid className="size-4" aria-label={t('Cards')} /> },
+                { value: 'list', label: <List className="size-4" aria-label={t('List')} /> },
+              ]}
+            />
+            <IconButton
+              label={t('New folder')}
+              icon={<FolderPlus className="size-4" />}
+              onClick={() => setFolder({ name: '' })}
+            />
+            {q.items.length > 1 && (
+              <Button onClick={() => setPicked(picked.size ? new Set() : new Set(items.map((s) => s.id)))}>
+                {picked.size ? t('Clear selection') : t('Select')}
+              </Button>
+            )}
+            {create}
+          </>
+        }
+      />
+      <Slot name="dashboard.top" />
+      {gone.map((s) => (
+        <div key={s.id} className="mb-3">
+          <Note
+            kind="warn"
+            actions={
+              <Button size="sm" busy={undo.busy} onClick={() => undo.run(s.id)}>
+                {t('Restore')}
+              </Button>
+            }
+          >
+            {t('{name} is deleted. You can restore it until {date}.', {
+              name: s.name,
+              date: dateTime(s.purgeAt),
+            })}
+          </Note>
+        </div>
+      ))}
+      {picked.size > 0 && (
+        <div className="panel sticky top-2 z-20 mb-4 flex flex-wrap items-center gap-2 px-4 py-2 shadow-float">
+          <span className="me-auto">
+            {t('{n, plural, one {# server} other {# servers}} selected', { n: picked.size })}
+          </span>
+          <Button size="sm" busy={bulk.busy} onClick={() => bulk.run('start')}>
+            {t('Start')}
+          </Button>
+          <Button size="sm" busy={bulk.busy} onClick={() => bulk.run('restart')}>
+            {t('Restart')}
+          </Button>
+          <Button size="sm" busy={bulk.busy} onClick={() => bulk.run('stop')}>
+            {t('Stop')}
+          </Button>
+        </div>
+      )}
+      {Themed && q.items.length ? (
+        <Themed
+          servers={items.map((s) => ({
+            server: {
+              id: s.id,
+              name: s.name,
+              status: s.status,
+              address: addressOf(s.address),
+              image: s.image.name,
+              players: null,
+              cpu: s.usage?.cpu ?? 0,
+              memory: s.usage?.memory ?? 0,
+              memoryLimit: s.limits.memory,
+            },
+            href: `/servers/${s.shortId}`,
+            label: s.status,
+            actions: null,
+          }))}
+        >
+          {content}
+        </Themed>
+      ) : (
+        content
+      )}
+      <Slot name="dashboard.card" />
+      {folder && <FolderDialog folder={folder} onClose={() => setFolder(null)} />}
+      {tagging && <TagDialog server={tagging} onClose={() => setTagging(null)} />}
+    </>
+  )
+}
+function FolderDialog({ folder, onClose }: { folder: { id?: string; name: string }; onClose: () => void }) {
+  const [name, setName] = useState(folder.name)
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={folder.id ? t('Rename folder') : t('New folder')}
+      description={t('Folders are only visible to you.')}
+    >
+      <Form
+        submit={t('Save')}
+        cancel={onClose}
+        onSubmit={async () => {
+          if (folder.id)
+            await api.patch('/account/folders/{folderId}', { path: { folderId: folder.id }, body: { name } })
+          else await api.post('/account/folders', { body: { name } })
+          await refresh('/account/folders')
+          onClose()
+        }}
+      >
+        <Field label={t('Name')} name="name">
+          <Input autoFocus required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+      </Form>
+    </Dialog>
+  )
+}
+function TagDialog({ server, onClose }: { server: Server; onClose: () => void }) {
+  const p = server.prefs as Prefs
+  const [tags, setTags] = useState((p?.tags ?? []).join(', '))
+  const [icon, setIcon] = useState(p?.icon ?? '')
+  const [background, setBackground] = useState(p?.background ?? '')
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={server.name}
+      description={t('Tags and pictures are only visible to you.')}
+    >
+      <Form
+        submit={t('Save')}
+        cancel={onClose}
+        onSubmit={async () => {
+          await setPrefs(server.id, {
+            tags: tags
+              .split(',')
+              .map((x) => x.trim())
+              .filter(Boolean)
+              .slice(0, 10),
+            icon,
+            background,
+          })
+          onClose()
+        }}
+      >
+        <Field label={t('Tags')} hint={t('Separate them with commas.')}>
+          <Input autoFocus value={tags} onChange={(e) => setTags(e.target.value)} />
+        </Field>
+        <Field label={t('Icon address')} optional>
+          <Input type="url" value={icon} onChange={(e) => setIcon(e.target.value)} placeholder="https://" />
+        </Field>
+        <Field label={t('Background address')} optional>
+          <Input
+            type="url"
+            value={background}
+            onChange={(e) => setBackground(e.target.value)}
+            placeholder="https://"
+          />
+        </Field>
+      </Form>
+    </Dialog>
+  )
+}

@@ -1,0 +1,65 @@
+name: Release
+# Push a tag such as v1.2.0 (stable) or v1.3.0-beta.1 (beta). The version in the packages comes from the tag.
+# The environment "release" holds the secret RELEASE_KEY, an Ed25519 key in PEM form. Its loss means that installed panels accept no more updates.
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+concurrency: release
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-24.04
+    environment: release
+    timeout-minutes: 40
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/node
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: panel, path: apps }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: binaries, path: daemon/target }
+      - name: Version, channel and notes
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          channel=stable; [[ $version == *-* ]] && channel=beta
+          awk -v v="$version" '/^## /{on=index($0,"["v"]")>0; next} on' CHANGELOG.md >notes.md
+          [[ -s notes.md ]] || { echo "CHANGELOG.md has no section [$version]"; exit 1; }
+          echo "VERSION=$version" >>"$GITHUB_ENV"; echo "CHANNEL=$channel" >>"$GITHUB_ENV"
+      - name: Build and sign
+        env: { RELEASE_KEY: "${{ secrets.RELEASE_KEY }}" }
+        run: |
+          key=$(mktemp); trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$RELEASE_KEY" >"$key"
+          node deploy/release.ts --out release --version "$VERSION" --channel "$CHANNEL" --key "$key" --notes notes.md --skip-build
+      - name: Container images
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          docker run --privileged --rm tonistiigi/binfmt:qemu-v10.2.3 --install arm64 >/dev/null
+          docker buildx create --use >/dev/null
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          moving=latest; [[ $CHANNEL == stable ]] || moving=beta
+          for part in panel daemon; do
+            image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/airlink-$part
+            docker buildx build --push --platform linux/amd64,linux/arm64 --provenance=true --sbom=true \
+              -f deploy/docker/$part.Dockerfile --build-context scripts=deploy/docker --build-arg VERSION="$VERSION" \
+              -t "$image:$VERSION" -t "$image:$moving" "release/v$VERSION"
+          done
+      - name: Publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          pre=(); [[ $CHANNEL == stable ]] || pre=(--prerelease)
+          gh release create "v$VERSION" "release/v$VERSION"/* --title "Airlink $VERSION" --notes-file notes.md --verify-tag "${pre[@]}"
+          # Panels read the newest version of their channel from this release. It changes last, when everything else is in place.
+          gh release view channels >/dev/null 2>&1 || gh release create channels --title "Update channels" --notes "Read by installed panels." --latest=false --prerelease
+          gh release upload channels release/channels/* --clobber

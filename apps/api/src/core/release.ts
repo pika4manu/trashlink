@@ -1,0 +1,28 @@
+import semver from 'semver'
+import { z } from 'zod'
+import { config, version } from './config.ts'
+import { verifyEd25519 } from './crypto.ts'
+import { safeFetch } from './net.ts'
+
+/** Published as `channels/<name>.json` with a signature next to it. */
+export const channelFile = z.object({
+  version: z.string().refine((v) => !!semver.valid(v)),
+  publishedAt: z.iso.datetime(),
+  notes: z.string().max(20_000).default(''),
+  notesUrl: z.url().optional(),
+  minimumFrom: z.string().optional(),
+  protocol: z.object({ major: z.number() }).optional(),
+})
+export type Channel = z.output<typeof channelFile>
+export async function latestRelease(channel: 'stable' | 'beta'): Promise<Channel | null> {
+  if (!config.releaseKey) return null
+  const url = `${config.releases}/channels/${channel}.json`
+  const o = { maxBytes: 200_000, allowPrivate: !config.releases.startsWith('https://github.com/') }
+  const [body, sig] = await Promise.all([safeFetch(url, o), safeFetch(`${url}.sig`, o)])
+  if (body.status !== 200 || sig.status !== 200)
+    throw new Error(`HTTP ${body.status === 200 ? sig.status : body.status}`)
+  if (!verifyEd25519(config.releaseKey, body.body, Buffer.from(sig.text().trim(), 'base64')))
+    throw new Error('The signature of the release information is wrong.')
+  return channelFile.parse(body.json())
+}
+export const isNewer = (v: string, than = version) => semver.gt(v, than)

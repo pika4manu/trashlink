@@ -1,0 +1,19 @@
+# Contribute
+
+Bug reports, translations, documentation and code are welcome.
+
+- **Set up a development copy and run the tests:** [apps/docs/src/content/docs/contributing.md](apps/docs/src/content/docs/contributing.md)
+- **Translate:** [apps/docs/src/content/docs/translations.md](apps/docs/src/content/docs/translations.md)
+- **Understand the design:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md), [docs/DESIGN.md](docs/DESIGN.md)
+
+## Changes to the code
+
+1. For anything larger, open an issue first, so nobody works for nothing.
+2. A feature is complete with database, API, rights, interface, translations, tests and documentation. Say openly what is missing.
+3. Every request of the API declares who may use it. The tests fail otherwise.
+4. Do not copy code from Airlink V1, Pterodactyl, Pelican or their forks.
+5. Run the checks from the setup page. CI runs the same ones.
+
+By contributing you agree that your work is published under the [MIT licence](LICENSE).
+
+Report security problems [privately](SECURITY.md), not as an issue.

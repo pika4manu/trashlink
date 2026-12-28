@@ -1,0 +1,11 @@
+name: Daemon binaries
+description: Static binaries of the daemon for both processors
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      working-directory: daemon
+      run: |
+        rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
+        pip install --quiet --break-system-packages ziglang==0.17.1 cargo-zigbuild==0.25.1
+        cargo zigbuild --release --locked -p airlinkd --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl

@@ -1,0 +1,47 @@
+---
+
+title: Run a panel
+description: People, limits, alerts and support.
+---
+
+## People and roles
+
+New people can register themselves, be invited, or sign in with Google, Discord, GitHub or any service with OpenID Connect. All of this is off until you turn it on under **Settings**.
+
+A **role** gives administrator rights. It can be limited to single nodes or locations, so a colleague can manage only one of them. Nobody can give more rights than they have, and the last full administrator cannot be removed.
+
+**View the panel as …** in the menu of a person shows what they see, for support. A banner is visible all the time, both names are in the audit log, and passwords cannot be changed.
+
+## Self-service
+
+With **People can create servers themselves**, everyone can create servers within the limits of their account: number, memory, disk and CPU. **Templates** offer them ready combinations of egg and limits.
+
+## Servers
+
+**Administration → Servers** lists everything. Select several to start, stop, suspend or change them together. From the menu of a server you can also
+
+- **move** it to another node: the server stops, its files are copied and checked, and it starts there again. If something fails, it stays where it was.
+- **copy** it, or save it as a template,
+- **suspend** it. Its files stay, but nobody can start it.
+
+Deleted servers can be restored for a day.
+
+## Alerts
+
+Under **Alerts** you say when you want to know something: a node is offline, a disk is almost full, a server uses its CPU for hours, backups or tasks fail. **Notifications** in your account decide how it reaches you.
+
+`/metrics` offers numbers for Prometheus when `AIRLINK_METRICS_TOKEN` is set. See [Configuration](../configuration/#the-panel).
+
+## Announcements, tickets, status page
+
+- **Announcements** appear at the top of the panel, for everyone, or only for administrators, certain people, nodes or servers.
+- **Tickets** give people a place to ask for help, with a link to their server. Turn them off if you use something else.
+- The **status page** at `/status` shows everyone whether your nodes work.
+
+## Scanner
+
+The scanner looks for miners, stolen logins and known malware in servers. It never deletes anything. You see what it found and why, and decide. It asks VirusTotal only for checksums, and sends files only if you allow it.
+
+## Audit log
+
+Every change by a person, API key, plugin or automation is listed, with the address it came from. You can filter and export it. It is kept for a year.

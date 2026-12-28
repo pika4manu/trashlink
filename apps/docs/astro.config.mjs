@@ -1,0 +1,45 @@
+import starlight from '@astrojs/starlight'
+import { defineConfig } from 'astro/config'
+
+const group = (label, ...items) => ({ label, items })
+export default defineConfig({
+  site: process.env.DOCS_SITE ?? 'https://pika4manu.github.io',
+  base: process.env.DOCS_BASE ?? '/trashlink',
+  integrations: [
+    starlight({
+      title: 'Airlink',
+      description: 'Host game servers yourself.',
+      expressiveCode: { defaultProps: { frame: 'none' } },
+      customCss: ['./src/styles/airlink.css'],
+      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/pika4manu/trashlink' }],
+      editLink: { baseUrl: 'https://github.com/pika4manu/trashlink/edit/main/apps/docs/' },
+      sidebar: [
+        group('Start', 'install', 'docker', 'nodes', 'first-server', 'migration'),
+        group('Use servers', 'user-guide', 'files', 'backups', 'automations', 'databases', 'minecraft'),
+        group(
+          'Run a panel',
+          'administration',
+          'eggs',
+          'networking',
+          'updates',
+          'command-line',
+          'configuration',
+          'billing',
+        ),
+        group('Extend', 'api', 'webhooks', 'mcp', 'plugins', 'themes', 'store'),
+        group('API reference', { autogenerate: { directory: 'reference' } }),
+        group(
+          'Good to know',
+          'security',
+          'privacy',
+          'performance',
+          'troubleshooting',
+          'errors',
+          'questions',
+          'contributing',
+          'translations',
+        ),
+      ],
+    }),
+  ],
+})

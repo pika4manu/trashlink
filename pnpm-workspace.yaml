@@ -1,0 +1,4 @@
+packages: ["apps/*", "packages/*", "tests"]
+# New versions wait three days, so a hijacked package is usually found before it gets here.
+minimumReleaseAge: 4320
+onlyBuiltDependencies: ["@bufbuild/buf"]
