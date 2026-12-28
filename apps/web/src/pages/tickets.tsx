@@ -1,6 +1,6 @@
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { Check, MessageSquareText, Paperclip, X } from 'lucide-react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Avatar } from '../app/avatar.tsx'
 import { Markdown } from '../app/markdown.tsx'
 import { Permissions, permissionName } from '../app/permissions.tsx'
@@ -112,7 +112,26 @@ function List({ q, staff }: { q: ReturnType<typeof usePages<'/tickets'>>; staff?
     </div>
   )
 }
+/** People who answer tickets see the ones of everybody here, and can switch to their own. */
 export function Tickets() {
+  const staff = useCan()('admin.tickets.read')
+  const [own, setOwn] = useState(false)
+  const tabs = staff && (
+    <div className="mb-3">
+      <Segmented
+        label={t('Tickets')}
+        value={own ? 'own' : 'all'}
+        onChange={(v) => setOwn(v === 'own')}
+        options={[
+          { value: 'all', label: t('All tickets') },
+          { value: 'own', label: t('Written by me') },
+        ]}
+      />
+    </div>
+  )
+  return staff && !own ? <AdminTickets title={t('Support')} tabs={tabs} /> : <OwnTickets tabs={tabs} />
+}
+function OwnTickets({ tabs }: { tabs: ReactNode }) {
   const q = usePages('/tickets', { query: { limit: 30 } as any })
   const [make, setMake] = useState(false)
   return (
@@ -125,12 +144,13 @@ export function Tickets() {
           </Button>
         }
       />
+      {tabs}
       <List q={q} />
       {make && <NewTicket onClose={() => setMake(false)} />}
     </>
   )
 }
-export function AdminTickets() {
+export function AdminTickets({ title, tabs }: { title?: string; tabs?: ReactNode }) {
   const can = useCan()
   const [status, setStatus] = useState('')
   const [who, setWho] = useState<'' | 'me' | 'none'>('')
@@ -142,13 +162,14 @@ export function AdminTickets() {
   return (
     <>
       <PageHeader
-        title={t('Tickets')}
+        title={title ?? t('Tickets')}
         actions={
           can('admin.tickets.manage') && (
             <Button onClick={() => setSetup(true)}>{t('Categories and replies')}</Button>
           )
         }
       />
+      {tabs}
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <Input
           type="search"

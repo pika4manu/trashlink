@@ -1,4 +1,4 @@
-import { ExternalLink, Pin, Search, Trash2 } from 'lucide-react'
+import { ExternalLink, Leaf, Package, Pin, Search, Trash2 } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { showJob } from '../../app/jobs.tsx'
 import { Markdown } from '../../app/markdown.tsx'
@@ -30,7 +30,7 @@ import {
   useDebounced,
 } from '../../ui/core.tsx'
 import { at, useServer } from './context.tsx'
-import { Framed } from './items.tsx'
+import { Framed, useIcons } from './items.tsx'
 import { Setups } from './setups.tsx'
 
 const mc = '/servers/{serverId}/minecraft'
@@ -774,6 +774,31 @@ export function Plan({
   )
 }
 // ── Software ──────────────────────────────────────────────────────────────────
+const logos: Record<string, string> = Object.fromEntries(
+  Object.entries(
+    import.meta.glob<string>('../../assets/software/*.webp', { eager: true, import: 'default' }),
+  ).map(([k, v]) => [k.split('/').at(-1)!.replace('.webp', ''), v]),
+)
+/** Vanilla has no logo, so it gets the grass block of the game. Folia has none either, but its name means leaves. */
+function SoftwareLogo({ id }: { id: string }) {
+  const grass = useIcons(id === 'vanilla' ? ['grass_block'] : []).grass_block
+  const src = logos[id] ?? grass
+  return (
+    <span className="grid size-11 flex-none place-items-center rounded-lg bg-raise">
+      {src ? (
+        <img
+          src={src}
+          alt=""
+          className={clsx('size-8 rounded', id === 'vanilla' && '[image-rendering:pixelated]')}
+        />
+      ) : id === 'folia' ? (
+        <Leaf aria-hidden className="size-7 text-ok" strokeWidth={1.75} />
+      ) : (
+        <Package aria-hidden className="size-6 text-dim" strokeWidth={1.75} />
+      )}
+    </span>
+  )
+}
 const softwareText: Record<string, string> = {
   vanilla: msg('The original server without plugins or mods'),
   paper: msg('Fast, with plugins. The best choice for most servers.'),
@@ -886,7 +911,7 @@ function SoftwarePage({ info }: { info: any }) {
       <Load q={list}>
         <fieldset
           disabled={!manage}
-          className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,230px),1fr))] gap-2"
+          className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,270px),1fr))] gap-3"
         >
           <legend className="sr-only">{t('Software')}</legend>
           {list.data
@@ -895,7 +920,7 @@ function SoftwarePage({ info }: { info: any }) {
               <label
                 key={x.id}
                 className={clsx(
-                  'panel cursor-pointer px-4 py-3 has-focus-visible:outline-2',
+                  'panel flex cursor-pointer items-start gap-3 px-3.5 py-3 transition-colors hover:border-ctl has-focus-visible:outline-2',
                   software === x.id && 'border-ink!',
                 )}
               >
@@ -910,11 +935,14 @@ function SoftwarePage({ info }: { info: any }) {
                     setResult(null)
                   }}
                 />
-                <span className="flex items-center gap-2 font-medium">
-                  {x.name}
-                  {x.id === info.software && <Tag>{t('current')}</Tag>}
+                <SoftwareLogo id={x.id} />
+                <span className="min-w-0">
+                  <span className="flex items-center gap-2 font-medium">
+                    {x.name}
+                    {x.id === info.software && <Tag>{t('current')}</Tag>}
+                  </span>
+                  <span className="block text-sm text-dim">{t(softwareText[x.id] ?? '')}</span>
                 </span>
-                <span className="text-sm text-dim">{t(softwareText[x.id] ?? '')}</span>
               </label>
             ))}
         </fieldset>

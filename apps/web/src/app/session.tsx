@@ -150,6 +150,7 @@ export async function signedIn() {
 export async function signOut() {
   await api.post('/auth/logout').catch(() => {})
   stopLive()
+  sessionStorage.removeItem('airlink.server')
   client.clear()
   await loadLook()
   go('/login')

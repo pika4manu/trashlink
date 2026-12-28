@@ -13,6 +13,8 @@ This project follows [semantic versioning](https://semver.org). The newest relea
 - **Look:** administration is folded at first, Git is part of the settings, icons in every menu, a calendar for dates, no gaps between cards
 - **Colors in the editor:** config files show `&c`, `§c`, hex colors and MiniMessage as in the game, gradients included
 - **Plugins:** files added by hand show their logo, and the list opens faster
+- **Sidebar:** the server you opened last stays in the sidebar on every page
+- **Support:** people who answer tickets see all tickets there
 - **Fixed:** heads of Bedrock players, gaps in the game settings, names that broke in server cards
 - **Fixed:** showing tasks no longer moves the page, files need no empty space below a short list
 

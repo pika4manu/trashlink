@@ -10,8 +10,8 @@ import {
   StatusBadge,
   useServersLive,
 } from '../../app/servers.tsx'
-import { currentServer } from '../../app/shell.tsx'
-import { api, freshen, refresh, useApi } from '../../lib/api.ts'
+import { rememberServer } from '../../app/shell.tsx'
+import { ApiError, api, freshen, refresh, useApi } from '../../lib/api.ts'
 import { dateTime } from '../../lib/format.ts'
 import { t } from '../../lib/i18n.ts'
 import { useLive } from '../../lib/live.ts'
@@ -38,10 +38,10 @@ export function ServerLayout() {
   ).data
   useEffect(() => {
     if (s)
-      currentServer.set({
+      rememberServer({
         id: param,
         name: s.name,
-        can,
+        permissions: s.permissions,
         relation: s.relation,
         minecraft: !!mc?.supported,
         proxy: mc?.info?.kind === 'proxy',
@@ -50,7 +50,11 @@ export function ServerLayout() {
       })
     return undefined
   }, [s?.id, s?.name, can, mc, param])
-  useEffect(() => () => currentServer.set(null), [])
+  // Deleted, or no longer shared with this person.
+  const gone = q.error instanceof ApiError && [403, 404].includes(q.error.status)
+  useEffect(() => {
+    if (gone) rememberServer(null)
+  }, [gone])
   useEffect(() => {
     if (s?.id)
       void api

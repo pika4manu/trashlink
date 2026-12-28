@@ -99,17 +99,34 @@ export interface Group {
   /** Pages that are needed less often. */
   more?: Entry[]
 }
-/** The server whose pages the sidebar shows. Set by the server layout. */
-export const currentServer = store<{
+/** The server that was opened last. Its pages stay in the sidebar on other pages, so there is always a way back. */
+type CurrentServer = {
   id: string
   name: string
+  permissions: string[]
   can: (p: string) => boolean
   tools: Record<string, boolean>
   minecraft: boolean
   proxy: boolean
   mods: boolean
   relation: string
-} | null>(null)
+}
+const LAST = 'airlink.server'
+export const currentServer = store<CurrentServer | null>(
+  (() => {
+    try {
+      const s = JSON.parse(sessionStorage.getItem(LAST) ?? 'null') as Omit<CurrentServer, 'can'> | null
+      return s && { ...s, can: (p) => s.permissions.includes(p) }
+    } catch {
+      return null
+    }
+  })(),
+)
+export function rememberServer(s: Omit<CurrentServer, 'can'> | null) {
+  if (s) sessionStorage.setItem(LAST, JSON.stringify(s))
+  else sessionStorage.removeItem(LAST)
+  currentServer.set(s && { ...s, can: (p) => s.permissions.includes(p) })
+}
 
 export function useGlobalNav(): Group[] {
   const look = useLook()
@@ -374,7 +391,7 @@ export function useNav() {
   return {
     back: on && s.relation === 'admin' ? { to: '/admin/servers', label: t('Servers') } : null,
     title: on ? s.name : null,
-    groups: [...global, ...(on ? server : []), ...admin],
+    groups: [...global, ...server, ...admin],
     path,
   }
 }
