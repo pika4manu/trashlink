@@ -83,7 +83,8 @@ if [[ -n ${WITH_SERVICES:-} ]]; then
 fi
 # The tests begin like people do: with the password from the installer. The special runs use the setup link instead.
 if [[ -z ${LOAD:-}${NODES:-} ]]; then E2E_FIRST=$(cli first-admin --email admin@example.com --json | jq -r .password); export E2E_FIRST; else E2E_SETUP=$(cli setup-link); export E2E_SETUP; fi
-export E2E_PANEL_PID=$panel E2E_DAEMON_PID=${daemons[0]} E2E_DAEMON="$binary|$work/daemon1.toml"
+daemon=${daemons[0]}; ((${#sudo[@]} == 0)) || daemon=$(pgrep -P "$daemon")
+export E2E_PANEL_PID=$panel E2E_DAEMON_PID=$daemon E2E_DAEMON="$binary|$work/daemon1.toml"
 export E2E_URL="http://localhost:$port" E2E_STATE="$work/state.json" E2E_OUTPUT="$root/.dev/stack"
 cd tests
 pnpm exec playwright test "$@"

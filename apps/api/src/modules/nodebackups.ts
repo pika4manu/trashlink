@@ -11,7 +11,7 @@ import { db } from '../db/index.ts'
 import { createBackup } from './backups.ts'
 import { child } from './infra.ts'
 import { requireNode } from './nodes.ts'
-import { takePorts, touchServer } from './servers.ts'
+import { applyNow, takePorts } from './servers.ts'
 
 /** Waits for a job that was started elsewhere. */
 async function settled(id: string, signal: AbortSignal) {
@@ -190,7 +190,8 @@ defineJob('node.restore', {
               .where('id', '=', s.id)
               .execute()
           })
-          await touchServer(s.id)
+          // The node has to know the server before its restore starts.
+          await applyNow(s.id)
           notify(from, { case: 'removeServer', value: { serverId: s.id, deleteFiles: false } })
         }
         await child(

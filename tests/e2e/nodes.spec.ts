@@ -1,5 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process'
-import { openSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { expect, type Page, test } from '@playwright/test'
 import { api, dialog, echoServer, menu, unique, watch } from './lib.ts'
 
@@ -21,13 +20,18 @@ const done = async (p: Page) => {
   await dialog(p).getByRole('button', { name: 'Close' }).last().click()
 }
 let daemon = Number(process.env.E2E_DAEMON_PID)
+// The daemon needs root, the tests do not.
+const root = (command: string, ...a: string[]) => {
+  const all = [...(process.getuid!() ? ['sudo'] : []), 'sh', '-c', command, 'sh', ...a]
+  return execFileSync(all[0]!, all.slice(1), { encoding: 'utf8' }).trim()
+}
 const startDaemon = () => {
   const [binary, config] = process.env.E2E_DAEMON!.split('|') as [string, string]
-  const log = openSync(`${config}.again.log`, 'a')
-  daemon = spawn(binary, ['run', '--config', config], { stdio: ['ignore', log, log] }).pid!
+  daemon = Number(root('"$1" run --config "$2" >>"$2.again.log" 2>&1 & echo $!', binary, config))
 }
+const stopDaemon = () => root('kill "$1"', String(daemon))
 test.afterAll(() => {
-  if (daemon !== Number(process.env.E2E_DAEMON_PID)) process.kill(daemon)
+  if (daemon !== Number(process.env.E2E_DAEMON_PID)) stopDaemon()
 })
 
 test('servers keep running without the daemon and without the panel', async ({ page: p }) => {
@@ -36,7 +40,7 @@ test('servers keep running without the daemon and without the panel', async ({ p
   const call = api(p)
   const s = await echoServer(call, unique('alone'), true, 'stack-1')
   const before = container(s.id)
-  process.kill(daemon)
+  stopDaemon()
   await online(p).toBe(1)
   // The page says what is going on instead of waiting for ever.
   await p.goto(`/servers/${s.shortId}`)
