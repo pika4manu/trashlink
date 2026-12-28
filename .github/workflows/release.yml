@@ -1,5 +1,5 @@
 name: Release
-# Push a tag such as v1.2.0 (stable) or v1.3.0-beta.1 (beta). The version in the packages comes from the tag.
+# Push a tag such as v1.2.0 (stable) or v1.3.0-beta.1 (beta), or publish a release with such a tag on the website. The version in the packages comes from the tag.
 # The environment "release" holds the secret RELEASE_KEY, an Ed25519 key in PEM form. Its loss means that installed panels accept no more updates.
 on:
   push:
@@ -59,7 +59,11 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           pre=(); [[ $CHANNEL == stable ]] || pre=(--prerelease)
-          gh release create "v$VERSION" "release/v$VERSION"/* --title "Airlink $VERSION" --notes-file notes.md --verify-tag "${pre[@]}"
+          # Publishing a release on the website also creates the tag. Then the release exists and only gets its files.
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release upload "v$VERSION" "release/v$VERSION"/* --clobber
+            gh release edit "v$VERSION" --title "Airlink $VERSION" --notes-file notes.md "${pre[@]}"
+          else gh release create "v$VERSION" "release/v$VERSION"/* --title "Airlink $VERSION" --notes-file notes.md --verify-tag "${pre[@]}"; fi
           # Panels read the newest version of their channel from this release. It changes last, when everything else is in place.
           gh release view channels >/dev/null 2>&1 || gh release create channels --title "Update channels" --notes "Read by installed panels." --latest=false --prerelease
           gh release upload channels release/channels/* --clobber
