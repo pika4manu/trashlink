@@ -19,9 +19,12 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
 static class Airlink {
+  // Raise this with every change, so the panel can tell that a computer has an older one.
+  const int Version = 2;
   static readonly string Home = Environment.GetEnvironmentVariable("AIRLINK_HOME") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Airlink");
   static readonly bool Quiet = Environment.GetEnvironmentVariable("AIRLINK_QUIET") == "1";
   static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = 64 << 20 };
+  const string Update = "There is a newer version of this program. In the panel, choose More, then Install the PC program again.";
   static string panel, key;
   static X509Certificate2 authority;
   static NotifyIcon tray;
@@ -35,17 +38,21 @@ static class Airlink {
       Match m = args.Length == 1 ? Regex.Match(args[0], @"^airlink://([A-Za-z0-9.\-]+(?::\d{1,5})?)/([A-Za-z0-9_\-]{20,100})/?$") : Match.Empty;
       if (!m.Success) throw new Exception("Open files and consoles from the panel in your browser.");
       Panel(m.Groups[1].Value);
-      var job = Read(Call("POST", "/desktop/open", Json.Serialize(new Dictionary<string, object> { { "ticket", m.Groups[2].Value } })));
+      var job = Read(Call("POST", "/desktop/open", Json.Serialize(new Dictionary<string, object> { { "ticket", m.Groups[2].Value }, { "version", Version } })));
+      object outdated;
+      bool old = job.TryGetValue("outdated", out outdated) && (bool)outdated;
       key = (string)job["key"];
       if ((string)job["kind"] == "console") {
         var p = new ProcessStartInfo(Path.Combine(Home, "airlink-console.exe"), "--console " + m.Groups[1].Value) { UseShellExecute = false };
         p.EnvironmentVariables["AIRLINK_KEY"] = key;
         p.EnvironmentVariables["AIRLINK_SERVER"] = (string)job["serverId"];
         p.EnvironmentVariables["AIRLINK_NAME"] = (string)job["serverName"];
+        p.EnvironmentVariables["AIRLINK_OLD"] = old ? "1" : "0";
         p.EnvironmentVariables["AIRLINK_SEND"] = (bool)job["write"] ? "1" : "0";
         Process.Start(p);
         return 0;
       }
+      if (old) Say(Update, false);
       return Edit((string)job["serverId"], (string)job["serverName"], (string)job["path"], (bool)job["write"]);
     } catch (Exception e) {
       Say(Reason(e), true);
@@ -230,6 +237,7 @@ static class Airlink {
       if (GetConsoleMode(h, out mode)) SetConsoleMode(h, mode | 4);
       Console.Title = Plain(name);
     }
+    if (Environment.GetEnvironmentVariable("AIRLINK_OLD") == "1") Print("\x1b[93m" + Update + "\x1b[0m");
     var t = new Thread(() => Listen(server).Wait()) { IsBackground = true };
     t.Start();
     if (!send) { t.Join(); return 0; }

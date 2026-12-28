@@ -205,7 +205,7 @@ export default function Dashboard() {
                 {t('Move servers here with their menu.')}
               </p>
             ) : view === 'grid' ? (
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-3">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,330px),1fr))] gap-3">
                 {g.list.map((s) => (
                   <ServerCard
                     key={s.id}

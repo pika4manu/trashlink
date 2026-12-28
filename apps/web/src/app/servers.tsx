@@ -333,7 +333,7 @@ export function ServerCard({
   return (
     <article
       className={clsx(
-        'panel relative grid content-start gap-3 overflow-hidden px-4 py-3.5 transition-colors duration-100 hover:border-ctl',
+        'panel relative grid grid-cols-1 content-start gap-3 overflow-hidden px-4 py-3.5 transition-colors duration-100 hover:border-ctl',
         s.status === 'crashed' && 'border-bad',
       )}
       style={

@@ -574,6 +574,11 @@ export default function Files() {
               checked: native,
               onClick: () => (native ? setNative(false) : setSetup(true)),
             },
+            native && {
+              icon: <Download />,
+              label: t('Install the PC program again'),
+              onClick: () => setSetup(true),
+            },
             s.sftp && {
               label: t('Connect with SFTP'),
               icon: <HardDriveDownload />,

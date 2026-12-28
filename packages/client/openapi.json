@@ -19644,6 +19644,12 @@
           "type": "string",
           "minLength": 20,
           "maxLength": 100
+         },
+         "version": {
+          "default": 1,
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
          }
         },
         "required": [
@@ -19683,6 +19689,9 @@
           },
           "write": {
            "type": "boolean"
+          },
+          "outdated": {
+           "type": "boolean"
           }
          },
          "required": [
@@ -19691,7 +19700,8 @@
           "serverName",
           "kind",
           "path",
-          "write"
+          "write",
+          "outdated"
          ],
          "additionalProperties": false
         }

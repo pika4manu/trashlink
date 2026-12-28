@@ -333,6 +333,12 @@ export default function Console({ full }: { full?: boolean }) {
                   checked: native,
                   onClick: () => (native ? setNative(false) : setSetup(true)),
                 },
+              native &&
+                !full && {
+                  label: t('Install the PC program again'),
+                  icon: <Download />,
+                  onClick: () => setSetup(true),
+                },
               '-',
               {
                 icon: <Eraser />,

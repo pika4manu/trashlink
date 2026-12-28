@@ -43,6 +43,8 @@ On Windows, files can open in VS Code, Notepad++, Sublime Text or Notepad instea
 2. Download the setup and open it. It builds a small helper with tools that are part of Windows and needs no administrator rights.
 3. Press **Turn on**, and allow the browser to open Airlink.
 
+The helper does not update itself. When there is a newer one it tells you: choose **More → Install the PC program again**, open the file, then close console windows that are still open and open them again.
+
 Every time you save, the file is saved on the server. If somebody else changed it in the meantime, you are asked. A symbol next to the clock shows the file while it is watched. Right-click it and choose **Stop syncing** when you are done.
 
 To use another editor, write its full path into `%LOCALAPPDATA%\Airlink\editor.txt`. The helper gets access for 12 hours, only to files or the console. You can end it earlier under **Account → API keys**. To remove the helper, delete `%LOCALAPPDATA%\Airlink` and the registry key `HKEY_CURRENT_USER\Software\Classes\airlink`.

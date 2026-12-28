@@ -29,6 +29,8 @@ const file = (name: string) =>
     ),
     'utf8',
   )
+/** The number in the program itself. Programs from before there was a number are older. */
+const newest = () => Number(/const int Version = (\d+)/.exec(file('Airlink.cs'))?.[1] ?? 1)
 function issue(t: Omit<Ticket, 'until'>) {
   const now = Date.now()
   for (const [k, x] of tickets) if (x.until < now) tickets.delete(k)
@@ -77,7 +79,7 @@ export default function desktop(app: FastifyInstance) {
     policy: { public: 'The ticket is random, works once and ends after a minute.' },
     rate: 30,
     secret: true,
-    body: z.object({ ticket: z.string().min(20).max(100) }),
+    body: z.object({ ticket: z.string().min(20).max(100), version: z.number().int().default(1) }),
     response: z.object({
       key: z.string(),
       serverId: z.string(),
@@ -85,6 +87,7 @@ export default function desktop(app: FastifyInstance) {
       kind: z.enum(['edit', 'console']),
       path: z.string(),
       write: z.boolean(),
+      outdated: z.boolean(),
     }),
     handler: async ({ body, req }) => {
       const t = tickets.get(body.ticket)
@@ -123,7 +126,7 @@ export default function desktop(app: FastifyInstance) {
         changes: { name: t.serverName, ...(t.path ? { path: t.path } : {}) },
       })
       const { until: _, userId: __, ...rest } = t
-      return { key, ...rest }
+      return { key, ...rest, outdated: body.version < newest() }
     },
   })
   route('GET /setup', {
@@ -136,6 +139,7 @@ export default function desktop(app: FastifyInstance) {
         url: config.url.origin,
         host: config.url.host,
         ca,
+        version: newest(),
         source: Buffer.from(file('Airlink.cs')).toString('base64'),
       })
       reply

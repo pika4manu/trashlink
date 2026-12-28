@@ -14740,6 +14740,8 @@ export interface operations {
             content: {
                 "application/json": {
                     ticket: string;
+                    /** @default 1 */
+                    version?: number;
                 };
             };
         };
@@ -14758,6 +14760,7 @@ export interface operations {
                         kind: "edit" | "console";
                         path: string;
                         write: boolean;
+                        outdated: boolean;
                     };
                 };
             };

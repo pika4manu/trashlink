@@ -17,7 +17,14 @@ try {
   New-Item -ItemType Directory $new | Out-Null
   Add-Type -TypeDefinition $source -ReferencedAssemblies $refs -OutputType WindowsApplication -OutputAssembly (Join-Path $new 'airlink.exe')
   Add-Type -TypeDefinition $source -ReferencedAssemblies $refs -OutputType ConsoleApplication -OutputAssembly (Join-Path $new 'airlink-console.exe')
-  Move-Item -Force (Join-Path $new '*.exe') $dir
+  # Windows locks programs that are running, but they can be renamed. The next setup removes them.
+  Get-ChildItem $dir -Filter 'old-*.exe' | Remove-Item -Force -ErrorAction SilentlyContinue
+  foreach ($name in 'airlink.exe', 'airlink-console.exe') {
+    $to = Join-Path $dir $name
+    if (Test-Path $to) { [IO.File]::Move($to, (Join-Path $dir ('old-' + [Guid]::NewGuid().ToString('N') + '.exe'))) }
+    [IO.File]::Move((Join-Path $new $name), $to)
+  }
+  Get-ChildItem $dir -Filter 'old-*.exe' | Remove-Item -Force -ErrorAction SilentlyContinue
   Remove-Item $new
   $json = @{ url = $data.url; ca = $data.ca } | ConvertTo-Json
   [IO.File]::WriteAllText((Join-Path $dir ('panels\' + $data.host.Replace(':', '_') + '.json')), $json)
@@ -27,7 +34,8 @@ try {
   Set-ItemProperty $class 'URL Protocol' ''
   Set-ItemProperty "$class\shell\open\command" '(default)' ('"' + (Join-Path $dir 'airlink.exe') + '" "%1"')
   Write-Host ''
-  Write-Host 'Done. Go back to the panel and open a file.' -ForegroundColor Green
+  Write-Host ('Done. Version ' + $data.version + ' is installed.') -ForegroundColor Green
+  Write-Host 'Close console windows that are still open, and open them again from the panel.'
   Write-Host 'Files open in VS Code, Notepad++, Sublime Text or Notepad, whichever is found first.'
   Write-Host ('For another editor, write its full path into ' + (Join-Path $dir 'editor.txt'))
 } catch {
