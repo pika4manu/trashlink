@@ -586,14 +586,6 @@ export interface OneTimeTokens {
   used_at: Timestamp | null;
 }
 
-export interface PluginDevAirlinkNotesC70da9Notes {
-  author: string;
-  created_at: Generated<Timestamp>;
-  id: Generated<Int8>;
-  server_id: string;
-  text: string;
-}
-
 export interface PluginKv {
   key: string;
   plugin_id: string;
@@ -1005,7 +997,6 @@ export interface DB {
   notification_channels: NotificationChannels;
   notifications: Notifications;
   one_time_tokens: OneTimeTokens;
-  "plugin_dev_airlink_notes_c70da9.notes": PluginDevAirlinkNotesC70da9Notes;
   plugin_kv: PluginKv;
   plugins: Plugins;
   recovery_codes: RecoveryCodes;

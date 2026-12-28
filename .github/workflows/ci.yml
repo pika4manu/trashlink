@@ -34,7 +34,7 @@ jobs:
       - name: Real eggs
         run: tests/eggs.sh
       - name: Generated files are up to date
-        run: pnpm gen && git diff --exit-code
+        run: node apps/api/src/cli.ts migrate && pnpm gen && git diff --exit-code
         env: { DATABASE_URL: "postgres://airlink:airlink@127.0.0.1:5432/airlink" }
       - run: pnpm -r test
       - run: pnpm build

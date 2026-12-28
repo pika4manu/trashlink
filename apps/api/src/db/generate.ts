@@ -11,6 +11,9 @@ execFileSync(
     config.databaseUrl,
     '--out-file',
     'src/gen/db.ts',
+    // Not the tables of plugins that happen to be installed here
+    '--include-pattern',
+    'public.*',
     '--exclude-pattern',
     '{graphile_worker.*,_migrations,audit_log_default}',
     '--type-only-imports',
