@@ -62,11 +62,13 @@ for n in 1 2; do
   "${sudo[@]}" chmod 644 "$work/daemon$n.toml"
   [[ $n == 1 ]] || "${sudo[@]}" sed -i 's/^subnet = .*/subnet = "10.254.0.0\/16"/' "$work/daemon$n.toml"
   "${sudo[@]}" sed -i "s|^allowed_mounts = .*|allowed_mounts = [\"$work/shared\"]|" "$work/daemon$n.toml"
+  # The Git server of features.spec.ts. Up to Docker 28 it counts as a program on this machine.
+  "${sudo[@]}" sed -i "s/^allow_host_ports = .*/allow_host_ports = [$((port + 50))]/" "$work/daemon$n.toml"
   [[ -z ${E2E_IMPORTS:-} ]] || "${sudo[@]}" sed -i "s|^allowed_imports = .*|allowed_imports = [\"$E2E_IMPORTS\"]|" "$work/daemon$n.toml"
   "${sudo[@]}" "$binary" run --config "$work/daemon$n.toml" >"$work/daemon$n.log" 2>&1 &
   daemons+=($!)
 done
-export E2E_SHARED=$work/shared
+export E2E_SHARED=$work/shared E2E_GIT_PORT=$((port + 50))
 for _ in $(seq 60); do [[ $(cli check) == *'"online":2'* ]] && break; sleep 0.5; done
 [[ $(cli check) == *'"online":2'* ]] || { echo "The nodes did not connect." >&2; exit 1; }
 

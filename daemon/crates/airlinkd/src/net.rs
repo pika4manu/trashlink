@@ -17,12 +17,6 @@ const PRIVATE4: &str =
 
 pub fn ruleset(servers: &[Rules<'_>], allow_nets: &[String], host_ports: &[u16]) -> String {
     let mut s = String::from("table inet airlink\ndelete table inet airlink\ntable inet airlink {\n");
-    s += "  chain input {\n    type filter hook input priority -10; policy accept;\n    iifname != \"al*\" accept\n    ct state established,related accept\n    icmp type echo-request accept\n    meta l4proto 58 accept\n";
-    if !host_ports.is_empty() {
-        let p = host_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ");
-        let _ = writeln!(s, "    meta l4proto {{ tcp, udp }} th dport {{ {p} }} accept");
-    }
-    s += "    drop\n  }\n";
     let mut jumps = String::new();
     for r in servers.iter().filter(|r| !r.spec.firewall.is_empty()) {
         let _ = writeln!(s, "  chain {} {{", r.bridge);
@@ -60,6 +54,29 @@ pub fn ruleset(servers: &[Rules<'_>], allow_nets: &[String], host_ports: &[u16])
         s += "  }\n";
         let _ = writeln!(jumps, "    oifname \"{0}\" ct state new jump {0}", r.bridge);
     }
+    // Up to Docker 28, containers reach published ports through a program on the host instead of a redirect. Such
+    // traffic never passes the forward chain with its real sender, so the rules of the servers apply here too.
+    s += "  chain input {\n    type filter hook input priority -10; policy accept;\n    iifname \"lo\" accept\n    ct state established,related accept\n";
+    for r in servers {
+        for p in &r.spec.ports {
+            let to = match p.ip.parse::<std::net::IpAddr>() {
+                Ok(ip) if ip.is_unspecified() => String::new(),
+                Ok(ip) => format!("{} daddr {ip} ", if ip.is_ipv4() { "ip" } else { "ip6" }),
+                Err(_) => continue,
+            };
+            let to = format!("{to}{} dport {}", if p.protocol == "udp" { "udp" } else { "tcp" }, p.port);
+            if !r.spec.firewall.is_empty() {
+                let _ = writeln!(s, "    {to} jump {}", r.bridge);
+            }
+            let _ = writeln!(s, "    iifname \"al*\" {to} accept");
+        }
+    }
+    s += "    iifname != \"al*\" accept\n    icmp type echo-request accept\n    meta l4proto 58 accept\n";
+    if !host_ports.is_empty() {
+        let p = host_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ");
+        let _ = writeln!(s, "    meta l4proto {{ tcp, udp }} th dport {{ {p} }} accept");
+    }
+    s += "    drop\n  }\n";
     s += "  chain forward {\n    type filter hook forward priority -10; policy accept;\n";
     s += &jumps;
     s += "    iifname != \"al*\" accept\n    ct state established,related accept\n";
@@ -221,6 +238,33 @@ mod tests {
         let t = ruleset(&[Rules { bridge: "alabc".into(), spec: &spec }], &[], &[]);
         assert!(!t.contains("; drop") && !t.contains("x }"));
         assert!(t.contains("ip saddr 1.2.3.4/32 meta l4proto { tcp, udp } th dport 25565 return"));
+    }
+    #[test]
+    fn published_ports_follow_the_rules_of_their_server() {
+        let port = |ip: &str| airlink_proto::Port {
+            ip: ip.into(),
+            port: 25565,
+            protocol: "tcp".into(),
+            ..Default::default()
+        };
+        let rule =
+            FirewallRule { action: "deny".into(), cidr: "0.0.0.0/0".into(), port: 0, protocol: "".into() };
+        let shut = ServerSpec {
+            ports: vec![port("192.0.2.1"), port("x; accept")],
+            firewall: vec![rule],
+            ..Default::default()
+        };
+        let open = ServerSpec { ports: vec![port("0.0.0.0")], ..Default::default() };
+        let t = ruleset(
+            &[Rules { bridge: "alshut".into(), spec: &shut }, Rules { bridge: "alopen".into(), spec: &open }],
+            &[],
+            &[],
+        );
+        let input = &t[t.find("chain input").unwrap()..t.find("chain forward").unwrap()];
+        let jump = input.find("ip daddr 192.0.2.1 tcp dport 25565 jump alshut").unwrap();
+        assert!(jump < input.find("iifname \"al*\" ip daddr 192.0.2.1 tcp dport 25565 accept").unwrap());
+        assert!(input.contains("    iifname \"al*\" tcp dport 25565 accept"));
+        assert!(!t.contains("jump alopen") && !t.contains("x; accept"));
     }
     #[test]
     fn subnet_avoids_routes() {

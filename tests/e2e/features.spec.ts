@@ -106,6 +106,7 @@ test('deploy from a private repository with an SSH key', async ({ page: p }) => 
   const s = await echoServer(call, unique('git'))
   const { host } = (await call('GET', `/servers/${s.id}`)).address
   const box = unique('airlink-git')
+  const port = process.env.E2E_GIT_PORT
   const docker = (...a: string[]) => execFileSync('docker', a, { encoding: 'utf8' })
   const inside = (x: string) => docker('exec', box, 'sh', '-ec', x)
   const deploy = async () => {
@@ -122,13 +123,23 @@ test('deploy from a private repository with an SSH key', async ({ page: p }) => 
   const seen = new Set<string>()
   const read = async (f: string) =>
     (await p.request.get(`/api/v1/servers/${s.id}/files/content?path=${f}`)).text()
-  docker('run', '-d', '--name', box, '-p', `${host}::22`, '--entrypoint', 'sleep', 'alpine/git:latest', '600')
+  docker(
+    'run',
+    '-d',
+    '--name',
+    box,
+    '-p',
+    `${host}:${port}:22`,
+    '--entrypoint',
+    'sleep',
+    'alpine/git:latest',
+    '600',
+  )
   try {
     inside(`umask 077; ssh-keygen -A >/dev/null; ssh-keygen -q -t ed25519 -N '' -f /key; mkdir -p /root/.ssh; cp /key.pub /root/.ssh/authorized_keys
       passwd -u root 2>/dev/null || sed -i 's/^root:[^:]*:/root:*:/' /etc/shadow; /usr/sbin/sshd
       git init -q -b live /repo; cd /repo; git config user.email a@example.com; git config user.name A
       mkdir site; echo one > site/page.txt; echo x > other.txt; git add .; git commit -qm First`)
-    const port = docker('port', box, '22').trim().split(':').pop()
     await p.goto(`/servers/${s.shortId}/git`)
     await p.getByRole('button', { name: 'Connect repository' }).click()
     await dialog(p).getByLabel('Address of the repository').fill(`ssh://root@${host}:${port}/repo`)

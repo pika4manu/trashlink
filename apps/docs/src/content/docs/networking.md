@@ -26,7 +26,7 @@ Rules say which addresses can reach a port, for example the port of a web consol
 
 Every server is in a network of its own. It can reach the internet, but not
 
-- other servers, except connected ones such as a proxy and its servers,
+- other servers, except through their public address and port, which is how a proxy reaches its servers,
 - private addresses, for example your home network,
 - services on the node, and the metadata service of cloud providers.
 
@@ -37,6 +37,8 @@ Exceptions belong into [`daemon.toml`](../configuration/#the-daemon) on the node
 allow_networks = ["192.168.1.0/24"]
 allow_host_ports = [3306]
 ```
+
+With Docker 28 or older, published ports of your own containers on the node, for example a database in Docker, also need an entry in `allow_host_ports`. Ports of game servers never do.
 
 The rules are in an nftables table called `airlink`. Airlink does not touch your own rules. If two daemons run on one machine, only the first manages the firewall, and the other shows a warning.
 

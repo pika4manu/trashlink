@@ -99,7 +99,8 @@ impl Runtime {
             bridge: format!("al{short}"),
             gateway: (sub + 1).into(),
             ip: (sub + 2).into(),
-            ip6: self.ipv6.then(|| format!("fd61:6972:6c6b:{slot:x}::")),
+            // Follows the IPv4 range, so two nodes on one machine with different ranges never overlap.
+            ip6: self.ipv6.then(|| format!("fd61:6972:{:x}:{slot:x}::", self.base >> 16)),
         }
     }
     pub async fn ensure_network(&self, n: &Net, server: &str) -> anyhow::Result<()> {
