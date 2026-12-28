@@ -171,8 +171,17 @@ mod tests {
         );
         let c = root(&t.path().join("c"));
         assert!(unpack(&b[..b.len() - 3], &c, &(), &mut |_| {}).is_err());
-        let n = b.len() / 2;
-        b[n] ^= 1;
-        assert!(unpack(&b[..], &c, &(), &mut |_| {}).is_err());
+        // Some flipped bits change how the data is described, but not the data. Everything else has to be noticed.
+        let good = zstd::decode_all(&b[..]).unwrap();
+        let mut harmless = 0;
+        for n in 0..b.len() {
+            b[n] ^= 1;
+            if unpack(&b[..], &c, &(), &mut |_| {}).is_ok() {
+                assert!(zstd::decode_all(&b[..]).unwrap() == good, "damage in byte {n} went unnoticed");
+                harmless += 1;
+            }
+            b[n] ^= 1;
+        }
+        assert!(harmless < b.len() / 4, "{harmless} of {} bytes", b.len());
     }
 }
