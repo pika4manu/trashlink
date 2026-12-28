@@ -45,8 +45,28 @@ export function setNative(on: boolean) {
   localStorage.setItem('airlink.native', on ? '1' : '0')
   native.set(on)
 }
+const TOLD = 'airlink.native.told'
+/** The file that waits while this person hears about the programs of the PC. */
+const firstFile = store<{ s: { id: string; shortId: string }; file: string } | null>(null)
+/** Asked once, with the first file. Later the choice is in the menus of the file manager and the console. */
+export function FirstFile() {
+  const x = firstFile.use()
+  const nav = useNavigate()
+  if (!x) return null
+  const done = () => {
+    localStorage.setItem(TOLD, '1')
+    firstFile.set(null)
+    if (!openText(x.s, x.file))
+      void nav({ to: `/servers/${x.s.shortId}/files`, search: { file: x.file } as any })
+  }
+  return <NativeSetup first onClose={done} />
+}
 /** Opens a file where this person wants it. False when only the page itself is left. */
 export function openText(s: { id: string; shortId: string }, file: string): boolean {
+  if (canNative && !native.get() && !localStorage.getItem(TOLD)) {
+    firstFile.set({ s, file })
+    return true
+  }
   if (!native.get()) return popEditor(s.shortId, file)
   api
     .post('/servers/{serverId}/desktop/edit', { path: { serverId: s.id }, body: { path: file } })
@@ -60,12 +80,12 @@ export function openConsole(s: { id: string; shortId: string }): boolean {
     .then((r) => go(r.url), toastError)
   return true
 }
-export function NativeSetup({ onClose }: { onClose: () => void }) {
+export function NativeSetup({ onClose, first }: { onClose: () => void; first?: boolean }) {
   return (
     <Dialog
       open
       onClose={onClose}
-      title={t('Use the programs on this PC')}
+      title={first ? t('Open files in the editor of this PC?') : t('Use the programs on this PC')}
       description={t(
         'Files open in VS Code, Notepad++ or Notepad, and the console in a terminal window. Saving in the editor saves on the server.',
       )}
@@ -80,8 +100,13 @@ export function NativeSetup({ onClose }: { onClose: () => void }) {
         <li>{t('Open the file. If Windows warns about it, choose “More info” and “Run anyway”.')}</li>
         <li>{t('Turn it on here. The browser asks once whether it may open Airlink.')}</li>
       </ol>
+      {first && (
+        <p className="mt-4 text-dim">
+          {t('You can change this later under “More” in the file manager and in the console.')}
+        </p>
+      )}
       <div className="mt-5 flex justify-end gap-2">
-        <Button onClick={onClose}>{t('Cancel')}</Button>
+        <Button onClick={onClose}>{first ? t('Stay in the browser') : t('Cancel')}</Button>
         <Button
           variant="primary"
           onClick={() => {

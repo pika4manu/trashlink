@@ -466,7 +466,7 @@ function Command({ on, send }: { on: boolean; send: (x: string) => boolean }) {
                 use(i)
               }}
               className={clsx(
-                'flex min-h-7 items-center gap-4 rounded px-2 font-mono text-sm',
+                'flex min-h-7 items-center gap-4 rounded px-2 font-console text-sm',
                 i === pick ? 'bg-raise' : 'hover:bg-raise',
               )}
             >
@@ -476,7 +476,7 @@ function Command({ on, send }: { on: boolean; send: (x: string) => boolean }) {
           ))}
         </ul>
       )}
-      <span aria-hidden className="font-mono text-dim">
+      <span aria-hidden className="font-console text-dim">
         &gt;
       </span>
       <input
@@ -492,7 +492,7 @@ function Command({ on, send }: { on: boolean; send: (x: string) => boolean }) {
         disabled={!on}
         placeholder={on ? t('Type a command') : t('Start the server to send commands')}
         value={text}
-        className="min-h-7 min-w-0 flex-1 bg-transparent font-mono text-base outline-none disabled:opacity-60 pointer-coarse:text-[16px]"
+        className="min-h-7 min-w-0 flex-1 bg-transparent font-console text-base outline-none disabled:opacity-60 pointer-coarse:text-[16px]"
         onFocus={() => setOpen(true)}
         onBlur={() => {
           setOpen(false)

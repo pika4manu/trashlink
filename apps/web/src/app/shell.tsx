@@ -80,6 +80,7 @@ import { TaskButton, TaskTray } from './jobs.tsx'
 import { notificationText } from './notifications.ts'
 import { useTabs } from './plugins.tsx'
 import { label, loadLook, previewTheme, savePrefs, signOut, useCan, useLook, useMe } from './session.tsx'
+import { FirstFile } from './windows.tsx'
 
 const Palette_ = lazy(() => import('./palette.tsx'))
 export const paletteOpen = store(false)
@@ -1009,6 +1010,7 @@ export function Shell() {
       )}
       <Shortcuts />
       <TaskTray />
+      <FirstFile />
       <Elevate />
     </>
   )

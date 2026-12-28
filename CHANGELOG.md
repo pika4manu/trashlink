@@ -15,6 +15,8 @@ This project follows [semantic versioning](https://semver.org). The newest relea
 - **Plugins:** files added by hand show their logo, and the list opens faster
 - **Sidebar:** the server you opened last stays in the sidebar on every page
 - **Support:** people who answer tickets see all tickets there
+- **Overview for administrators:** links to the Discord server, the documentation, the source code and Ko-fi
+- **Files:** on Windows, the first file asks whether files should open in the editor of the PC
 - **Fixed:** heads of Bedrock players, gaps in the game settings, names that broke in server cards
 - **Fixed:** showing tasks no longer moves the page, files need no empty space below a short list
 

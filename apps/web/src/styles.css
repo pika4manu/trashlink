@@ -29,6 +29,8 @@
   --control: 36px;
   --font-sans: "Geist Variable", system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  /* Monaco belongs to macOS and may not be shipped. Consolas is what Windows has in its place. */
+  --font-console: Monaco, Consolas, Menlo, "Geist Mono Variable", ui-monospace, monospace;
   /* Brand color of the sign-in service */
   --discord: #5865f2;
   --series-1: #338ced;
@@ -87,6 +89,7 @@
   --color-current: currentColor;
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
+  --font-console: var(--font-console);
   --text-xs: 12px;
   --text-xs--line-height: 1.4;
   --text-sm: 13px;

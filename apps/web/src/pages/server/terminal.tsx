@@ -95,7 +95,7 @@ export default function TerminalView({
     const el = box.current!
     const x = new Terminal({
       theme: isLight() ? light : dark,
-      fontFamily: '"Geist Mono Variable", ui-monospace, monospace',
+      fontFamily: getComputedStyle(document.documentElement).getPropertyValue('--font-console'),
       fontSize: innerWidth < 640 ? 12 : 13,
       lineHeight: 1.35,
       convertEol: true,

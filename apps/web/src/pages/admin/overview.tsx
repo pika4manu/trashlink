@@ -1,11 +1,14 @@
 import { Link } from '@tanstack/react-router'
+import { BookOpen, ExternalLink, Heart } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
+import { Brand } from '../../app/brands.tsx'
 import { Slot } from '../../app/plugins.tsx'
 import { stateText } from '../../app/servers.tsx'
 import { useCan } from '../../app/session.tsx'
 import { useApi } from '../../lib/api.ts'
 import { bytes, number, percent } from '../../lib/format.ts'
 import { t } from '../../lib/i18n.ts'
+import { links } from '../../lib/links.ts'
 import { Chart } from '../../ui/chart.tsx'
 import {
   Badge,
@@ -47,6 +50,59 @@ const Stat = ({
     </LinkButton>
   ) : (
     <div className={c}>{x}</div>
+  )
+}
+/** Help, code and funding of Airlink itself. */
+function AirlinkLinks() {
+  const l = [
+    {
+      href: links.discord,
+      name: t('Discord server'),
+      text: t('Get help from the Airlink team and other people'),
+      icon: <Brand kind="discord" className="size-5 text-discord" />,
+    },
+    {
+      href: links.docs,
+      name: t('Documentation'),
+      text: t('Guides for the panel and the nodes'),
+      icon: <BookOpen aria-hidden className="size-5" strokeWidth={1.75} />,
+    },
+    {
+      href: links.github,
+      name: 'GitHub',
+      text: t('Source code, bug reports and ideas'),
+      icon: <Brand kind="github" className="size-5" />,
+    },
+    {
+      href: links.funding,
+      name: t('Support Airlink'),
+      text: t('Donate on Ko-fi'),
+      icon: <Heart aria-hidden className="size-5 fill-current text-bad" />,
+    },
+  ]
+  return (
+    <section className="mt-5">
+      <h2 className="mb-2">{t('Help and links')}</h2>
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {l.map((x) => (
+          <li key={x.href}>
+            <a
+              href={x.href}
+              target="_blank"
+              rel="noreferrer"
+              className="panel flex h-full items-center gap-3 px-3.5 py-3 transition-colors hover:border-ctl"
+            >
+              <span className="grid size-10 flex-none place-items-center rounded-lg bg-raise">{x.icon}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{x.name}</span>
+                <span className="block text-sm text-dim">{x.text}</span>
+              </span>
+              <ExternalLink aria-hidden className="size-4 flex-none text-dim" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 export default function Overview() {
@@ -208,6 +264,7 @@ export default function Overview() {
           </div>
         )}
       </Load>
+      <AirlinkLinks />
       <Slot name="admin.overview" />
     </>
   )
