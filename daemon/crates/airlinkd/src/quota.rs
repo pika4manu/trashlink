@@ -77,10 +77,25 @@ mod tests {
         }
         q.set(&a, 1, 5 << 20).unwrap();
         q.set(&b, 2, 0).unwrap();
-        let block = vec![7u8; 1 << 20];
-        let fill =
-            |d: &Path| (0..20).take_while(|i| std::fs::write(d.join(i.to_string()), &block).is_ok()).count();
-        assert!((4..=5).contains(&fill(&a)), "the limit of 5 MiB holds");
+        // Root may exceed quotas, so the files are written by a normal user, like in a container.
+        let fill = |d: &Path| {
+            use std::os::unix::{fs::chown, process::CommandExt};
+            chown(d, Some(65534), Some(65534)).unwrap();
+            let write = |i: &i32| {
+                Command::new("dd")
+                    .args(["if=/dev/zero", "bs=1M", "count=1"])
+                    .arg(format!("of={}", d.join(i.to_string()).display()))
+                    .uid(65534)
+                    .gid(65534)
+                    .output()
+                    .unwrap()
+                    .status
+                    .success()
+            };
+            (0..20).take_while(write).count()
+        };
+        let n = fill(&a);
+        assert!((4..=5).contains(&n), "{n} MiB fit into a limit of 5 MiB");
         assert_eq!(fill(&b), 20, "0 means no limit");
         q.set(&a, 1, 20 << 20).unwrap();
         assert!(fill(&a) >= 18, "a raised limit applies at once");
