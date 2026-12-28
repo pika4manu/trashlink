@@ -18,9 +18,13 @@ export const settingField = z.object({
   options: z.array(z.object({ value: z.string(), label: text })).optional(),
   required: z.boolean().default(false),
 })
+/** Operations a plugin may hold back with `ctx.guard`. Each needs the permission `guard:<name>`. */
+export const guardNames = ['server.start', 'server.create', 'server.delete', 'user.register'] as const
+export type GuardName = (typeof guardNames)[number]
 /** Places in the interface where plugins may add something. Props of each slot are part of the versioned SDK. */
 export const uiSlots = [
   'server.tab',
+  'server.top',
   'server.overview',
   'server.console.toolbar',
   'server.settings',
@@ -81,7 +85,7 @@ export const extensionManifest = z.object({
   homepage: z.url().optional(),
   license: z.string().max(60).optional(),
   dependencies: z.record(extensionId, z.string().max(60)).default({}),
-  /** What the server part may do: permission keys for API calls, `http:<host>`, `database`, and `daemon:<capability>`. */
+  /** What the server part may do: permission keys for API calls, `http:<host>`, `database`, `guard:<operation>`, and `daemon:<capability>`. */
   permissions: z.array(z.string().max(200)).max(100).default([]),
   server: file.optional(),
   ui: file.optional(),
@@ -93,7 +97,10 @@ export const extensionManifest = z.object({
       z.object({
         path: z.string().regex(/^[a-z0-9-]{1,40}$/),
         label: text,
-        scope: z.enum(['server', 'admin', 'user']),
+        /** `public` pages open without a login, under `/p/<id>/<path>`. */
+        scope: z.enum(['server', 'admin', 'user', 'public']),
+        /** Visitors who are not signed in land on this public page first. */
+        start: z.boolean().optional(),
         permission: z.string().optional(),
       }),
     )

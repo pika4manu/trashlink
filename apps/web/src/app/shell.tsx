@@ -100,7 +100,7 @@ export interface Group {
   /** Pages that are needed less often. */
   more?: Entry[]
 }
-/** The server that was opened last. Its pages stay in the sidebar on other pages, so there is always a way back. */
+/** The server that was opened last. It stays in the sidebar on other pages, so there is always a way back. */
 type CurrentServer = {
   id: string
   name: string
@@ -392,7 +392,23 @@ export function useNav() {
   return {
     back: on && s.relation === 'admin' ? { to: '/admin/servers', label: t('Servers') } : null,
     title: on ? s.name : null,
-    groups: [...global, ...server, ...admin],
+    // One entry for the server that was opened last. Its pages are tabs.
+    groups: [
+      ...global.map((g, i) =>
+        s && !i
+          ? {
+              ...g,
+              items: [
+                g.items[0]!,
+                { to: `/servers/${s.id}`, label: s.name, icon: Server },
+                ...g.items.slice(1),
+              ],
+            }
+          : g,
+      ),
+      ...admin,
+    ],
+    server,
     path,
   }
 }
@@ -821,7 +837,7 @@ export function Shell() {
   const palette = paletteOpen.use()
   const [more, setMore] = useState(false)
   const layout = look.theme?.layout ?? {}
-  const here = nav.groups
+  const here = [...nav.groups, ...(nav.title ? nav.server : [])]
     .flatMap((g) => [...g.items, ...(g.more ?? [])])
     .findLast((e) => isActive(e, nav.path))
   const account = nav.path.startsWith('/account')

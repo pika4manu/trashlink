@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto'
+import { changeOf } from '@airlink/schemas'
 import type { FastifyInstance } from 'fastify'
 import { sql } from 'kysely'
 import { z } from 'zod'
@@ -320,7 +321,7 @@ export default function webhooks(app: FastifyInstance) {
     r('PATCH /:webhookId', {
       summary: 'Change a webhook',
       policy,
-      body: body.partial(),
+      body: changeOf(body),
       handler: async (c: any) => {
         const w = await find(c)
         if (c.body.events) allowedEvents(c.body.events)

@@ -105,6 +105,7 @@ fn op(h: &mut Host, v: &Value) -> Result<Value, String> {
         "write" => "files:write",
         "command" => "console:write",
         "stats" => "stats:read",
+        "processes" => "processes:read",
         "http" => &format!("http:{host}"),
         _ => return Err("unknown_op".into()),
     };
@@ -152,6 +153,7 @@ fn op(h: &mut Host, v: &Value) -> Result<Value, String> {
             json!({})
         }
         "stats" => serde_json::to_value(crate::stats::view(&h.server)).map_err(|e| e.to_string())?,
+        "processes" => json!({ "list": crate::stats::processes(&h.server) }),
         _ => rt.block_on(async {
             let m = reqwest::Method::from_bytes(v["method"].as_str().unwrap_or("GET").as_bytes())
                 .map_err(|e| e.to_string())?;

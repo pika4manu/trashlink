@@ -4,6 +4,7 @@ import { parseRules } from '@airlink/schemas/rules'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { ArrowDown, ArrowUp, CircleAlert, Download, Play, Plus, Server, TriangleAlert, X } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { ImagePick } from '../../app/image-pick.tsx'
 import {
   LimitFields,
   type Limits,
@@ -200,6 +201,7 @@ function Editor({ d }: { d: Doc }) {
       </div>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
         <fieldset disabled={!write} className="min-w-0">
+          {tab === 'general' && <Background d={d} write={write} />}
           <Part tab={tab} s={s} set={set} setAll={setS} url={url} setUrl={setUrl} write={write} />
         </fieldset>
         <aside className="panel p-4">
@@ -234,6 +236,31 @@ function Editor({ d }: { d: Doc }) {
       {test && <Test d={d} s={s} onClose={() => setTest(false)} />}
       {apply && <Apply d={d} write={write} onClose={() => setApply(false)} />}
     </>
+  )
+}
+/** Saved at once: it is not part of the versions. */
+function Background({ d, write }: { d: Doc; write: boolean }) {
+  return (
+    <div className="mb-4">
+      <Card title={t('Background of server cards')}>
+        <p className="-mt-2 text-dim">
+          {t('Every server with this egg shows it on the dashboard. A server can have its own.')}
+        </p>
+        <ImagePick
+          label={t('Change background')}
+          value={d.background || null}
+          size={[960, 360]}
+          link
+          disabled={!write}
+          onChange={async (background) => {
+            await api.patch('/admin/images/{imageId}', { path: { imageId: d.id }, body: { background } })
+            await refresh('/admin/images', '/servers')
+            toast(t('Saved.'))
+          }}
+          className="h-32 w-full max-w-sm"
+        />
+      </Card>
+    </div>
   )
 }
 const Card = ({ title, children, tools }: { title: ReactNode; children: ReactNode; tools?: ReactNode }) => (

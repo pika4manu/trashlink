@@ -1,4 +1,4 @@
-import { featureLimits } from '@airlink/schemas'
+import { changeOf, featureLimits } from '@airlink/schemas'
 import type { FastifyInstance } from 'fastify'
 import { sql } from 'kysely'
 import { z } from 'zod'
@@ -770,7 +770,7 @@ export default function databases(app: FastifyInstance) {
   adm('PATCH /:hostId', {
     summary: 'Change a database host',
     policy: { admin: 'admin.databases.manage', elevated: true },
-    body: hostBody.omit({ engine: true }).partial(),
+    body: changeOf(hostBody.omit({ engine: true })),
     handler: async ({ actor, params, body: b }) => {
       const h = await db
         .selectFrom('database_hosts')

@@ -186,6 +186,8 @@ const texts: Record<string, string> = {
   plugin_error: msg('The plugin reported an error.'),
   plugin_not_running: msg('The plugin is not running.'),
   plugin_timeout: msg('The plugin took too long.'),
+  held_by_plugin: msg('{message}'),
+  plugin_no_answer: msg('{plugin} did not answer. Try again in a moment.'),
   permissions_not_accepted: msg('Accept the permissions first.'),
   permissions_required: msg('Accept the permissions first.'),
   invalid_package: msg('This is not a valid extension package.'),

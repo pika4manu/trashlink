@@ -1,0 +1,786 @@
+import { definePlugin, type PluginContext, type PluginRequest } from '@airlink/plugin-sdk'
+import { checker, type Process } from './programs.ts'
+import {
+  type Config,
+  defaults,
+  features,
+  type Game,
+  type MyServer,
+  type PublicInfo,
+  ranges,
+  tools,
+} from './shared.ts'
+
+const texts = {
+  en: {
+    queued: 'You are number {n} in the queue. Your server starts by itself when it is your turn.',
+    blocked: 'This server is blocked.',
+    closed: 'There are no new free servers at the moment.',
+    full: 'All free servers are taken. Try again later.',
+    one: 'You already have as many free servers as you can.',
+    often: 'You created several servers today. Try again tomorrow.',
+    game: 'This game is not available.',
+    name: 'Give your server a name.',
+    none: 'You have no free server.',
+    stopping: 'The server is still stopping. Try again in a moment.',
+    turn: 'It is your turn: {name} is starting. Join soon, it stops when nobody plays.',
+    gone: '{name} was blocked: {why}',
+    failed: '{name} could not be started. Check the installation.',
+  },
+  de: {
+    queued: 'Du bist Nummer {n} in der Warteschlange. Dein Server startet von selbst, sobald du dran bist.',
+    blocked: 'Dieser Server ist gesperrt.',
+    closed: 'Zurzeit gibt es keine neuen kostenlosen Server.',
+    full: 'Alle kostenlosen Server sind vergeben. Versuche es später noch einmal.',
+    one: 'Du hast schon so viele kostenlose Server, wie möglich sind.',
+    often: 'Du hast heute schon mehrere Server erstellt. Versuche es morgen wieder.',
+    game: 'Dieses Spiel gibt es hier nicht.',
+    name: 'Gib deinem Server einen Namen.',
+    none: 'Du hast keinen kostenlosen Server.',
+    stopping: 'Der Server stoppt noch. Versuche es gleich noch einmal.',
+    turn: 'Du bist dran: {name} startet. Komm bald auf den Server, ohne Spieler geht er wieder aus.',
+    gone: '{name} wurde gesperrt: {why}',
+    failed: '{name} konnte nicht gestartet werden. Prüfe die Installation.',
+  },
+}
+type Key = keyof (typeof texts)['en']
+const say = (locale: string, k: Key, v: Record<string, string | number> = {}) =>
+  texts[locale.startsWith('de') ? 'de' : 'en'][k].replace(/\{(\w+)\}/g, (_, x) => String(v[x] ?? ''))
+/** Shown as it is. The panel knows this code. */
+const no = (req: { user: PluginRequest['user'] }, k: Key) => ({
+  status: 409,
+  body: { code: 'held_by_plugin', params: { message: say(req.user?.locale ?? 'en', k) } },
+})
+
+interface Row {
+  server_id: string
+  user_id: string
+  username: string
+  name: string
+  image_id: string
+  trashed: boolean
+  place: 'off' | 'waiting' | 'on'
+  waiting_since: Date | null
+  on_since: Date | null
+  off_since: Date | null
+  empty_since: Date | null
+  stopped: string | null
+  scanned_at: Date | null
+  blocked: boolean
+}
+interface Egg {
+  name: string
+  description: string
+  startup: string
+  query: string
+  ask: Game['ask']
+}
+const MiB = 1024 ** 2
+const minutes = (from: Date, now = Date.now()) => (now - from.getTime()) / 60_000
+/** How long a place stays reserved after a stop, so a restart does not mean waiting again. */
+const GRACE = 45_000
+
+export default definePlugin({
+  async setup(ctx) {
+    const q = async <T = Row>(text: string, values: unknown[] = []) =>
+      (await ctx.db.query<T>(text, values)).rows
+    const row = async (id: string) =>
+      (await q('select * from servers where server_id = $1 and not trashed', [id]))[0]
+    const mine = (user: string) =>
+      q('select * from servers where user_id = $1 and not trashed order by created_at, server_id', [user])
+    /** One server of a person. Nobody reaches the servers of others. */
+    const own = async (req: PluginRequest) => {
+      const id = String(req.params.id)
+      return (await mine(req.user!.id)).find((r) => r.server_id === id)
+    }
+    const count = async (where: string) =>
+      (await q<{ n: number }>(`select count(*)::int n from servers where not trashed and ${where}`))[0]!.n
+    let config: Config = { ...defaults, ...(await ctx.kv.get<Partial<Config>>('config')) }
+
+    /** Own pictures of eggs as data addresses, by egg. */
+    const pictures: Record<string, { version: string; data: string }> = {}
+    for (const id of (await ctx.kv.get<string[]>('pictures')) ?? []) {
+      const p = await ctx.kv.get(`picture:${id}`)
+      if (p) pictures[id] = p
+    }
+    const eggs = new Map<string, { at: number; egg: Egg }>()
+    const egg = async (id: string): Promise<Egg> => {
+      const c = eggs.get(id)
+      if (c && Date.now() - c.at < 300_000) return c.egg
+      const { name, spec } = await ctx.api('GET', `/admin/images/${id}`)
+      const e: Egg = {
+        name,
+        description: spec.description,
+        startup: spec.startup,
+        query: spec.query,
+        ask: spec.variables
+          .filter((v: any) => v.editable && !v.default && v.rules.some((r: any) => r.name === 'required'))
+          .map((v: any) => ({ key: v.key, name: v.name, description: v.description })),
+      }
+      eggs.set(id, { at: Date.now(), egg: e })
+      return e
+    }
+    const games = async (): Promise<Game[]> =>
+      (
+        await Promise.all(
+          config.images.map(async (id) => {
+            const e = await egg(id).catch(() => null)
+            const look = config.looks[id]
+            return (
+              e && {
+                id,
+                name: look?.name || e.name,
+                description: look?.description || e.description,
+                picture: pictures[id]?.version ?? null,
+                ask: e.ask,
+              }
+            )
+          }),
+        )
+      ).filter((g) => g !== null)
+    const limits = () => ({
+      memory: config.memory * MiB,
+      disk: config.disk * MiB,
+      cpu: config.cpu,
+      backups: config.backups,
+      databases: config.databases,
+      allocations: config.allocations,
+    })
+    const build = () => ({
+      limits: {
+        memory: config.memory * MiB,
+        disk: config.disk * MiB,
+        cpu: config.cpu,
+        swap: 0,
+      },
+      ...allowed(),
+    })
+    const allowed = () => ({
+      featureLimits: {
+        backups: config.backups,
+        databases: config.databases,
+        allocations: config.allocations,
+        subdomains: 0,
+        locked: Object.entries(features)
+          .filter(([k]) => config.off.includes(k))
+          .map(([, right]) => right as string),
+      },
+    })
+    const setTools = (id: string) =>
+      ctx.api('PUT', `/admin/minecraft/servers/${id}/tools`, {
+        tools: Object.fromEntries(tools.filter((x) => config.off.includes(x)).map((x) => [x, false])),
+      })
+    /** Changes existing servers. Returns how many worked. */
+    const change = async (body: object) => {
+      const all = await q('select server_id from servers where not trashed')
+      let done = 0
+      for (const r of all)
+        try {
+          await ctx.api('PATCH', `/admin/servers/${r.server_id}/build`, body)
+          await setTools(r.server_id)
+          done++
+        } catch (e: any) {
+          ctx.log.warn('server could not be changed', r.server_id, e.code)
+        }
+      return { done, all: all.length }
+    }
+
+    // ── The queue ─────────────────────────────────────────────────────────
+    let last: Promise<unknown> = Promise.resolve()
+    /** Changes of the queue happen one after the other, so a place is never given away twice. */
+    const alone = <T>(fn: () => Promise<T>): Promise<T> => {
+      const p = last.then(fn, fn)
+      last = p.catch(() => {})
+      return p
+    }
+    const position = async (r: Row) =>
+      (
+        await q<{ n: number }>(
+          "select count(*)::int n from servers where place = 'waiting' and (waiting_since, server_id) <= (select waiting_since, server_id from servers where server_id = $1)",
+          [r.server_id],
+        )
+      )[0]!.n
+    const hold = (id: string) =>
+      q(
+        "update servers set place = 'on', on_since = now(), off_since = now(), waiting_since = null, empty_since = null, stopped = null where server_id = $1",
+        [id],
+      )
+    const wait = (id: string) =>
+      q(
+        "update servers set place = 'waiting', waiting_since = now(), on_since = null, off_since = null, empty_since = null, stopped = null where server_id = $1 and place <> 'waiting'",
+        [id],
+      )
+    const free = (id: string, why: string | null = null) =>
+      q(
+        "update servers set place = 'off', waiting_since = null, on_since = null, off_since = null, empty_since = null, stopped = coalesce($2, stopped) where server_id = $1",
+        [id, why],
+      )
+    const room = async () => (await count("place = 'on'")) < config.slots
+    /** Gives a place, or puts the server at the end of the queue. True when it may start now. */
+    const ask = async (r: Row) => {
+      if (r.place === 'on') return true
+      if ((await count("place = 'waiting' and not blocked")) === 0 && (await room())) {
+        await hold(r.server_id)
+        return true
+      }
+      await wait(r.server_id)
+      return false
+    }
+    /** Gives free places to the front of the queue. The start itself runs outside of `alone`, because a node may be slow. */
+    const next = async () => {
+      for (const r of await q(
+        "select * from servers where place = 'waiting' order by waiting_since, server_id",
+      )) {
+        if (!(await room())) return
+        if ((retry.get(r.server_id) ?? 0) > Date.now()) continue
+        await hold(r.server_id)
+        void begin(r).catch((e) => ctx.log.warn('start from the queue failed', r.server_id, e.message))
+      }
+    }
+    const retry = new Map<string, number>()
+    const begin = async (r: Row) => {
+      try {
+        await ctx.api('POST', `/servers/${r.server_id}/power/start`)
+        retry.delete(r.server_id)
+        await ctx.notify([r.user_id], say(await language(r), 'turn', { name: r.name }))
+      } catch (e: any) {
+        if (['install_failed', 'server_suspended', 'not_found'].includes(e.code)) {
+          await free(r.server_id, 'start')
+          await ctx.notify([r.user_id], say(await language(r), 'failed', { name: r.name }))
+        } else {
+          // Still installing, or the node is away: it keeps its number, and others go first for a moment.
+          retry.set(r.server_id, Date.now() + 15_000)
+          await q(
+            "update servers set place = 'waiting', waiting_since = $2, on_since = null, off_since = null where server_id = $1",
+            [r.server_id, r.waiting_since],
+          )
+        }
+        await alone(next)
+      }
+    }
+    const language = async (r: Row) => (await ctx.kv.get<string>(`locale:${r.user_id}`)) ?? 'en'
+
+    ctx.guard('server.start', (i) =>
+      alone(async () => {
+        const r = await row(i.serverId)
+        if (!r) return null
+        // The panel refuses suspended servers before it asks, so someone lifted the suspension there.
+        if (r.blocked) await lift(r)
+        if (i.userId === r.user_id) await ctx.kv.set(`locale:${r.user_id}`, i.locale)
+        if (await ask(r)) return null
+        return { deny: say(i.locale, 'queued', { n: await position(r) }) }
+      }),
+    )
+    const lift = async (r: Row) => {
+      await q('update servers set blocked = false where server_id = $1', [r.server_id])
+      await q("update events set state = 'done' where server_id = $1 and state = 'open' and blocked", [
+        r.server_id,
+      ])
+    }
+    const active = ['starting', 'running', 'stopping']
+    const stop = (id: string) =>
+      ctx.api('POST', `/servers/${id}/power/stop`).catch((e) => ctx.log.warn('stop failed', id, e.code))
+    /** The place goes to the next one when the server is off, so its memory is free by then. */
+    const finish = async (r: Row, why: string) => {
+      await q('update servers set stopped = $2 where server_id = $1', [r.server_id, why])
+      await stop(r.server_id)
+    }
+    const state = (id: string, s: string) =>
+      alone(async () => {
+        const r = await row(id)
+        if (!r) return
+        if (s === 'running')
+          await q('update servers set off_since = null, empty_since = now() where server_id = $1', [id])
+        if (s === 'starting') await q('update servers set off_since = null where server_id = $1', [id])
+        if (s === 'sleeping' || (s === 'offline' && r.stopped)) await free(id)
+        else if (['offline', 'crashed'].includes(s) && r.place === 'on') {
+          await q('update servers set off_since = now(), empty_since = null where server_id = $1', [id])
+          setTimeout(() => void alone(release).catch(() => {}), GRACE + 1000)
+        }
+        // The node can start a server without asking, for example when a player wakes it up.
+        if ((s === 'starting' || s === 'running') && r.place !== 'on' && !(await ask(r))) void stop(id)
+        if (s === 'sleeping' || s === 'offline') await next()
+      })
+    const release = async () => {
+      await q(
+        `update servers set place = 'off', on_since = null, off_since = null where place = 'on' and off_since < now() - interval '${GRACE} milliseconds'`,
+      )
+      await next()
+    }
+    ctx.on('server.state', (e) => state(e.serverId, e.state))
+    ctx.on('server.trashed', (e) =>
+      alone(async () => {
+        await free(e.serverId)
+        await q('update servers set trashed = true where server_id = $1', [e.serverId])
+        await next()
+      }),
+    )
+    ctx.on('server.restored', async (e) => {
+      const known = await q('select 1 from servers where server_id = $1', [e.serverId])
+      if (!known.length) return
+      await q('update servers set trashed = false where server_id = $1', [e.serverId])
+    })
+    ctx.on('server.deleted', (e) => q('delete from servers where server_id = $1', [e.serverId]))
+
+    // ── Every minute: empty servers, time limits and abuse ────────────────
+    const busy = new Map<string, number>()
+    const stopping = new Map<string, number>()
+    const look = async (r: Row) => {
+      const s = await ctx.api('GET', `/servers/${r.server_id}`)
+      if (s.name !== r.name)
+        await q('update servers set name = $2 where server_id = $1', [r.server_id, s.name])
+      if (!active.includes(s.status)) {
+        busy.delete(r.server_id)
+        if (!r.off_since) await q('update servers set off_since = now() where server_id = $1', [r.server_id])
+        return
+      }
+      if (r.off_since) await q('update servers set off_since = null where server_id = $1', [r.server_id])
+      // A server that does not want to stop would keep running for free.
+      const slow = s.status === 'stopping' ? (stopping.get(r.server_id) ?? 0) + 1 : 0
+      stopping.set(r.server_id, slow)
+      if (slow >= 4) await ctx.api('POST', `/servers/${r.server_id}/power/kill`)
+      if (slow) return
+      const e = await egg(r.image_id)
+      if (await programs(r, e)) return
+      const on = r.on_since ? minutes(r.on_since) : 0
+      const end = (why: string) => finish(r, why)
+      if (config.maxHours && on >= config.maxHours * 60) return end('time')
+      if (s.status === 'starting') return on >= 20 ? end('start') : undefined
+      const players: number | null = s.usage?.players ?? null
+      // A game that should answer but does not is most likely another program, so it counts as empty.
+      const asks = e.query !== 'none'
+      if (players === null && !asks) return on >= config.unknownMinutes ? end('time') : undefined
+      if (players) {
+        busy.delete(r.server_id)
+        if (r.empty_since)
+          await q('update servers set empty_since = null where server_id = $1', [r.server_id])
+        return
+      }
+      const work = (s.usage?.cpu ?? 0) >= config.cpu * 0.85 ? (busy.get(r.server_id) ?? 0) + 1 : 0
+      busy.set(r.server_id, work)
+      if (work === 4) await found(r, 'cpu', 'cpu', `${Math.round(s.usage.cpu)} % CPU`, false)
+      if (!r.empty_since)
+        await q('update servers set empty_since = now() where server_id = $1 and empty_since is null', [
+          r.server_id,
+        ])
+      else if (minutes(r.empty_since) >= config.idleMinutes) return end('empty')
+    }
+    const programs = async (r: Row, e: Egg) => {
+      const { list } = await ctx.api<{ list: Process[] }>('GET', `/servers/${r.server_id}/processes`)
+      const check = checker(e.startup, config.programs)
+      for (const p of list) {
+        const bad = check(p)
+        if (
+          bad &&
+          (await found(
+            r,
+            bad.kind,
+            `${bad.kind}:${bad.name}`,
+            `${p.exe} ${p.args.slice(1).join(' ')}`.trim(),
+          ))
+        )
+          return true
+      }
+      return false
+    }
+    /** Writes it down and blocks the server. True when it was blocked. */
+    const found = async (r: Row, kind: string, key: string, detail: string, serious = true) => {
+      const block = serious && config.block
+      const isNew = await q(
+        'insert into events (server_id, server_name, user_id, username, kind, key, detail, blocked) values ($1,$2,$3,$4,$5,$6,$7,$8) on conflict do nothing returning id',
+        [r.server_id, r.name, r.user_id, r.username, kind, key, detail.slice(0, 500), block],
+      )
+      if (!isNew.length) return false
+      const why = `${kind === 'miner' ? 'miner' : kind === 'cpu' ? 'full CPU without players' : 'program or file that is not allowed'} (${detail.slice(0, 120)})`
+      await ctx.notify('admins', `${r.username}, ${r.name}: ${why}`)
+      if (!block) return false
+      await q('update servers set blocked = true where server_id = $1', [r.server_id])
+      await ctx.api('POST', `/servers/${r.server_id}/power/kill`).catch(() => {})
+      await ctx.api('POST', `/admin/servers/${r.server_id}/suspend`, { reason: `Free hosting: ${why}` })
+      await alone(async () => {
+        await free(r.server_id)
+        await next()
+      })
+      await ctx.notify([r.user_id], say(await language(r), 'gone', { name: r.name, why }))
+      return true
+    }
+    /** Running scans of the panel's malware scanner, by server. */
+    const scans = new Map<string, string>()
+    const scan = async (id: string) => {
+      await q('update servers set scanned_at = now() where server_id = $1', [id])
+      const { jobs } = await ctx.api<{ jobs: string[] }>('POST', '/admin/radar/scan', { serverId: id })
+      if (jobs[0]) scans.set(id, jobs[0])
+    }
+    /** The worst findings in files block a server. Only a finished scan counts: older findings may be gone from the files. */
+    const files = async () => {
+      for (const [id, job] of scans) {
+        const j = await ctx.api('GET', `/jobs/${job}`).catch(() => null)
+        if (j && ['queued', 'running', 'waiting'].includes(j.status)) continue
+        scans.delete(id)
+        const r = await row(id)
+        if (j?.status !== 'succeeded' || !r) continue
+        const { items } = await ctx.api('GET', `/admin/radar?limit=100&serverId=${id}`)
+        for (const f of items)
+          if (!r.blocked && ['critical', 'high'].includes(f.severity))
+            r.blocked = await found(
+              r,
+              f.rule.startsWith('miner') ? 'miner' : 'file',
+              `file:${f.rule}:${f.sha256}`,
+              `${f.path}${f.inner ? ` → ${f.inner}` : ''} (${f.rule})`,
+              f.severity === 'critical',
+            )
+      }
+      const due = await q(
+        "select * from servers where place = 'on' and off_since is null and (scanned_at is null or scanned_at < now() - interval '1 hour') limit 5",
+      )
+      for (const r of due) await scan(r.server_id).catch((e) => ctx.log.warn('scan failed', e.code))
+    }
+    let ticking = false
+    ctx.cron('* * * * *', async () => {
+      if (ticking) return
+      ticking = true
+      try {
+        const on = await q("select * from servers where place = 'on' and not trashed")
+        for (let i = 0; i < on.length; i += 10)
+          await Promise.all(
+            on.slice(i, i + 10).map((r) =>
+              look(r).catch(async (e) => {
+                ctx.log.warn('check failed', r.server_id, e.code ?? e.message)
+                if (e.code === 'not_found') await q('delete from servers where server_id = $1', [r.server_id])
+              }),
+            ),
+          )
+        await files().catch((e) => ctx.log.warn('radar failed', e.code ?? e.message))
+        await alone(release)
+      } finally {
+        ticking = false
+      }
+    })
+    /** Servers whose time is up stop at once and not only at the next full minute. */
+    const due = async () => {
+      if (ticking) return
+      const list = await q(
+        `select * from servers where place = 'on' and not trashed and stopped is null and empty_since <= now() - $1 * interval '1 minute' limit 20`,
+        [config.idleMinutes],
+      )
+      for (const r of list) await look(r)
+    }
+    setInterval(() => void due().catch((e) => ctx.log.warn('check failed', e.code ?? e.message)), 5000)
+    // Servers that ran while the plugin was off need a place too.
+    const sync = async () => {
+      for (const r of await q("select * from servers where not trashed and place <> 'on' and not blocked")) {
+        const s = await ctx.api('GET', `/servers/${r.server_id}`).catch(() => null)
+        if (s?.status === 'stopping') await hold(r.server_id)
+        else if (s && active.includes(s.status)) await state(r.server_id, s.status)
+      }
+    }
+    setTimeout(() => void sync().catch((e) => ctx.log.warn('sync failed', e.message)), 3000)
+
+    // ── Start page ────────────────────────────────────────────────────────
+    let page: { at: number; info: PublicInfo } | null = null
+    const info = async (): Promise<PublicInfo> => {
+      if (page && Date.now() - page.at < 5000) return page.info
+      const servers = await count('true')
+      const i: PublicInfo = {
+        startPage: config.startPage,
+        open: config.open && config.images.length > 0 && (!config.maxServers || servers < config.maxServers),
+        headline: config.headline,
+        text: config.text,
+        rules: config.rules,
+        idleMinutes: config.idleMinutes,
+        perUser: config.perUser,
+        limits: limits(),
+        games: await games(),
+        slots: config.slots,
+        running: await count("place = 'on'"),
+        waiting: await count("place = 'waiting'"),
+        servers,
+      }
+      page = { at: Date.now(), info: i }
+      return i
+    }
+    ctx.route('GET', '/public', { access: 'public' }, info)
+
+    ctx.route('GET', '/pictures', { access: 'public' }, () =>
+      Object.fromEntries(Object.entries(pictures).map(([id, p]) => [id, p.data])),
+    )
+
+    // ── The servers of a person ────────────────────────────────────────────
+    const show = async (r: Row): Promise<MyServer> => {
+      const s = await ctx.api('GET', `/servers/${r.server_id}`)
+      const e = await egg(r.image_id).catch(() => null)
+      const known = e?.query !== 'none'
+      const running = s.status === 'running'
+      const players: number = s.usage?.players ?? 0
+      // Between two checks of every minute, this page knows better who is on.
+      if (known && running && r.place === 'on' && !!r.empty_since === players > 0) {
+        r.empty_since = players ? null : new Date()
+        await q('update servers set empty_since = $2 where server_id = $1', [r.server_id, r.empty_since])
+      }
+      const time = known
+        ? config.maxHours * 60
+        : Math.min(config.unknownMinutes, config.maxHours * 60 || Infinity)
+      const ends: { why: 'empty' | 'time'; at: number; of: number }[] = []
+      if (known && r.empty_since)
+        ends.push({
+          why: 'empty',
+          at: r.empty_since.getTime() + config.idleMinutes * 60_000,
+          of: config.idleMinutes,
+        })
+      // The longest time is only news when it is nearly over.
+      if (time && r.on_since) {
+        const at = r.on_since.getTime() + time * 60_000
+        if (at - Date.now() < 600_000) ends.push({ why: 'time', at, of: Math.min(10, time) })
+      }
+      const end = running ? ends.sort((a, b) => a.at - b.at)[0] : undefined
+      return {
+        id: r.server_id,
+        name: s.name,
+        game: config.looks[r.image_id]?.name || e?.name || '',
+        status: s.status,
+        place: r.place,
+        position: r.place === 'waiting' ? await position(r) : 0,
+        waiting: await count("place = 'waiting'"),
+        stopsAt: end ? new Date(end.at).toISOString() : null,
+        ends: end?.why ?? null,
+        of: end?.of ?? 0,
+        stopped: r.stopped,
+        blocked: r.blocked,
+        idleMinutes: config.idleMinutes,
+      }
+    }
+    /** Only what someone deleted themselves comes back, not what an administrator removed. */
+    const gone = async (user: string) => {
+      const id = await ctx.kv.get<string>(`deleted:${user}`)
+      return id
+        ? (await q('select * from servers where server_id = $1 and trashed and not blocked', [id]))[0]
+        : null
+    }
+    ctx.route('POST', '/mine/restore', { access: 'user' }, async (req) => {
+      const u = req.user!
+      const r = await gone(u.id)
+      if (!r) return no(req, 'none')
+      if (creating.has(u.id) || (await mine(u.id)).length >= config.perUser) return no(req, 'one')
+      await ctx.api('POST', `/deleted-servers/${r.server_id}/restore`)
+      await q('update servers set trashed = false where server_id = $1', [r.server_id])
+      await ctx.kv.delete(`deleted:${u.id}`)
+      page = null
+      return null
+    })
+    ctx.route('GET', '/mine', { access: 'user' }, async (req) => {
+      const list = await mine(req.user!.id)
+      return {
+        info: await info(),
+        servers: await Promise.all(list.map(show)),
+        deleted: list.length < config.perUser ? ((await gone(req.user!.id))?.name ?? null) : null,
+      }
+    })
+    ctx.route('GET', '/servers/:serverId', { access: { server: true } }, async (req) => {
+      const r = await row(req.params.serverId!)
+      return { server: r ? await show(r) : null }
+    })
+    const creating = new Set<string>()
+    ctx.route('POST', '/mine', { access: 'user' }, async (req) => {
+      const u = req.user!
+      const name = String(req.body?.name ?? '').trim()
+      const image = String(req.body?.image ?? '')
+      if (!config.open) return no(req, 'closed')
+      if (!config.images.includes(image)) return no(req, 'game')
+      if (!name || name.length > 100) return no(req, 'name')
+      if (creating.has(u.id)) return no(req, 'one')
+      creating.add(u.id)
+      try {
+        if ((await mine(u.id)).length >= config.perUser) return no(req, 'one')
+        if (config.maxServers && (await count('true')) >= config.maxServers) return no(req, 'full')
+        const today = await q("select 1 from created where user_id = $1 and at > now() - interval '1 day'", [
+          u.id,
+        ])
+        if (today.length >= config.perUser + 2) return no(req, 'often')
+        const { ask } = await egg(image)
+        const given = req.body?.variables ?? {}
+        const s = await ctx
+          .api('POST', '/admin/servers', {
+            name,
+            imageId: image,
+            ownerId: u.id,
+            // The queue decides how many run at once, so stopped servers need no memory of their own.
+            shared: true,
+            ...(config.nodeId ? { nodeId: config.nodeId } : {}),
+            variables: Object.fromEntries(ask.map((v) => [v.key, String(given[v.key] ?? '')])),
+            ...build(),
+          })
+          .catch((e) => {
+            ctx.log.warn('server could not be created', e.message)
+            return ['node_full', 'no_free_ports', 'no_node_fits', 'node_in_maintenance'].includes(e.code)
+              ? null
+              : Promise.reject(e)
+          })
+        if (!s) return no(req, 'full')
+        await q(
+          'insert into servers (server_id, user_id, username, name, image_id) values ($1,$2,$3,$4,$5)',
+          [s.id, u.id, u.username, name, image],
+        )
+        await q('insert into created (user_id) values ($1)', [u.id])
+        if (tools.some((x) => config.off.includes(x))) await setTools(s.id)
+        await ctx.kv.set(`locale:${u.id}`, u.locale)
+        page = null
+        return { status: 201, body: { id: s.id } }
+      } finally {
+        creating.delete(u.id)
+      }
+    })
+    ctx.route('POST', '/mine/:id/start', { access: 'user' }, async (req) => {
+      const r = await own(req)
+      if (!r) return no(req, 'none')
+      if (r.blocked) return no(req, 'blocked')
+      await ctx.kv.set(`locale:${r.user_id}`, req.user!.locale)
+      const s = await ctx.api('GET', `/servers/${r.server_id}`)
+      if (s.status === 'stopping') return no(req, 'stopping')
+      if (await alone(async () => ask((await row(r.server_id))!)))
+        await ctx.api('POST', `/servers/${r.server_id}/power/start`).catch(async (e) => {
+          if (e.code === 'already_running') return
+          // Nothing runs, so the place goes back at once. Installing takes a moment: it waits in the queue.
+          await free(r.server_id)
+          if (e.code !== 'server_installing') throw e
+          retry.set(r.server_id, Date.now() + 10_000)
+          await wait(r.server_id)
+          setTimeout(() => void alone(next).catch(() => {}), 11_000)
+        })
+      page = null
+      return show((await row(r.server_id))!)
+    })
+    ctx.route('POST', '/mine/:id/leave', { access: 'user' }, async (req) => {
+      const r = await own(req)
+      if (r?.place === 'waiting') await alone(() => free(r.server_id))
+      page = null
+      return null
+    })
+    ctx.route('DELETE', '/mine/:id', { access: 'user' }, async (req) => {
+      const r = await own(req)
+      if (!r) return no(req, 'none')
+      if (r.blocked) return no(req, 'blocked')
+      await ctx.api('DELETE', `/servers/${r.server_id}`)
+      await ctx.kv.set(`deleted:${r.user_id}`, r.server_id)
+      await q('update servers set trashed = true where server_id = $1', [r.server_id])
+      page = null
+      return null
+    })
+
+    // ── Administration ────────────────────────────────────────────────────
+    ctx.route('GET', '/admin', { access: 'admin' }, async () => {
+      const [images, nodes] = await Promise.all([
+        ctx.api('GET', '/admin/images'),
+        ctx.api('GET', '/admin/nodes'),
+      ])
+      return {
+        config,
+        pictures: Object.fromEntries(Object.entries(pictures).map(([id, p]) => [id, p.version])),
+        images: images.map((i: any) => ({
+          id: i.id,
+          name: i.name,
+          description: i.description,
+          features: i.features,
+        })),
+        nodes: nodes.map((n: any) => ({ id: n.id, name: n.name })),
+        servers: await q(
+          "select server_id, username, name, place, waiting_since, on_since, empty_since, stopped, blocked, created_at from servers where not trashed order by (place = 'on') desc, (place = 'waiting') desc, waiting_since, created_at desc limit 500",
+        ),
+        findings: await q(
+          "select id::text, server_id, server_name, username, kind, detail, blocked, state, created_at from events order by (state = 'open') desc, id desc limit 200",
+        ),
+      }
+    })
+    ctx.route('PUT', '/admin/config', { access: 'admin' }, async (req) => {
+      const c = { ...config } as Record<string, any>
+      for (const [k, v] of Object.entries(req.body ?? {})) {
+        const r = ranges[k as keyof typeof ranges]
+        if (r) {
+          const n = Math.round(Number(v))
+          if (!Number.isFinite(n) || n < r[0] || n > r[1])
+            return { status: 422, body: { code: 'invalid_setting', params: { key: k } } }
+          c[k] = n
+        } else if (k === 'images') c[k] = (Array.isArray(v) ? v : []).map(String).slice(0, 200)
+        else if (k === 'off')
+          c[k] = (Array.isArray(v) ? v : []).filter((x) => x in features || tools.includes(x))
+        else if (k === 'looks')
+          c[k] = Object.fromEntries(
+            Object.entries(v && typeof v === 'object' ? (v as Record<string, any>) : {})
+              .slice(0, 200)
+              .map(([id, l]) => [
+                id,
+                {
+                  name: String(l?.name ?? '')
+                    .trim()
+                    .slice(0, 100),
+                  description: String(l?.description ?? '')
+                    .trim()
+                    .slice(0, 1000),
+                },
+              ]),
+          )
+        else if (k in defaults)
+          c[k] = typeof defaults[k as keyof Config] === 'boolean' ? !!v : String(v).slice(0, 5000)
+      }
+      const hidden = (x: string[]) => [...x].sort().join()
+      const before = hidden(config.off)
+      config = c as Config
+      await ctx.kv.set('config', config)
+      // Hiding something is for all servers. Sizes change only when asked.
+      if (before !== hidden(config.off))
+        await change({ featureLimits: { locked: allowed().featureLimits.locked } })
+      page = null
+      eggs.clear()
+      await alone(next)
+      return config
+    })
+    ctx.route('PUT', '/admin/pictures/:id', { access: 'admin' }, async (req) => {
+      const id = req.params.id!
+      const data = req.body?.data
+      if (data === null) {
+        delete pictures[id]
+        await ctx.kv.delete(`picture:${id}`)
+      } else {
+        // Only pictures without scripts, and small enough to load at once with the page.
+        if (
+          !/^[0-9a-f-]{36}$/.test(id) ||
+          typeof data !== 'string' ||
+          data.length > 300_000 ||
+          !/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(data)
+        )
+          return { status: 422, body: { code: 'invalid_setting', params: { key: 'picture' } } }
+        pictures[id] = { version: Date.now().toString(36), data }
+        await ctx.kv.set(`picture:${id}`, pictures[id])
+      }
+      await ctx.kv.set('pictures', Object.keys(pictures))
+      page = null
+      return null
+    })
+    ctx.route('POST', '/admin/apply', { access: 'admin' }, () => change(build()))
+    ctx.route('POST', '/admin/servers/:id/stop', { access: 'admin' }, async (req) => {
+      const r = await row(req.params.id!)
+      if (!r) return { status: 404, body: { code: 'not_found' } }
+      if (r.place === 'on') await finish(r, 'admin')
+      else await alone(() => free(r.server_id))
+      return null
+    })
+    ctx.route('POST', '/admin/findings/:id', { access: 'admin' }, async (req) => {
+      const allow = req.body?.allow === true
+      const [f] = await q<{ server_id: string }>(
+        'update events set state = $2 where id = $1 returning server_id',
+        [Number(req.params.id), allow ? 'allowed' : 'done'],
+      )
+      if (!f) return { status: 404, body: { code: 'not_found' } }
+      const others = await q("select 1 from events where server_id = $1 and state = 'open' and blocked", [
+        f.server_id,
+      ])
+      const r = await row(f.server_id)
+      if (r?.blocked && !others.length) {
+        await ctx.api('POST', `/admin/servers/${r.server_id}/unsuspend`)
+        await q('update servers set blocked = false where server_id = $1', [r.server_id])
+        // If the file is still there, this finds it again.
+        await scan(r.server_id).catch((e) => ctx.log.warn('scan failed', e.code))
+      }
+      return null
+    })
+  },
+} satisfies { setup(ctx: PluginContext): Promise<void> })

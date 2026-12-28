@@ -11,7 +11,11 @@ export interface DomainEvents {
   'server.state': { serverId: string; state: string; previous: string; detail?: any }
   'server.crash': { serverId: string; detail: any }
   'server.created': { serverId: string }
+  /** Moved to the bin. It can still come back until `server.deleted`. */
+  'server.trashed': { serverId: string }
+  'server.restored': { serverId: string }
   'server.deleted': { serverId: string }
+  'user.created': { userId: string }
   'server.player': { serverId: string; kind: 'join' | 'leave'; player: string }
   'server.metrics': { serverId: string; cpu: number; mem: number; disk: number; players: number | null }
   'server.console': { serverId: string; pattern: string; line: string }

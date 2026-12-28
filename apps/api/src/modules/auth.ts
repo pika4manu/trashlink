@@ -16,6 +16,7 @@ import {
   redeemToken,
   securityNotice,
 } from '../core/auth.ts'
+import { bus } from '../core/bus.ts'
 import { config, version } from '../core/config.ts'
 import {
   decrypt,
@@ -27,6 +28,7 @@ import {
   verifyPassword,
 } from '../core/crypto.ts'
 import { ApiError, conflict, invalid, isUnique } from '../core/errors.ts'
+import { askGuards } from '../core/guards.ts'
 import { router } from '../core/http.ts'
 import { locales } from '../core/i18n.ts'
 import { log } from '../core/log.ts'
@@ -73,6 +75,7 @@ export async function createUser(
       )
     throw e
   }
+  bus.emit('user.created', { userId: id })
   return id
 }
 export async function grantAdministrator(userId: string, trx: Db = db) {
@@ -539,6 +542,14 @@ export default function auth(app: FastifyInstance) {
       if (body.invite && !invite) throw new ApiError(400, 'invalid_or_expired_token')
       if (!reg.enabled && !invite) throw new ApiError(403, 'registration_disabled')
       await checkCaptcha(body.captcha, req.ip)
+      await askGuards('user.register', {
+        origin: 'user',
+        locale: body.locale,
+        email: body.email,
+        username: body.username,
+        ip: req.ip,
+        invited: !!invite,
+      })
       const verified = invite?.email.toLowerCase() === body.email.toLowerCase()
       const id = await createUser({
         ...body,

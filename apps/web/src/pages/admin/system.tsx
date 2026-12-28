@@ -2,6 +2,7 @@ import { useParams } from '@tanstack/react-router'
 import { Pencil, Trash2 } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Channels } from '../../app/channels.tsx'
+import { toolName } from '../../app/edit-server.tsx'
 import { ImagePick } from '../../app/image-pick.tsx'
 import { NumberInput } from '../../app/inputs.tsx'
 import { showJob } from '../../app/jobs.tsx'
@@ -37,7 +38,6 @@ import {
   toast,
   useAction,
 } from '../../ui/core.tsx'
-import { toolName } from './hosting.tsx'
 import { QuotaFields } from './people.tsx'
 
 type Settings = Result<'/admin/settings'>

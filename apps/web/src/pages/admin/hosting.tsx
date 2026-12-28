@@ -8,19 +8,11 @@ import {
   Pencil,
   RefreshCw,
   Server as ServerIcon,
-  SlidersHorizontal,
   Trash2,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import {
-  FeatureFields,
-  type Features,
-  LimitFields,
-  type Limits,
-  startLimits,
-  UserPicker,
-  type UserRow,
-} from '../../app/inputs.tsx'
+import { EditServer } from '../../app/edit-server.tsx'
+import { FeatureFields, type Features, LimitFields, type Limits, startLimits } from '../../app/inputs.tsx'
 import { showJob } from '../../app/jobs.tsx'
 import { addressOf, isOn, power, type Server, StatusBadge, useServersLive } from '../../app/servers.tsx'
 import { useCan } from '../../app/session.tsx'
@@ -210,8 +202,8 @@ export function Servers() {
                           label={t('Actions for {name}', { name: s.name })}
                           items={[
                             {
-                              icon: <SlidersHorizontal />,
-                              label: t('Limits and owner'),
+                              icon: <Pencil />,
+                              label: t('Edit'),
                               onClick: () => setEdit(s.id),
                             },
                             {
@@ -272,7 +264,7 @@ export function Servers() {
         </Load>
       </div>
       {edit && (
-        <Build
+        <EditServer
           id={edit}
           onClose={() => {
             setEdit('')
@@ -287,119 +279,6 @@ export function Servers() {
     </>
   )
 }
-function Build({ id, onClose }: { id: string; onClose: () => void }) {
-  const q = useApi('/servers/{serverId}', { path: { serverId: id } })
-  return (
-    <Dialog
-      open
-      wide
-      onClose={onClose}
-      title={q.data ? t('Limits and owner of {name}', { name: q.data.name }) : '…'}
-    >
-      <Load q={q}>{q.data && <BuildForm s={q.data} onClose={onClose} />}</Load>
-    </Dialog>
-  )
-}
-function BuildForm({ s, onClose }: { s: Result<'/servers/{serverId}'>; onClose: () => void }) {
-  const [limits, setLimits] = useState<Limits>(s.limits)
-  const [features, setFeatures] = useState<Features>(s.featureLimits as Features)
-  const [owner, setOwner] = useState<Pick<UserRow, 'id' | 'username' | 'email'> | null>({
-    ...s.owner,
-    email: '',
-  })
-  const [image, setImage] = useState(s.image.id)
-  const images = useApi('/admin/images').data ?? []
-  const tools = useApi('/admin/minecraft/tools').data
-  const [off, setOff] = useState<Record<string, boolean>>(
-    ((s.features as any)?.tools ?? {}) as Record<string, boolean>,
-  )
-  return (
-    <Form
-      submit={t('Save')}
-      cancel={onClose}
-      onSubmit={async () => {
-        const path = { serverId: s.id }
-        await api.patch('/admin/servers/{serverId}/build', {
-          path,
-          body: {
-            limits,
-            featureLimits: features,
-            ...(owner && owner.id !== s.owner.id ? { ownerId: owner.id } : {}),
-            ...(image !== s.image.id ? { imageId: image } : {}),
-          },
-        })
-        if (JSON.stringify(off) !== JSON.stringify((s.features as any)?.tools ?? {}))
-          await api.put('/admin/minecraft/servers/{serverId}/tools', { path, body: { tools: off } })
-        await refresh('/servers')
-        toast(
-          isOn(s.status) ? t('Saved. Memory and CPU change at once, the rest after a restart.') : t('Saved.'),
-        )
-        onClose()
-      }}
-    >
-      <LimitFields advanced value={limits} onChange={setLimits} />
-      <FeatureFields value={features} onChange={setFeatures} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t('Owner')}>
-          <UserPicker value={owner} onChange={setOwner} />
-        </Field>
-        <Field
-          label={t('Egg')}
-          hint={
-            image !== s.image.id
-              ? t('Files stay. Reinstall the server if the new egg needs other files.')
-              : undefined
-          }
-        >
-          <Select
-            value={image}
-            onChange={(e) => setImage(e.target.value)}
-            options={images.map((i) => ({ value: i.id, label: i.name }))}
-          />
-        </Field>
-      </div>
-      {tools && (
-        <details>
-          <summary className="text-dim">{t('Minecraft tools')}</summary>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            {tools.tools.map((x) => (
-              <Field key={x} label={toolName(x)}>
-                <Select
-                  value={x in off ? String(off[x]) : ''}
-                  onChange={(e) => {
-                    const n = { ...off }
-                    if (e.target.value) n[x] = e.target.value === 'true'
-                    else delete n[x]
-                    setOff(n)
-                  }}
-                  options={[
-                    { value: '', label: t('Like the panel') },
-                    { value: 'true', label: t('On') },
-                    { value: 'false', label: t('Off') },
-                  ]}
-                />
-              </Field>
-            ))}
-          </div>
-        </details>
-      )}
-    </Form>
-  )
-}
-export const toolName = (x: string) =>
-  ({
-    eula: 'EULA',
-    software: t('Software'),
-    content: t('Plugins and mods'),
-    players: t('Players'),
-    configs: t('Game settings'),
-    worlds: t('Worlds'),
-    motd: t('Server list'),
-    datapacks: t('Datapacks'),
-    resourcepacks: t('Resource packs'),
-    performance: t('Performance'),
-    setups: t('Guided setups'),
-  })[x] ?? x
 function Deleted({ onClose }: { onClose: () => void }) {
   const q = useApi('/deleted-servers')
   const act = useAction(

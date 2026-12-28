@@ -1,6 +1,9 @@
 import { Outlet, useParams } from '@tanstack/react-router'
+import { Pencil } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { EditServer } from '../../app/edit-server.tsx'
 import { active, showJob } from '../../app/jobs.tsx'
+import { Slot } from '../../app/plugins.tsx'
 import {
   addressOf,
   isOn,
@@ -10,18 +13,33 @@ import {
   StatusBadge,
   useServersLive,
 } from '../../app/servers.tsx'
-import { rememberServer } from '../../app/shell.tsx'
+import { useCan } from '../../app/session.tsx'
+import { rememberServer, useServerNav } from '../../app/shell.tsx'
 import { ApiError, api, freshen, refresh, useApi } from '../../lib/api.ts'
 import { dateTime } from '../../lib/format.ts'
 import { t } from '../../lib/i18n.ts'
 import { useLive } from '../../lib/live.ts'
-import { Button, Checkbox, Dialog, Form, Load, Note, Sensitive, useAction } from '../../ui/core.tsx'
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  Form,
+  IconButton,
+  Load,
+  Note,
+  Sensitive,
+  Tabs,
+  useAction,
+} from '../../ui/core.tsx'
 import { type Ctx, ServerContext } from './context.tsx'
 
 export function ServerLayout() {
   const { server: param } = useParams({ strict: false }) as { server: string }
   const q = useApi('/servers/{serverId}', { path: { serverId: param } })
   const s = q.data
+  const nav = useServerNav()
+  const admin = useCan()
+  const [edit, setEdit] = useState(false)
   useServersLive(s ? [s.id] : [])
   const can = useMemo(() => {
     const set = new Set(s?.permissions ?? [])
@@ -84,8 +102,21 @@ export function ServerLayout() {
             )}
           </p>
         </div>
+        {admin('admin.servers.manage') && (
+          <IconButton
+            label={t('Edit server')}
+            icon={<Pencil className="size-4" />}
+            onClick={() => setEdit(true)}
+          />
+        )}
         <PowerButtons id={s.id} status={s.status} can={can} />
       </header>
+      {edit && <EditServer id={s.id} onClose={() => setEdit(false)} />}
+      {nav[0]?.items[0]?.to.startsWith(`/servers/${param}`) && (
+        <Tabs
+          items={nav.flatMap((g) => g.items.map((e) => ({ to: e.to, label: e.label, exact: !!e.exact })))}
+        />
+      )}
       <div className="mb-4 grid gap-2 empty:hidden">
         {!s.node.online && (
           <Note kind="warn">
@@ -109,6 +140,7 @@ export function ServerLayout() {
         {mc?.supported && mc.tools.eula && mc.eula === false && s.status !== 'installing' && (
           <Eula id={s.id} canAccept={can('server.files.write')} canStart={can('server.power.start')} />
         )}
+        <Slot name="server.top" server={s} />
       </div>
       <Outlet />
     </ServerContext>

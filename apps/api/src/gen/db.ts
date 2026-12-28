@@ -341,6 +341,7 @@ export interface IdentityProviders {
 
 export interface Images {
   author: Generated<string>;
+  background: Generated<string>;
   created_at: Generated<Timestamp>;
   current_version_id: string | null;
   description: Generated<string>;
@@ -729,6 +730,7 @@ export interface ServerPrefs {
 }
 
 export interface Servers {
+  background: Generated<string>;
   crash_policy: Generated<Json>;
   created_at: Generated<Timestamp>;
   deleted_at: Timestamp | null;

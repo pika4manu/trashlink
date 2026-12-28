@@ -1,4 +1,4 @@
-import { featureLimits, type ImageSpec } from '@airlink/schemas'
+import { changeOf, featureLimits, type ImageSpec } from '@airlink/schemas'
 import type { FastifyInstance } from 'fastify'
 import ipaddr from 'ipaddr.js'
 import { z } from 'zod'
@@ -438,7 +438,7 @@ export default function domains(app: FastifyInstance) {
   adm('PATCH /:domainId', {
     summary: 'Change a domain',
     policy: { admin: 'admin.domains.manage', elevated: true },
-    body: domain.omit({ name: true, provider: true }).partial(),
+    body: changeOf(domain.omit({ name: true, provider: true })),
     handler: async ({ actor, params, body, req }) => {
       const id = (params as any).domainId
       const d = await db.selectFrom('dns_domains').selectAll().where('id', '=', id).executeTakeFirst()

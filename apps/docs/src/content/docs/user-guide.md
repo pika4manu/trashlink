@@ -6,7 +6,9 @@ description: The console, people, settings and your account.
 
 ## Dashboard
 
-The dashboard shows your servers as cards or as a list. Sort them by name, by what you opened last, by status or by use, and put them into folders. **Background, icon and tags** in the menu of a card changes how it looks for you.
+The dashboard shows your servers as cards or as a list. Sort them by name, by what you opened last, by status or by use, and put them into folders: create one with the folder button, then drag servers onto it. Selected servers move together. On a phone, use the menu of the card. **Icon and tags** in that menu changes how a server looks for you.
+
+The pages of a server are tabs at the top. What does not fit is under **More**. The server that you opened last stays in the sidebar.
 
 Administrators can switch to **Servers of others**. The search with <kbd>Ctrl</kbd>+<kbd>K</kbd> shows those in a closed group below your own.
 

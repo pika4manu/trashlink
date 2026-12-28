@@ -364,6 +364,7 @@ export default function infra(app: FastifyInstance) {
         createBody.parse({
           name: b.name,
           description: s.description,
+          background: s.background,
           imageId: image.image_id,
           dockerImage: s.docker_image,
           startup: s.startup,

@@ -13,7 +13,7 @@ import { safeFetch } from '../core/net.ts'
 import type { Actor } from '../core/policy.ts'
 import { db } from '../db/index.ts'
 import { child } from './infra.ts'
-import { createBody, createServer, purge, touchServer } from './servers.ts'
+import { createBody, createServer, pictureUrl, purge, touchServer } from './servers.ts'
 
 const warning = z.object({ code: z.string(), at: z.string(), detail: z.string() })
 const summary = z.object({
@@ -107,7 +107,7 @@ async function latest(id: string) {
     .selectFrom('images')
     .innerJoin('image_versions as v', 'v.id', 'images.current_version_id')
     .selectAll('v')
-    .select(['images.update_url', 'images.name'])
+    .select(['images.update_url', 'images.name', 'images.background'])
     .where('images.id', '=', id)
     .executeTakeFirst()
   if (!v) throw notFound('image')
@@ -388,6 +388,7 @@ export default function images(app: FastifyInstance) {
       updateUrl: z.string().nullable(),
       version: z.number(),
       format: z.string(),
+      background: z.string(),
       spec: imageSpec,
       warnings: z.array(warning),
       versions: z.array(z.object({ id: z.string(), version: z.number(), createdAt: iso })),
@@ -408,6 +409,7 @@ export default function images(app: FastifyInstance) {
         updateUrl: v.update_url,
         version: v.version,
         format: v.source_format,
+        background: v.background,
         spec: v.normalized as any,
         warnings,
         versions: (
@@ -428,6 +430,22 @@ export default function images(app: FastifyInstance) {
           .orderBy('servers.name')
           .execute(),
       }
+    },
+  })
+  route('PATCH /:imageId', {
+    summary: 'Set the picture behind the cards of servers with this image',
+    policy: { admin: 'admin.images.manage' },
+    body: z.object({ background: pictureUrl }),
+    handler: async ({ actor, params, body }) => {
+      const id = (params as any).imageId
+      const v = await latest(id)
+      await db.updateTable('images').set(body).where('id', '=', id).execute()
+      await audit(actor, {
+        action: 'image.update',
+        targetType: 'image',
+        targetId: id,
+        changes: { name: v.name, background: body.background },
+      })
     },
   })
   route('PUT /:imageId', {

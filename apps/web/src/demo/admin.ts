@@ -335,6 +335,11 @@ on('PATCH /admin/servers/{serverId}/build', (c) => {
   const u = users.find((x) => x.id === b.ownerId)
   if (u) s.owner = { id: u.id, username: u.username }
   if (b.dockerImage) s.dockerImage = b.dockerImage
+  if (b.name) s.name = b.name
+  if (b.background !== undefined) {
+    s.ownBackground = b.background
+    s.background = b.background || find(eggs, s.image.id).background
+  }
 })
 on('POST /admin/servers/{serverId}/transfer', (c) => ({ jobId: move(one(c.p.serverId!)!, c.b.nodeId) }))
 on('POST /admin/servers/{serverId}/clone', (c) => {
@@ -364,6 +369,9 @@ get('/admin/images', () =>
 )
 get('/admin/images/{imageId}', (c) => find(eggs, c.p.imageId!))
 on('POST /admin/images/validate', () => ({ issues: [] }))
+on('PATCH /admin/images/{imageId}', (c) => {
+  find(eggs, c.p.imageId!).background = c.b.background
+})
 on('PUT /admin/images/{imageId}', (c) => {
   const e = find(eggs, c.p.imageId!)
   e.version++

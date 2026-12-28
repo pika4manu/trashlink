@@ -498,6 +498,15 @@ impl Server {
         let p = self.patterns.read().unwrap_or_else(|e| e.into_inner()).clone();
         if self.state() == "starting" && p.done.iter().any(|d| d.hits(&text)) {
             self.transition(app, "running", "state", json!({}));
+        } else if self.state() == "stopping" && p.done.iter().any(|d| d.hits(&text)) {
+            // Many games ignore the stop command while they start. Now they listen.
+            let s = self.clone();
+            tokio::spawn(async move {
+                let c = s.spec().stop_command.clone();
+                if !c.is_empty() {
+                    let _ = s.send(&c).await;
+                }
+            });
         }
         for (raw, m) in &p.watch {
             if m.hits(&text) {
@@ -741,6 +750,11 @@ impl Server {
                 self.transition(app, "running", "state", json!({}));
             }
             self.follow(app, out, st);
+            if saved == "stopping" {
+                // The one who waited for it is gone with the last run of this program.
+                let (s, app) = (self.clone(), app.clone());
+                tokio::spawn(async move { s.stop(&app).await });
+            }
             self.measure(app).await;
             return;
         }

@@ -5,11 +5,12 @@ import { raw } from '../lib/api.ts'
 import { ago, bytes, dateTime, number } from '../lib/format.ts'
 import { t, useLocale } from '../lib/i18n.ts'
 import * as ui from '../ui/core.tsx'
-import { label, type PluginUi, useLook, useMe } from './session.tsx'
+import { label, type PluginUi, useConfig, useLook, useMaybeMe, useMe } from './session.tsx'
 
 const { Component, Suspense, use } = React
 export type SlotName =
   | 'server.tab'
+  | 'server.top'
   | 'server.overview'
   | 'server.console.toolbar'
   | 'server.settings'
@@ -25,6 +26,7 @@ interface Part {
 interface Module {
   slots?: Record<string, Part>
   pages?: Record<string, React.ComponentType<any>>
+  broken?: boolean
 }
 
 /** What `@airlink/plugin-sdk/ui` hands to extensions. */
@@ -42,6 +44,10 @@ const sdk = {
   useAccount: () => {
     const me = useMe()
     return { id: me.id, username: me.username, locale: me.locale, permissions: me.adminPermissions }
+  },
+  usePanel: () => {
+    const look = useLook()
+    return { name: look.name, registration: useConfig().registration, signedIn: !!useMaybeMe().data }
   },
   formatDate: dateTime,
   formatBytes: bytes,
@@ -74,7 +80,7 @@ const load = (p: PluginUi) => {
       (x) => x.default ?? {},
       (e) => {
         report(p.id, e)
-        return {}
+        return { broken: true }
       },
     )
     modules.set(p.module!, m)
@@ -109,7 +115,9 @@ function Inner({
   pick: (m: Module) => React.ComponentType<any> | undefined
   props: object
 }) {
-  const C = pick(use(load(p)))
+  const m = use(load(p))
+  if (m.broken) throw new Error('The module could not be loaded.')
+  const C = pick(m)
   return C ? <C {...props} pluginId={p.id} /> : null
 }
 const One = ({

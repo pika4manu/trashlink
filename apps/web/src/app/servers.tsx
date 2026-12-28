@@ -42,7 +42,6 @@ export interface Prefs {
   folderId: string | null
   tags: string[]
   icon: string
-  background: string
   position: number
   viewedAt: string | null
 }
@@ -252,7 +251,7 @@ export function ServerMenu({
           icon: <Star />,
           onClick: () => void setPrefs(s.id, { favorite: !p?.favorite }),
         },
-        { label: t('Background, icon and tags'), icon: <ImageIcon />, onClick: onTags },
+        { label: t('Icon and tags'), icon: <ImageIcon />, onClick: onTags },
         ...(folders.length
           ? ([
               '-',
@@ -337,10 +336,11 @@ export function ServerCard({
         s.status === 'crashed' && 'border-bad',
       )}
       style={
-        p?.background
+        s.background
           ? {
-              backgroundImage: `linear-gradient(color-mix(in oklab, var(--panel) 45%, transparent), color-mix(in oklab, var(--panel) 88%, transparent)), url(${JSON.stringify(p.background)})`,
+              backgroundImage: `linear-gradient(color-mix(in oklab, var(--panel) 45%, transparent), color-mix(in oklab, var(--panel) 85%, transparent)), url(${JSON.stringify(s.background)})`,
               backgroundSize: 'cover',
+              backgroundPosition: 'center',
             }
           : undefined
       }

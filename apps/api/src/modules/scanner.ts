@@ -10,6 +10,7 @@ import { isOnline, nodeJson, nodeToken } from '../core/gateway.ts'
 import { iso, page, pageQuery, paginate, router } from '../core/http.ts'
 import { defineCron, defineJob, enqueue } from '../core/jobs.ts'
 import { log } from '../core/log.ts'
+import { personId } from '../core/nobody.ts'
 import { notifyAdmins } from '../core/notify.ts'
 import { getSecret, getSetting } from '../core/settings.ts'
 import { db } from '../db/index.ts'
@@ -354,7 +355,7 @@ export default function scanner(app: FastifyInstance) {
       if (body.ignored)
         await db
           .insertInto('scan_ignores')
-          .values({ sha256: f.sha256, note: body.note, created_by: actor.userId })
+          .values({ sha256: f.sha256, note: body.note, created_by: personId(actor.userId) })
           .onConflict((c) => c.doNothing())
           .execute()
       else await db.deleteFrom('scan_ignores').where('sha256', '=', f.sha256).execute()

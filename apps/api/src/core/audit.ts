@@ -1,6 +1,7 @@
 import { type Db, db } from '../db/index.ts'
 import { bus } from './bus.ts'
 import { uuidv7 } from './crypto.ts'
+import { personId } from './nobody.ts'
 import type { Actor } from './policy.ts'
 
 const hidden = /password|secret|token|key$|_enc$|_hash$/i
@@ -30,7 +31,7 @@ export async function audit(actor: Actor | null, e: AuditEntry, trx: Db = db) {
     .values({
       id: uuidv7(),
       actor_type: actor?.type ?? 'system',
-      actor_id: actor?.userId ?? null,
+      actor_id: personId(actor?.userId),
       actor_name: actor?.username ?? null,
       impersonator_id: actor?.impersonatorId ?? null,
       action: e.action,
@@ -43,7 +44,7 @@ export async function audit(actor: Actor | null, e: AuditEntry, trx: Db = db) {
     .execute()
   bus.emit('audit', {
     action: e.action,
-    actorId: actor?.userId ?? null,
+    actorId: personId(actor?.userId),
     serverId: e.serverId ?? null,
     targetId: e.targetId ?? null,
     changes,

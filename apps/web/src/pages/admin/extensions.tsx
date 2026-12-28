@@ -56,6 +56,11 @@ function right(p: string) {
     'daemon:files:write': t('Change the files of servers'),
     'daemon:stats:read': t('Read CPU, memory and disk use of servers'),
     'daemon:console:write': t('Send commands to servers'),
+    'daemon:processes:read': t('See which programs run in servers'),
+    'guard:server.start': t('Hold back the start of servers'),
+    'guard:server.create': t('Refuse new servers'),
+    'guard:server.delete': t('Refuse to delete servers'),
+    'guard:user.register': t('Refuse new accounts'),
   }
   return daemon[p] ?? permissionName(p)
 }

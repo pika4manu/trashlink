@@ -229,6 +229,39 @@
    "name": "Python",
    "description": "Runs a program or bot written in Python. Packages from requirements.txt are installed on every start.",
    "author": "Airlink"
+  },
+  {
+   "versions": [
+    {
+     "changelog": "",
+     "version": "1.0.0",
+     "airlink": ">=0.1.0",
+     "url": "dev.airlink.free-hosting-1.0.0.tgz",
+     "sha256": "3b0ad4472f4c7a832220c144bed70be1bbc4bee0ce76f37ca2804a0b9e82379d",
+     "size": 21951,
+     "permissions": [
+      "database",
+      "guard:server.start",
+      "admin.servers.create",
+      "admin.servers.manage",
+      "admin.servers.delete",
+      "admin.images.read",
+      "admin.nodes.read",
+      "admin.scanner.manage",
+      "server.console.read",
+      "server.power.start",
+      "server.power.stop",
+      "server.power.kill"
+     ]
+    }
+   ],
+   "tags": [],
+   "screenshots": [],
+   "kind": "plugin",
+   "id": "dev.airlink.free-hosting",
+   "name": "Free hosting",
+   "description": "Free game servers with fixed resources for every account. With a start page, a queue, servers that stop when nobody plays, and a search for miners and foreign programs.",
+   "author": "Airlink"
   }
  ]
 }

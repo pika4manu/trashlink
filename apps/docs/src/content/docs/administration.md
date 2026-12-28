@@ -51,3 +51,13 @@ A check finds known signs only. Do not run a file from a stranger because nothin
 ## Audit log
 
 Every change by a person, API key, plugin or automation is listed, with the address it came from. You can filter and export it. It is kept for a year.
+
+## Edit a server
+
+Click the pencil at the top of a server, or choose **Edit** in its menu under **Admin → Servers**. There you change what was set when it was created: name, owner, egg, limits, available features, runtime, start command and variables. To change the node, choose **Move to another node** in the same menu.
+
+After you change the egg, the files stay. The start command and the runtime follow the new egg if you had not changed them.
+
+## Backgrounds of server cards
+
+Open an egg under **Admin → Eggs** and choose a picture under **Background of server cards**. All servers with this egg show it on the dashboard. To give one server its own picture, choose it when you create or edit the server. Only administrators can change these pictures.

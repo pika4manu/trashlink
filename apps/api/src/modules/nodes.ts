@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { changeOf } from '@airlink/schemas'
 import type { FastifyInstance } from 'fastify'
 import ipaddr from 'ipaddr.js'
 import { sql } from 'kysely'
@@ -142,6 +143,8 @@ export interface Placement {
   locationId?: string | null
   tags?: string[]
   ports: number
+  /** Ignores memory and CPU that are booked but maybe not in use. */
+  shared?: boolean
 }
 /** Chooses the online node with the largest share of free memory that fits the server. */
 export async function placeServer(p: Placement, trx: Db = db): Promise<string> {
@@ -156,9 +159,9 @@ export async function placeServer(p: Placement, trx: Db = db): Promise<string> {
     .map((n) => ({ n, c: capacity(n) }))
     .filter(
       ({ n, c }) =>
-        c.memory >= p.memory &&
+        (p.shared ? c.total.memory : c.memory) >= p.memory &&
         c.disk >= p.disk &&
-        (!p.cpu || c.cpu >= p.cpu) &&
+        (!p.cpu || (p.shared ? c.total.cpu : c.cpu) >= p.cpu) &&
         (n.ports?.total ?? 0) - (n.ports?.used ?? 0) >= p.ports,
     )
   fit.sort((a, b) => b.c.memory / (b.c.total.memory || 1) - a.c.memory / (a.c.total.memory || 1))
@@ -287,7 +290,7 @@ export default function nodes(app: FastifyInstance) {
   route('PATCH /:nodeId', {
     summary: 'Change a node',
     policy: { admin: 'admin.nodes.manage' },
-    body: body.partial().extend({ maintenance: z.boolean().optional(), draining: z.boolean().optional() }),
+    body: changeOf(body).extend({ maintenance: z.boolean().optional(), draining: z.boolean().optional() }),
     handler: async ({ actor, params, body: b }) => {
       const n = await requireNode(actor, (params as any).nodeId, 'admin.nodes.manage')
       const given = Object.fromEntries(
@@ -536,7 +539,7 @@ export default function nodes(app: FastifyInstance) {
   loc('PATCH /:locationId', {
     summary: 'Change a location',
     policy: { admin: 'admin.nodes.manage' },
-    body: locBody.partial(),
+    body: changeOf(locBody),
     handler: async ({ actor, params, body: b }) => {
       const id = (params as any).locationId
       requireAdmin(actor, 'admin.nodes.manage', { locationId: id })

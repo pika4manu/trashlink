@@ -16,7 +16,13 @@ export interface PluginUi {
   name: string
   version: string
   slots: string[]
-  pages: { path: string; label: Label; scope: 'server' | 'admin' | 'user'; permission?: string }[]
+  pages: {
+    path: string
+    label: Label
+    scope: 'server' | 'admin' | 'user' | 'public'
+    permission?: string
+    start?: boolean
+  }[]
   actions: { name: string; label: Label; fields: any[] }[]
   module: string | null
 }

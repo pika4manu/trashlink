@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { allServerPermissions } from './permissions.ts'
+
 /** Sizes are bytes. CPU is percent of one core. 0 means unlimited unless noted. */
 export const serverLimits = z.object({
   // Docker needs a few megabytes, and a tiny number is nearly always a mistake in the unit.
@@ -24,6 +26,8 @@ export const featureLimits = z.object({
   backups: z.number().int().min(0).default(0),
   allocations: z.number().int().min(0).default(1),
   subdomains: z.number().int().min(0).default(0),
+  /** Rights that nobody but administrators has on this server, not even its owner. */
+  locked: z.array(z.enum(allServerPermissions)).max(100).default([]),
 })
 export const crashPolicy = z.object({
   restart: z.boolean().default(true),

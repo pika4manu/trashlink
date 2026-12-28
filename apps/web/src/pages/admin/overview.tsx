@@ -59,19 +59,19 @@ function AirlinkLinks() {
       href: links.discord,
       name: t('Discord server'),
       text: t('Get help from the Airlink team and other people'),
-      icon: <Brand kind="discord" className="size-5 text-discord" />,
+      icon: <Brand kind="discord" className="size-5 text-dim" />,
     },
     {
       href: links.docs,
       name: t('Documentation'),
       text: t('Guides for the panel and the nodes'),
-      icon: <BookOpen aria-hidden className="size-5" strokeWidth={1.75} />,
+      icon: <BookOpen aria-hidden className="size-5 text-dim" strokeWidth={1.75} />,
     },
     {
       href: links.github,
       name: 'GitHub',
       text: t('Source code, bug reports and ideas'),
-      icon: <Brand kind="github" className="size-5" />,
+      icon: <Brand kind="github" className="size-5 text-dim" />,
     },
     {
       href: links.funding,
@@ -81,8 +81,8 @@ function AirlinkLinks() {
     },
   ]
   return (
-    <section className="mt-5">
-      <h2 className="mb-2">{t('Help and links')}</h2>
+    <section className="mt-12">
+      <h2 className="mb-3">{t('Help and links')}</h2>
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {l.map((x) => (
           <li key={x.href}>

@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { FolderPlus, LayoutGrid, List, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { type DragEvent, useMemo, useState } from 'react'
 import { ImagePick } from '../app/image-pick.tsx'
 import { Slot } from '../app/plugins.tsx'
 import {
@@ -24,6 +24,7 @@ import { part } from '../lib/theme.ts'
 import {
   Button,
   buttonClass,
+  clsx,
   confirm,
   Dialog,
   EmptyState,
@@ -118,6 +119,57 @@ export default function Dashboard() {
     )
     setPicked(new Set())
   })
+  const [drag, setDrag] = useState<string[] | null>(null)
+  const [over, setOver] = useState<string | null>(null)
+  const move = useAction(async (ids: string[], folderId: string | null) => {
+    await Promise.all(
+      ids.map((serverId) =>
+        api.patch('/servers/{serverId}/prefs', { path: { serverId }, body: { folderId } }),
+      ),
+    )
+    setPicked(new Set())
+    await refresh('/servers')
+  })
+  /** Selected servers move together. */
+  const grab = (s: Server) =>
+    folders.length
+      ? {
+          draggable: true,
+          onDragStart: (e: DragEvent<HTMLElement>) => {
+            const r = e.currentTarget.getBoundingClientRect()
+            e.dataTransfer.effectAllowed = 'move'
+            e.dataTransfer.setData('text/plain', s.name)
+            e.dataTransfer.setDragImage(e.currentTarget, e.clientX - r.x, e.clientY - r.y)
+            // Chrome ends the drag when the page changes in this moment.
+            setTimeout(() => setDrag(picked.has(s.id) ? [...picked] : [s.id]))
+          },
+          onDragEnd: () => {
+            setDrag(null)
+            setOver(null)
+          },
+        }
+      : {}
+  const drop = (id: string) =>
+    drag
+      ? {
+          onDragOver: (e: DragEvent) => {
+            e.preventDefault()
+            e.dataTransfer.dropEffect = 'move'
+            setOver(id)
+          },
+          onDragLeave: (e: DragEvent) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null)
+          },
+          onDrop: (e: DragEvent) => {
+            e.preventDefault()
+            const there = groups.find((g) => g.id === id)?.list.map((s) => s.id) ?? []
+            const ids = drag.filter((x) => !there.includes(x))
+            setDrag(null)
+            setOver(null)
+            if (ids.length) void move.run(ids, id || null)
+          },
+        }
+      : {}
   const undo = useAction(
     async (id: string) => {
       await api.post('/deleted-servers/{id}/restore', { path: { id } })
@@ -176,9 +228,16 @@ export default function Dashboard() {
       }
     >
       {groups
-        .filter((g) => g.list.length || g.id)
+        .filter((g) => g.list.length || g.id || drag)
         .map((g) => (
-          <section key={g.id} className="mb-6">
+          <section
+            key={g.id}
+            {...drop(g.id)}
+            className={clsx(
+              'mb-6 rounded-lg',
+              drag && over === g.id && 'outline-2 outline-offset-4 outline-info',
+            )}
+          >
             {g.name && (
               <div className="mb-2 flex items-center gap-1">
                 <h2>
@@ -202,17 +261,20 @@ export default function Dashboard() {
             )}
             {!g.list.length ? (
               <p className="rounded-lg border border-dashed px-4 py-5 text-dim">
-                {t('Move servers here with their menu.')}
+                {g.id
+                  ? t('Drag servers here, or use their menu.')
+                  : t('Drop it here to take it out of its folder.')}
               </p>
             ) : view === 'grid' ? (
               <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,330px),1fr))] gap-3">
                 {g.list.map((s) => (
-                  <ServerCard
-                    key={s.id}
-                    server={s}
-                    {...(picked.size ? { select: check(s) } : {})}
-                    menu={<ServerMenu server={s} folders={folders} onTags={() => setTagging(s)} />}
-                  />
+                  <div key={s.id} {...grab(s)} className={clsx('grid', drag?.includes(s.id) && 'opacity-50')}>
+                    <ServerCard
+                      server={s}
+                      {...(picked.size ? { select: check(s) } : {})}
+                      menu={<ServerMenu server={s} folders={folders} onTags={() => setTagging(s)} />}
+                    />
+                  </div>
                 ))}
               </div>
             ) : (
@@ -236,7 +298,7 @@ export default function Dashboard() {
                   </thead>
                   <tbody>
                     {g.list.map((s) => (
-                      <tr key={s.id}>
+                      <tr key={s.id} {...grab(s)} className={clsx(drag?.includes(s.id) && 'opacity-50')}>
                         <td className="max-md:hidden">{check(s)}</td>
                         <td>
                           <Link
@@ -464,30 +526,21 @@ function TagDialog({ server, onClose }: { server: Server; onClose: () => void })
   const p = server.prefs as Prefs
   const [tags, setTags] = useState((p?.tags ?? []).join(', '))
   const [icon, setIcon] = useState(p?.icon ?? '')
-  const [background, setBackground] = useState(p?.background ?? '')
   return (
     <Dialog
       open
       onClose={onClose}
       title={t('Look of {name}', { name: server.name })}
-      description={t('Click the background or the icon to change it. Only you see this.')}
+      description={t('Click the icon to change it. Only you see this.')}
     >
-      <div className="relative mb-5">
-        <ImagePick
-          label={t('Change background')}
-          value={background || null}
-          link
-          size={[960, 360]}
-          onChange={setBackground}
-          className="h-32 w-full"
-        />
+      <div className="mb-4">
         <ImagePick
           label={t('Change icon')}
           value={icon || null}
           link
           size={[128, 128]}
           onChange={setIcon}
-          className="absolute! start-4 -bottom-4 size-16 border-2! border-panel! shadow-float"
+          className="size-16"
         />
       </div>
       <Form
@@ -501,7 +554,6 @@ function TagDialog({ server, onClose }: { server: Server; onClose: () => void })
               .filter(Boolean)
               .slice(0, 10),
             icon,
-            background,
           })
           onClose()
         }}

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import {
+  changeOf,
   checkRules,
   crashPolicy,
   featureLimits,
@@ -28,9 +29,11 @@ import {
   setRemovedLookup,
   setSyncBuilder,
 } from '../core/gateway.ts'
+import { askGuards } from '../core/guards.ts'
 import { authorize, iso, like, page, pageQuery, paginate, router, routes } from '../core/http.ts'
 import { defineCron, defineJob, enqueue } from '../core/jobs.ts'
 import { log } from '../core/log.ts'
+import { personId } from '../core/nobody.ts'
 import {
   type Actor,
   assertGrantable,
@@ -91,8 +94,15 @@ const summary = z.object({
   suspended: z.object({ reason: z.string().nullable(), until: iso.nullable() }).nullable(),
   relation: z.enum(['owner', 'subuser', 'admin']),
   prefs: z.any(),
+  /** Picture behind the card: the one of the server, or the one of its egg. */
+  background: z.string(),
   createdAt: iso,
 })
+/** An uploaded picture or one from elsewhere. Empty for none. */
+export const pictureUrl = z
+  .string()
+  .max(300)
+  .regex(/^$|^\/api\/v1\/pictures\/[0-9a-f-]{36}$|^https:\/\/\S+$/)
 /** What players type. An address that listens everywhere is replaced by the one of the node. */
 export const hostOf = (a: { ip: string; alias: string | null }, node: string | null) => {
   const h = a.alias || (/^(0\.0\.0\.0|::)$/.test(a.ip) ? (node ?? a.ip) : a.ip)
@@ -105,6 +115,8 @@ export const detail = summary.extend({
   features: z.record(z.string(), z.any()),
   dockerImage: z.string(),
   imageVersion: z.object({ version: z.number(), outdated: z.boolean() }),
+  /** Only the picture of this server, without the one of the egg. */
+  ownBackground: z.string(),
   sftp: z.object({ host: z.string(), port: z.number(), username: z.string() }).nullable(),
   eula: z.boolean(),
 })
@@ -133,6 +145,7 @@ const baseQuery = () =>
       'users.username',
       'images.id as image_id',
       'images.name as image_name',
+      'images.background as image_background',
       'images.current_version_id',
       'iv.version as image_v',
       'iv.normalized',
@@ -183,6 +196,7 @@ const toSummary = (s: Row, actor: Actor, prefs: any = null): z.output<typeof sum
         ? 'admin'
         : 'subuser',
   prefs,
+  background: s.background || s.image_background,
   createdAt: s.created_at,
 })
 
@@ -351,7 +365,18 @@ defineJob('server.install', {
         script: r.image.install?.script ?? '',
         env: environment(r),
         wipe: !!i.wipe,
-        startAfter: !!i.start,
+        startAfter:
+          !!i.start &&
+          (await askGuards('server.start', {
+            origin: 'system',
+            userId: job.actor_id,
+            locale: 'en',
+            serverId: job.server_id!,
+            action: 'start',
+          }).then(
+            () => true,
+            () => false,
+          )),
       },
     } as any
   },
@@ -405,7 +430,10 @@ export const createBody = z.object({
   allocationId: z.uuid().optional(),
   extraPorts: z.number().int().min(0).max(50).default(0),
   start: z.boolean().default(false),
+  /** Memory and CPU that other servers have booked do not matter, for servers that take turns. Storage and ports do. */
+  shared: z.boolean().default(false),
   externalId: z.string().max(191).optional(),
+  background: pictureUrl.default(''),
   skipInstall: z.boolean().default(false),
 })
 type Create = z.output<typeof createBody>
@@ -445,6 +473,19 @@ export async function createServer(
   admin: boolean,
   versionId?: string,
 ) {
+  await askGuards(
+    'server.create',
+    {
+      origin: actor.type,
+      userId: personId(actor.userId),
+      locale: actor.locale,
+      ownerId,
+      imageId: b.imageId,
+      limits: b.limits,
+      admin,
+    },
+    pluginOf(actor),
+  )
   const img = await db
     .selectFrom('images')
     .innerJoin('image_versions as v', (j) =>
@@ -467,13 +508,17 @@ export async function createServer(
     await sql`select pg_advisory_xact_lock(727276)`.execute(trx)
     const ports = 1 + spec.ports.length + b.extraPorts
     const nodeId =
-      b.nodeId ?? (await placeServer({ ...b.limits, locationId: b.locationId, tags: b.tags, ports }, trx))
+      b.nodeId ??
+      (await placeServer(
+        { ...b.limits, shared: b.shared, locationId: b.locationId, tags: b.tags, ports },
+        trx,
+      ))
     if (b.nodeId) {
       const n = await nodeQuery(trx).where('nodes.id', '=', nodeId).executeTakeFirst()
       if (!n) throw notFound('node')
       if (n.maintenance || n.draining) throw conflict('node_in_maintenance')
       const c = capacity(n)
-      if (c.total.memory && (c.memory < b.limits.memory || c.disk < b.limits.disk))
+      if (c.total.memory && ((!b.shared && c.memory < b.limits.memory) || c.disk < b.limits.disk))
         throw conflict('node_full')
     }
     if (admin)
@@ -494,6 +539,7 @@ export async function createServer(
         image_version_id: img.id,
         name: b.name,
         description: b.description,
+        background: b.background,
         limits: JSON.stringify(b.limits),
         feature_limits: JSON.stringify({
           ...b.featureLimits,
@@ -574,7 +620,13 @@ export async function checkQuota(
   return q
 }
 
+const pluginOf = (a: Actor) => (a.type === 'plugin' ? a.username : undefined)
 export async function softDelete(actor: Actor, id: string) {
+  await askGuards(
+    'server.delete',
+    { origin: actor.type, userId: personId(actor.userId), locale: actor.locale, serverId: id },
+    pluginOf(actor),
+  )
   const s = await db
     .updateTable('servers')
     .set({ deleted_at: new Date() })
@@ -591,6 +643,7 @@ export async function softDelete(actor: Actor, id: string) {
     serverId: id,
     changes: { name: s.name },
   })
+  bus.emit('server.trashed', { serverId: id })
 }
 const cleanups: ((serverId: string) => Promise<void>)[] = []
 /** Lets modules remove external things (DNS records, databases, backups) before the row disappears. */
@@ -652,7 +705,7 @@ export async function power(
   if (s.suspended_at) throw new ApiError(409, 'server_suspended', { reason: s.suspend_reason })
   await assertIdle(s.id)
   if (action !== 'kill' && s.install_state === 'failed') throw conflict('install_failed')
-  await command(s.node_id, { case: 'power', value: { serverId: s.id, action } })
+  await command(s.node_id, { case: 'power', value: { serverId: s.id, action } }, undefined, actor)
   await audit(actor, {
     action: `server.power.${action}`,
     targetType: 'server',
@@ -690,6 +743,7 @@ const nodeRoutes: [string, string, ServerPermission, string][] = [
   ['GET', '/files/versions/content', 'server.files.read', 'Read an earlier version'],
   ['GET', '/console/log', 'server.console.read', 'Recent console output'],
   ['GET', '/stats', 'server.console.read', 'Current resource usage'],
+  ['GET', '/processes', 'server.console.read', 'Running programs'],
 ]
 export function relay(req: FastifyRequest, reply: FastifyReply, nodeId: string, path: string, token: string) {
   const {
@@ -866,6 +920,8 @@ export default function servers(app: FastifyInstance) {
       externalId: true,
       allocationId: true,
       skipInstall: true,
+      shared: true,
+      background: true,
     }),
     response: created,
     handler: async ({ actor, body }) => {
@@ -878,6 +934,8 @@ export default function servers(app: FastifyInstance) {
           {
             ...body,
             skipInstall: false,
+            shared: false,
+            background: '',
             limits: { ...body.limits, swap: 0, network: 0, cpuset: '', oomKill: true, io: 500, pids: 512 },
             extraPorts: 0,
             featureLimits: {
@@ -885,6 +943,7 @@ export default function servers(app: FastifyInstance) {
               backups: q.backups,
               allocations: q.allocations,
               subdomains: 1,
+              locked: [],
             },
           },
           actor.userId,
@@ -952,6 +1011,7 @@ export default function servers(app: FastifyInstance) {
                 username: `${actor.username}.${s.short_id}`,
               }
             : null,
+        ownBackground: s.background,
         eula: (s.normalized as unknown as ImageSpec).features.includes('eula'),
       }
     },
@@ -997,11 +1057,14 @@ export default function servers(app: FastifyInstance) {
     },
   })
   adm('PATCH /:serverId/build', {
-    summary: 'Change limits, owner, image or container image',
+    summary: 'Change name, limits, owner, image, start command or card background',
     policy: { admin: 'admin.servers.manage' },
     body: z.object({
-      limits: serverLimits.partial().optional(),
-      featureLimits: featureLimits.partial().optional(),
+      name: z.string().trim().min(1).max(100).optional(),
+      description: z.string().max(500).optional(),
+      background: pictureUrl.optional(),
+      limits: changeOf(serverLimits).optional(),
+      featureLimits: changeOf(featureLimits).optional(),
       ownerId: z.uuid().optional(),
       dockerImage: z.string().min(1).max(300).optional(),
       startup: z.string().min(1).max(10_000).optional(),
@@ -1016,16 +1079,12 @@ export default function servers(app: FastifyInstance) {
         locationId: s.location_id,
         serverId: s.id,
       })
-      // Defaults must not overwrite limits that were not sent, so the partial is merged onto the stored value.
-      const given = (o: object | undefined, raw: any) =>
-        Object.fromEntries(Object.entries(o ?? {}).filter(([k]) => raw && k in raw))
-      const limits = b.limits
-        ? serverLimits.parse({ ...(s.limits as object), ...given(b.limits, b.limits) })
-        : undefined
+      const limits = b.limits ? serverLimits.parse({ ...(s.limits as object), ...b.limits }) : undefined
       const fl = b.featureLimits
-        ? featureLimits.parse({ ...(s.feature_limits as object), ...given(b.featureLimits, b.featureLimits) })
+        ? featureLimits.parse({ ...(s.feature_limits as object), ...b.featureLimits })
         : undefined
       let version: string | undefined
+      let { startup, dockerImage } = b
       if (b.imageId) {
         const v = await db
           .selectFrom('images')
@@ -1034,15 +1093,28 @@ export default function servers(app: FastifyInstance) {
           .executeTakeFirst()
         if (!v?.current_version_id) throw notFound('image')
         version = v.current_version_id
+        // What still was as in the old image follows the new one.
+        const specs = await db
+          .selectFrom('image_versions')
+          .select(['id', 'normalized'])
+          .where('id', 'in', [version, s.image_version_id])
+          .execute()
+        const spec = (id: string) => specs.find((x) => x.id === id)!.normalized as unknown as ImageSpec
+        if (s.startup === spec(s.image_version_id).startup) startup ??= spec(version).startup
+        if (!spec(version).images.some((i) => i.ref === s.docker_image))
+          dockerImage ??= spec(version).images[0]!.ref
       }
       await db
         .updateTable('servers')
         .set({
           limits: limits && JSON.stringify(limits),
           feature_limits: fl && JSON.stringify(fl),
+          name: b.name,
+          description: b.description,
+          background: b.background,
           owner_id: b.ownerId,
-          docker_image: b.dockerImage,
-          startup: b.startup,
+          docker_image: dockerImage,
+          startup,
           image_version_id: version,
           external_id: b.externalId,
           features: b.features && JSON.stringify({ ...(s.features as object), ...b.features }),
@@ -1063,6 +1135,9 @@ export default function servers(app: FastifyInstance) {
         serverId: s.id,
         changes: diff(
           {
+            name: s.name,
+            description: s.description,
+            background: s.background,
             limits: s.limits,
             featureLimits: s.feature_limits,
             ownerId: s.owner_id,
@@ -1072,9 +1147,12 @@ export default function servers(app: FastifyInstance) {
           {
             limits,
             featureLimits: fl,
+            name: b.name,
+            description: b.description,
+            background: b.background,
             ownerId: b.ownerId,
-            dockerImage: b.dockerImage,
-            startup: b.startup,
+            dockerImage,
+            startup,
             imageId: b.imageId,
           },
         ),
@@ -1094,6 +1172,8 @@ export default function servers(app: FastifyInstance) {
           locationId: s.location_id,
           serverId: s.id,
         })
+      // Who may not share the server cannot give it away either.
+      else if (!access.permissions.has('server.users.manage')) throw forbidden('server.users.manage')
       const u = await db
         .selectFrom('users')
         .select(['id'])
@@ -1672,6 +1752,13 @@ export default function servers(app: FastifyInstance) {
     response: z.array(z.object({ id: z.string(), name: z.string(), deletedAt: iso, purgeAt: iso })),
     handler: async ({ actor }) => {
       const { deleteGraceHours } = await getSetting('servers')
+      const me = await db
+        .selectFrom('users')
+        .select('quota')
+        .where('id', '=', actor.userId)
+        .executeTakeFirst()
+      // Whoever may not have own servers cannot bring one back either.
+      const may = !!me && userQuota.parse(me.quota).servers > 0
       return (
         await db
           .selectFrom('servers')
@@ -1684,7 +1771,7 @@ export default function servers(app: FastifyInstance) {
       )
         .filter(
           (s) =>
-            s.owner_id === actor.userId ||
+            (may && s.owner_id === actor.userId) ||
             canAdmin(actor, 'admin.servers.delete', {
               nodeId: s.node_id,
               locationId: s.location_id,
@@ -1722,6 +1809,7 @@ export default function servers(app: FastifyInstance) {
       if (!admin) await checkQuota(actor.userId, { ...(s.limits as any), servers: 1 })
       await db.updateTable('servers').set({ deleted_at: null }).where('id', '=', s.id).execute()
       await audit(actor, { action: 'server.restore', targetType: 'server', targetId: s.id, serverId: s.id })
+      bus.emit('server.restored', { serverId: s.id })
       await touchServer(s.id)
     },
   })

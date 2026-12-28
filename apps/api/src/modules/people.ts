@@ -1,6 +1,7 @@
 import {
   allPermissions,
   allServerPermissions,
+  changeOf,
   expandPermissions,
   type Permission,
   subuserPresets,
@@ -552,7 +553,7 @@ export default function people(app: FastifyInstance) {
       email: email.optional(),
       username: username.optional(),
       password: password.optional(),
-      quota: userQuota.partial().optional(),
+      quota: changeOf(userQuota).optional(),
       disableTwoFactor: z.boolean().optional(),
     }),
     handler: async ({ actor, params, body: b }) => {
@@ -797,7 +798,7 @@ export default function people(app: FastifyInstance) {
   rol('PATCH /:roleId', {
     summary: 'Change a role',
     policy: { admin: 'admin.roles.manage', elevated: true },
-    body: roleBody.partial(),
+    body: changeOf(roleBody),
     handler: async ({ actor, params, body: b }) => {
       const r = await role((params as any).roleId)
       const permissions = b.permissions && expandPermissions(b.permissions)

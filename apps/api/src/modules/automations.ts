@@ -20,6 +20,7 @@ import { iso, page, pageQuery, paginate, rateLimit, router, routes } from '../co
 import { background, defineCron, defineTask, enqueue, getJob } from '../core/jobs.ts'
 import { log } from '../core/log.ts'
 import { safeFetch } from '../core/net.ts'
+import { personId } from '../core/nobody.ts'
 import { notifyUsers, serverAudience } from '../core/notify.ts'
 import { extendSpec } from '../core/spec.ts'
 import { db } from '../db/index.ts'
@@ -272,7 +273,12 @@ async function act(
   switch (x.type) {
     case 'power':
       await assertIdle(s.id)
-      await command(s.node_id, { case: 'power', value: { serverId: s.id, action: x.action } })
+      await command(s.node_id, { case: 'power', value: { serverId: s.id, action: x.action } }, undefined, {
+        type: 'automation',
+        userId: '',
+        username: a.name,
+        locale: 'en',
+      })
       await audit(null, {
         action: `server.power.${x.action}`,
         targetType: 'server',
@@ -765,7 +771,7 @@ export default function automations(app: FastifyInstance) {
           enabled: b.enabled,
           timezone: b.timezone,
           graph: JSON.stringify(b.graph),
-          creator_id: actor.userId,
+          creator_id: personId(actor.userId),
           next_run_at: nextRun(b.graph, b.timezone),
         })
         .execute()
@@ -971,7 +977,7 @@ export default function automations(app: FastifyInstance) {
             ...rest,
             timezone: b.timezone,
             graph: JSON.stringify(graph),
-            creator_id: actor.userId,
+            creator_id: personId(actor.userId),
             next_run_at: nextRun(graph, b.timezone),
           })
           .execute()

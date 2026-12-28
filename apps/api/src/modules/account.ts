@@ -850,7 +850,9 @@ export default function account(app: FastifyInstance) {
       if (!imageType(data)) throw invalid('invalid_image')
       // Pictures that nothing shows anymore make room for new ones.
       await sql`delete from pictures p where user_id = ${actor.userId} and created_at < now() - interval '1 day'
-        and not exists (select 1 from server_prefs s where s.icon like '%' || p.id or s.background like '%' || p.id)
+        and not exists (select 1 from server_prefs s where s.icon like '%' || p.id)
+        and not exists (select 1 from servers s where s.background like '%' || p.id)
+        and not exists (select 1 from images i where i.background like '%' || p.id)
         and not exists (select 1 from settings s where s.value::text like '%' || p.id || '%')`.execute(db)
       const { n } = await db
         .selectFrom('pictures')

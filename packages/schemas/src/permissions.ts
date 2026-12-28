@@ -98,6 +98,10 @@ export function expandPermissions(input: readonly string[]): Permission[] {
   return [...out].sort() as Permission[]
 }
 
+/** Everything that is gone without these rights: they and all that include them. */
+export const withoutPermissions = (input: readonly string[]): Set<string> =>
+  new Set(allPermissions.filter((p) => expandPermissions([p]).some((x) => input.includes(x))))
+
 export const subuserPresets: Record<'viewer' | 'operator' | 'developer' | 'manager', ServerPermission[]> = {
   viewer: ['server.console.read', 'server.players.read', 'server.activity.read'],
   operator: [

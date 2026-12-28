@@ -5,6 +5,7 @@ use crate::server::Server;
 use airlink_proto::{MetricsBatch, NodeInfo, ServerEvent, ServerMetrics, envelope::Body};
 use serde_json::json;
 use std::fs::read_to_string;
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
@@ -76,6 +77,47 @@ fn traffic(pid: i64) -> Option<(u64, u64)> {
             })
             .fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1)),
     )
+}
+/// The programs running in a server, seen from the node, so nothing inside the container can hide one by changing `ps`.
+/// `exe` is the path inside the container. `cpu_ms` is the time used since the program started.
+pub fn processes(s: &Server) -> serde_json::Value {
+    let pid = s.pid.load(Ordering::Relaxed);
+    let list = read_to_string(format!("/proc/{pid}/cgroup")).unwrap_or_default();
+    let dir = list.lines().find_map(|l| {
+        let mut f = l.splitn(3, ':');
+        let (_, c, p) = (f.next()?, f.next()?, f.next()?);
+        if c.is_empty() && Path::new("/sys/fs/cgroup/cgroup.controllers").exists() {
+            Some(format!("/sys/fs/cgroup{p}"))
+        } else {
+            (c == "pids").then(|| format!("/sys/fs/cgroup/pids{p}"))
+        }
+    });
+    let (Some(dir), true) = (dir, pid != 0) else { return json!([]) };
+    let ticks = 100;
+    let all: Vec<_> = read_to_string(format!("{dir}/cgroup.procs"))
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|l| l.trim().parse::<i64>().ok())
+        .take(1000)
+        .filter_map(|p| {
+            let stat = read_to_string(format!("/proc/{p}/stat")).ok()?;
+            // The name may contain spaces and brackets, so the numbers start after the last one.
+            let (head, rest) = stat.rsplit_once(')')?;
+            let f: Vec<&str> = rest.split_whitespace().collect();
+            let n = |i: usize| f.get(i).and_then(|x| x.parse::<u64>().ok()).unwrap_or(0);
+            let args = std::fs::read(format!("/proc/{p}/cmdline")).unwrap_or_default();
+            Some(json!({
+                "pid": p,
+                "parent": n(1),
+                "name": head.split_once('(').map_or("", |x| x.1),
+                "exe": std::fs::read_link(format!("/proc/{p}/exe")).ok().map(|e| e.to_string_lossy().into_owned()),
+                "args": String::from_utf8_lossy(&args).split('\0').filter(|a| !a.is_empty()).take(50).map(|a| a.chars().take(300).collect::<String>()).collect::<Vec<_>>(),
+                "cpuMs": (n(11) + n(12)) * 1000 / ticks,
+                "memory": n(21) * 4096,
+            }))
+        })
+        .collect();
+    json!(all)
 }
 pub fn take(s: &Server) -> Option<Sample> {
     let pid = s.pid.load(Ordering::Relaxed);

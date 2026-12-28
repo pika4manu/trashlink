@@ -128,8 +128,13 @@ export const usePluginApi: (
 export const useMessages: <T extends Record<string, string>>(
   messages: { en: T } & Record<string, Partial<T>>,
 ) => T
+/** The person who is signed in. Not on public pages: use `usePanel` there. */
 export const useAccount: () => { id: string; username: string; locale: string; permissions: string[] }
+/** What visitors may know, also on public pages. `registration`: people can create an account themselves. */
+export const usePanel: () => { name: string; registration: boolean; signedIn: boolean }
 export const toast: (text: string, options?: { bad?: boolean }) => void
+/** The message for an error of `usePluginApi`, in the language of the person. */
+export const errorText: (error: unknown) => string
 /** Asks before something that cannot be undone. `typed` has to be typed first. */
 export const confirm: (question: {
   title: string
@@ -146,6 +151,6 @@ export const formatRelative: (v: string | number | Date) => string
 /** What `src/ui.tsx` exports as default. */
 export interface PluginInterface {
   slots?: Record<string, { component: ComponentType<any>; label?: Text }>
-  /** By `path` in the manifest. */
+  /** By `path` in the manifest. Public pages also get `skip()`, which leads on to the login. */
   pages?: Record<string, ComponentType<any>>
 }

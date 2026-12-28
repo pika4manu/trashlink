@@ -7,6 +7,28 @@ export interface PluginRequest {
   body: any
   user: { id: string; username: string; locale: string } | null
 }
+/** What a guard gets to know. `origin` tells who asks: a person, an API key, an automation, another plugin or the panel. */
+interface Asked {
+  origin: 'user' | 'apikey' | 'automation' | 'system' | 'plugin'
+  /** Language of the person, for the message. */
+  locale: string
+}
+export interface Guards {
+  /** Every start or restart that goes through the panel. Not the restart after a crash or waking up, which the node does itself. */
+  'server.start': Asked & { serverId: string; userId: string | null; action: 'start' | 'restart' }
+  'server.create': Asked & {
+    ownerId: string
+    userId: string | null
+    imageId: string
+    limits: Record<string, any>
+    /** False when people create a server for themselves. */
+    admin: boolean
+  }
+  'server.delete': Asked & { serverId: string; userId: string | null }
+  'user.register': Asked & { email: string; username: string; ip: string; invited: boolean }
+}
+/** `deny` with a text shows it to the person. Nothing means yes. */
+export type GuardAnswer = { deny: string | true } | null | undefined | void
 export interface PluginContext {
   id: string
   log: Record<'info' | 'warn' | 'error', (...values: unknown[]) => void>
@@ -28,7 +50,8 @@ export interface PluginContext {
   settings<T = Record<string, any>>(): Promise<T>
   /** Runs the plugin's WebAssembly part on the node of the server. */
   daemon<T = any>(serverId: string, input: unknown): Promise<{ output: T; log: string[] }>
-  notify(userIds: string[], message: string): Promise<void>
+  /** `'admins'` reaches everyone who may manage extensions. */
+  notify(userIds: string[] | 'admins', message: string): Promise<void>
   enqueue(
     name: string,
     input: unknown,
@@ -44,8 +67,16 @@ export interface PluginContext {
   /** An action for automations. Declare it in the manifest under `actions`. */
   action(name: string, handler: (serverId: string, input: Record<string, any>) => unknown): void
   job(name: string, handler: (input: any, info: { jobId: string; attempt: number }) => unknown): void
-  /** Events of the panel, such as `server.state`, `server.crash`, `server.player` and `server.created`. Needs `admin.servers.read`. */
+  /** Events of the panel, such as `server.state`, `server.crash`, `server.player`, `server.created`, `server.trashed` and `user.created`. Needs `admin.servers.read`. */
   on(event: string, handler: (data: any) => unknown): void
+  /**
+   * Decides whether an operation may go on. Needs the permission `guard:<operation>`. Answer quickly: after 10 seconds,
+   * and when the handler throws, the answer is no. The plugin's own calls are not asked about.
+   */
+  guard<K extends keyof Guards>(
+    operation: K,
+    handler: (info: Guards[K]) => GuardAnswer | Promise<GuardAnswer>,
+  ): void
   /** Five fields, in UTC. */
   cron(expression: string, handler: () => unknown): void
   onUninstall(handler: () => unknown): void

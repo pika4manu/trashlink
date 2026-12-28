@@ -4,6 +4,7 @@ import {
   allServerPermissions,
   type Permission,
   type ServerPermission,
+  withoutPermissions,
 } from '@airlink/schemas'
 import { type ExpressionBuilder, sql } from 'kysely'
 import { type DB, db } from '../db/index.ts'
@@ -103,9 +104,14 @@ export async function serverAccess(a: Actor, idOrShort: string): Promise<ServerA
     }
   if (!via && canAdmin(a, 'admin.servers.read', where)) via = 'role'
   const suspended = server.suspended_at !== null
+  const locked = (server.feature_limits as { locked?: string[] } | null)?.locked
+  const gone = locked?.length ? withoutPermissions(locked) : null
+  const give = (list: readonly string[]) => {
+    if (!suspended) for (const p of list) if (!gone?.has(p)) perms.add(p as ServerPermission)
+  }
   if (server.owner_id === a.userId) {
     via = 'owner'
-    if (!suspended) allServerPermissions.forEach((p) => perms.add(p))
+    give(allServerPermissions)
   } else {
     const extra = await db
       .selectFrom('subusers')
@@ -116,11 +122,11 @@ export async function serverAccess(a: Actor, idOrShort: string): Promise<ServerA
       .executeTakeFirst()
     if (extra) {
       via ??= 'subuser'
-      if (!suspended) for (const p of extra.permissions) perms.add(p as ServerPermission)
+      give(extra.permissions)
     }
     for (const g of await supportGrants(a.userId, server.id)) {
       via ??= 'support'
-      if (!suspended) g.forEach((p) => perms.add(p as ServerPermission))
+      give(g)
     }
   }
   if (!via) return null

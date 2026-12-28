@@ -708,6 +708,10 @@ async fn stats(a: S, e: E, h: HeaderMap, q: Q, id: P) -> Res {
     let c = ctx!(a, e, h, q, id, "server.console.read");
     Ok(Json(crate::stats::view(&c.server)).into_response())
 }
+async fn processes(a: S, e: E, h: HeaderMap, q: Q, id: P) -> Res {
+    let c = ctx!(a, e, h, q, id, "server.console.read");
+    Ok(Json(json!({ "list": c.run(|c| Ok(crate::stats::processes(&c.server))).await? })).into_response())
+}
 async fn console(a: S, e: E, h: HeaderMap, q: Q, id: P, up: WebSocketUpgrade) -> Res {
     let c = ctx!(a, e, h, q, id, "server.console.read");
     let after = q.get("after").and_then(|n| n.parse().ok()).unwrap_or(0);
@@ -1069,7 +1073,8 @@ pub fn router(app: Arc<App>) -> Router {
                 .route("/web/{port}/", any(web_root))
                 .route("/console", any(console))
                 .route("/console/log", get(log))
-                .route("/stats", get(stats)),
+                .route("/stats", get(stats))
+                .route("/processes", get(processes)),
         )
         .fallback(|| async { ApiErr::new(404, "not_found") })
         .layer(axum::middleware::from_fn(move |r: Request, next: axum::middleware::Next| {

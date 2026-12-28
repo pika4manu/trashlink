@@ -85,7 +85,7 @@ export async function readPackage(
   for (const p of m.data.permissions)
     if (
       !isPermission(p) &&
-      !/^(database|http:(\*|[a-z0-9.-]+)|daemon:(files:read|files:write|console:write|stats:read|http:[a-z0-9.-]+))$/.test(
+      !/^(database|http:(\*|[a-z0-9.-]+)|guard:(server\.(start|create|delete)|user\.register)|daemon:(files:read|files:write|console:write|stats:read|processes:read|http:[a-z0-9.-]+))$/.test(
         p,
       )
     )
@@ -413,20 +413,21 @@ export default function extensions(app: FastifyInstance) {
         ? await db.selectFrom('themes').selectAll().where('id', '=', active).executeTakeFirst()
         : undefined
       const tm = t?.manifest as unknown as ExtensionManifest | undefined
-      const ui =
-        actor && !config.safeMode
-          ? (await db.selectFrom('plugins').select('manifest').where('enabled', '=', true).execute())
-              .map((p) => p.manifest as unknown as ExtensionManifest)
-              .map((m) => ({
-                id: m.id,
-                name: m.name,
-                version: m.version,
-                slots: m.slots,
-                pages: m.pages,
-                actions: m.actions,
-                module: m.ui ? url(m, m.ui) : null,
-              }))
-          : []
+      const ui = !config.safeMode
+        ? (await db.selectFrom('plugins').select('manifest').where('enabled', '=', true).execute())
+            .map((p) => p.manifest as unknown as ExtensionManifest)
+            .map((m) => ({
+              id: m.id,
+              name: m.name,
+              version: m.version,
+              slots: actor ? m.slots : [],
+              pages: actor ? m.pages : m.pages.filter((p) => p.scope === 'public'),
+              actions: actor ? m.actions : [],
+              module: m.ui ? url(m, m.ui) : null,
+            }))
+            // Visitors only get to know plugins that have something for them.
+            .filter((m) => actor || m.pages.length)
+        : []
       return {
         name: g.name,
         locale: g.locale,
@@ -584,14 +585,12 @@ export default function extensions(app: FastifyInstance) {
             user: a ? { id: a.userId, username: a.username, locale: a.locale } : null,
           },
         ])
+        // `{ status: 201, body }` sets the code. An answer may also have a field `status` of its own.
+        const custom = typeof out?.status === 'number'
         return reply
-          .code(typeof out?.status === 'number' ? out.status : 200)
+          .code(custom ? out.status : 200)
           .type('application/json')
-          .send(
-            JSON.stringify(
-              out && typeof out === 'object' && 'status' in out ? (out.body ?? null) : (out ?? null),
-            ),
-          )
+          .send(JSON.stringify((custom ? out.body : out) ?? null))
       },
     })
   }

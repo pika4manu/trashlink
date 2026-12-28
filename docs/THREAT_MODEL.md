@@ -98,6 +98,6 @@ What a compromised node **can** do: read, change and delete the data of servers 
 ## Accepted trade-offs
 
 - `airlinkd` controls Docker and is therefore equivalent to root on its node.
-- Panel plugins and component themes can do whatever the panel or the signed-in user can.
+- Panel plugins and component themes can do whatever the panel or the signed-in user can. Their API calls count as confirmed, like those of API keys.
 - On filesystems without quotas a server can briefly exceed its disk limit.
 - Relayed traffic is readable by the panel. It is not encrypted end to end.

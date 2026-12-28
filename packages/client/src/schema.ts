@@ -929,7 +929,11 @@ export interface paths {
         delete: operations["deleteAdminImagesImageId"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Set the picture behind the cards of servers with this image
+         * @description Requires `admin.images.manage`.
+         */
+        patch: operations["patchAdminImagesImageId"];
         trace?: never;
     };
     "/api/v1/admin/images/{imageId}/export": {
@@ -1376,7 +1380,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change limits, owner, image or container image
+         * Change name, limits, owner, image, start command or card background
          * @description Requires `admin.servers.manage`.
          */
         patch: operations["patchAdminServersServerIdBuild"];
@@ -6739,6 +6743,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{serverId}/processes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Running programs
+         * @description Requires `server.console.read`.
+         */
+        get: operations["getServersServerIdProcesses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/extensions/upload": {
         parameters: {
             query?: never;
@@ -7138,22 +7162,9 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @default  */
                     token?: string;
-                    /**
-                     * @default [
-                     *       "www",
-                     *       "mail",
-                     *       "panel",
-                     *       "api",
-                     *       "admin",
-                     *       "ns*"
-                     *     ]
-                     */
                     reserved?: string[];
-                    /** @default 1 */
                     perServer?: number;
-                    /** @default true */
                     enabled?: boolean;
                 };
             };
@@ -9903,6 +9914,7 @@ export interface operations {
                         updateUrl: string | null;
                         version: number;
                         format: string;
+                        background: string;
                         spec: {
                             name: string;
                             /** @default  */
@@ -10153,6 +10165,49 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    patchAdminImagesImageId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                imageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    background: string;
+                };
+            };
+        };
         responses: {
             /** @description No content */
             204: {
@@ -10908,15 +10963,10 @@ export interface operations {
             content: {
                 "application/json": {
                     name?: string;
-                    /** @default null */
                     locationId?: string | null;
-                    /** @default null */
                     address?: string | null;
-                    /** @default null */
                     directUrl?: string | null;
-                    /** @default [] */
                     tags?: string[];
-                    /** @default {} */
                     limits?: {
                         /** @default 0 */
                         memory?: number;
@@ -10925,7 +10975,6 @@ export interface operations {
                         /** @default 0 */
                         cpu?: number;
                     };
-                    /** @default {} */
                     overallocate?: {
                         /** @default 0 */
                         memory?: number;
@@ -11391,7 +11440,6 @@ export interface operations {
             content: {
                 "application/json": {
                     name?: string;
-                    /** @default  */
                     description?: string;
                 };
             };
@@ -11513,6 +11561,7 @@ export interface operations {
                             /** @enum {string} */
                             relation: "owner" | "subuser" | "admin";
                             prefs: unknown;
+                            background: string;
                             /** Format: date-time */
                             createdAt: string;
                         }[];
@@ -11588,6 +11637,8 @@ export interface operations {
                         allocations?: number;
                         /** @default 0 */
                         subdomains?: number;
+                        /** @default [] */
+                        locked?: ("server.console.read" | "server.console.send" | "server.power.start" | "server.power.stop" | "server.power.restart" | "server.power.kill" | "server.files.read" | "server.files.write" | "server.files.delete" | "server.files.sftp" | "server.backups.read" | "server.backups.create" | "server.backups.delete" | "server.backups.restore" | "server.backups.download" | "server.databases.read" | "server.databases.credentials" | "server.databases.manage" | "server.databases.browse" | "server.network.read" | "server.network.manage" | "server.automations.read" | "server.automations.manage" | "server.startup.read" | "server.startup.update" | "server.users.read" | "server.users.manage" | "server.activity.read" | "server.settings.update" | "server.settings.reinstall" | "server.mounts.manage" | "server.git.read" | "server.git.manage" | "server.players.read" | "server.players.manage" | "server.content.read" | "server.content.manage")[];
                     };
                     /** Format: uuid */
                     locationId?: string;
@@ -11680,6 +11731,8 @@ export interface operations {
                         allocations?: number;
                         /** @default 0 */
                         subdomains?: number;
+                        /** @default [] */
+                        locked?: ("server.console.read" | "server.console.send" | "server.power.start" | "server.power.stop" | "server.power.restart" | "server.power.kill" | "server.files.read" | "server.files.write" | "server.files.delete" | "server.files.sftp" | "server.backups.read" | "server.backups.create" | "server.backups.delete" | "server.backups.restore" | "server.backups.download" | "server.databases.read" | "server.databases.credentials" | "server.databases.manage" | "server.databases.browse" | "server.network.read" | "server.network.manage" | "server.automations.read" | "server.automations.manage" | "server.startup.read" | "server.startup.update" | "server.users.read" | "server.users.manage" | "server.activity.read" | "server.settings.update" | "server.settings.reinstall" | "server.mounts.manage" | "server.git.read" | "server.git.manage" | "server.players.read" | "server.players.manage" | "server.content.read" | "server.content.manage")[];
                     };
                     /** Format: uuid */
                     ownerId?: string;
@@ -11694,7 +11747,11 @@ export interface operations {
                     extraPorts?: number;
                     /** @default false */
                     start?: boolean;
+                    /** @default false */
+                    shared?: boolean;
                     externalId?: string;
+                    /** @default  */
+                    background?: string;
                     /** @default false */
                     skipInstall?: boolean;
                 };
@@ -11859,6 +11916,7 @@ export interface operations {
                         /** @enum {string} */
                         relation: "owner" | "subuser" | "admin";
                         prefs: unknown;
+                        background: string;
                         /** Format: date-time */
                         createdAt: string;
                         permissions: string[];
@@ -11871,6 +11929,8 @@ export interface operations {
                             allocations: number;
                             /** @default 0 */
                             subdomains: number;
+                            /** @default [] */
+                            locked: ("server.console.read" | "server.console.send" | "server.power.start" | "server.power.stop" | "server.power.restart" | "server.power.kill" | "server.files.read" | "server.files.write" | "server.files.delete" | "server.files.sftp" | "server.backups.read" | "server.backups.create" | "server.backups.delete" | "server.backups.restore" | "server.backups.download" | "server.databases.read" | "server.databases.credentials" | "server.databases.manage" | "server.databases.browse" | "server.network.read" | "server.network.manage" | "server.automations.read" | "server.automations.manage" | "server.startup.read" | "server.startup.update" | "server.users.read" | "server.users.manage" | "server.activity.read" | "server.settings.update" | "server.settings.reinstall" | "server.mounts.manage" | "server.git.read" | "server.git.manage" | "server.players.read" | "server.players.manage" | "server.content.read" | "server.content.manage")[];
                         };
                         crashPolicy: {
                             /** @default true */
@@ -11890,6 +11950,7 @@ export interface operations {
                             version: number;
                             outdated: boolean;
                         };
+                        ownBackground: string;
                         sftp: {
                             host: string;
                             port: number;
@@ -12025,33 +12086,26 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    name?: string;
+                    description?: string;
+                    background?: string;
                     limits?: {
                         memory?: number;
-                        /** @default 0 */
                         swap?: number;
                         disk?: number;
-                        /** @default 0 */
                         cpu?: number;
-                        /** @default 500 */
                         io?: number;
-                        /** @default 512 */
                         pids?: number;
-                        /** @default 0 */
                         network?: number;
-                        /** @default  */
                         cpuset?: string;
-                        /** @default true */
                         oomKill?: boolean;
                     };
                     featureLimits?: {
-                        /** @default 0 */
                         databases?: number;
-                        /** @default 0 */
                         backups?: number;
-                        /** @default 1 */
                         allocations?: number;
-                        /** @default 0 */
                         subdomains?: number;
+                        locked?: ("server.console.read" | "server.console.send" | "server.power.start" | "server.power.stop" | "server.power.restart" | "server.power.kill" | "server.files.read" | "server.files.write" | "server.files.delete" | "server.files.sftp" | "server.backups.read" | "server.backups.create" | "server.backups.delete" | "server.backups.restore" | "server.backups.download" | "server.databases.read" | "server.databases.credentials" | "server.databases.manage" | "server.databases.browse" | "server.network.read" | "server.network.manage" | "server.automations.read" | "server.automations.manage" | "server.startup.read" | "server.startup.update" | "server.users.read" | "server.users.manage" | "server.activity.read" | "server.settings.update" | "server.settings.reinstall" | "server.mounts.manage" | "server.git.read" | "server.git.manage" | "server.players.read" | "server.players.manage" | "server.content.read" | "server.content.manage")[];
                     };
                     /** Format: uuid */
                     ownerId?: string;
@@ -13867,19 +13921,12 @@ export interface operations {
                     username?: string;
                     password?: string;
                     quota?: {
-                        /** @default 0 */
                         servers?: number;
-                        /** @default 0 */
                         memory?: number;
-                        /** @default 0 */
                         disk?: number;
-                        /** @default 0 */
                         cpu?: number;
-                        /** @default 0 */
                         backups?: number;
-                        /** @default 0 */
                         databases?: number;
-                        /** @default 1 */
                         allocations?: number;
                     };
                     disableTwoFactor?: boolean;
@@ -14295,7 +14342,6 @@ export interface operations {
             content: {
                 "application/json": {
                     name?: string;
-                    /** @default  */
                     description?: string;
                     permissions?: string[];
                 };
@@ -16161,13 +16207,10 @@ export interface operations {
                     name?: string;
                     host?: string;
                     port?: number;
-                    /** @default null */
                     publicHost?: string | null;
                     username?: string;
                     password?: string;
-                    /** @default null */
                     maxDatabases?: number | null;
-                    /** @default null */
                     nodeId?: string | null;
                 };
             };
@@ -17639,15 +17682,11 @@ export interface operations {
                 "application/json": {
                     slug?: string;
                     name?: string;
-                    /** @default null */
                     issuer?: string | null;
                     clientId?: string;
                     clientSecret?: string;
-                    /** @default  */
                     scopes?: string;
-                    /** @default true */
                     enabled?: boolean;
-                    /** @default false */
                     allowSignup?: boolean;
                 };
             };
@@ -19383,25 +19422,15 @@ export interface operations {
                     name?: string;
                     /** @enum {string} */
                     metric?: "node_offline" | "node_disk" | "node_memory" | "node_cpu" | "node_latency" | "server_disk" | "server_cpu" | "server_network" | "server_crashes" | "backup_failed";
-                    /**
-                     * @default >
-                     * @enum {string}
-                     */
+                    /** @enum {string} */
                     op?: ">" | "<";
-                    /** @default 0 */
                     value?: number;
-                    /** @default 5 */
                     forMinutes?: number;
                     /** @enum {string} */
                     severity?: "info" | "warning" | "critical";
-                    /**
-                     * @default all
-                     * @enum {string}
-                     */
+                    /** @enum {string} */
                     scopeType?: "all" | "node" | "location" | "server";
-                    /** @default null */
                     scopeId?: string | null;
-                    /** @default true */
                     enabled?: boolean;
                 };
             };
@@ -19695,7 +19724,6 @@ export interface operations {
                     /** Format: uri */
                     url?: string;
                     events?: ("server.created" | "server.deleted" | "server.installed" | "server.state" | "server.crash" | "server.suspended" | "server.unsuspended" | "server.player" | "backup.succeeded" | "backup.failed" | "user.created" | "user.updated" | "user.deleted" | "node.online" | "node.offline" | "job.succeeded" | "job.failed" | "ticket.created" | "ticket.reply")[];
-                    /** @default true */
                     enabled?: boolean;
                 };
             };
@@ -20024,7 +20052,6 @@ export interface operations {
                     /** Format: uri */
                     url?: string;
                     events?: ("server.created" | "server.deleted" | "server.installed" | "server.state" | "server.crash" | "server.suspended" | "server.unsuspended" | "server.player" | "backup.succeeded" | "backup.failed" | "user.created" | "user.updated" | "user.deleted" | "node.online" | "node.offline" | "job.succeeded" | "job.failed" | "ticket.created" | "ticket.reply")[];
-                    /** @default true */
                     enabled?: boolean;
                 };
             };
@@ -20339,9 +20366,7 @@ export interface operations {
             content: {
                 "application/json": {
                     name?: string;
-                    /** @default  */
                     color?: string;
-                    /** @default 0 */
                     position?: number;
                 };
             };
@@ -20389,7 +20414,6 @@ export interface operations {
                     folderId?: string | null;
                     tags?: string[];
                     icon?: string;
-                    background?: string;
                     position?: number;
                 };
             };
@@ -20406,7 +20430,6 @@ export interface operations {
                         folderId: string | null;
                         tags: string[];
                         icon: string;
-                        background: string;
                         position: number;
                         viewedAt: string | null;
                     };
@@ -20711,13 +20734,19 @@ export interface operations {
                                 allocations: number;
                                 /** @default 0 */
                                 subdomains: number;
+                                /** @default [] */
+                                locked: ("server.console.read" | "server.console.send" | "server.power.start" | "server.power.stop" | "server.power.restart" | "server.power.kill" | "server.files.read" | "server.files.write" | "server.files.delete" | "server.files.sftp" | "server.backups.read" | "server.backups.create" | "server.backups.delete" | "server.backups.restore" | "server.backups.download" | "server.databases.read" | "server.databases.credentials" | "server.databases.manage" | "server.databases.browse" | "server.network.read" | "server.network.manage" | "server.automations.read" | "server.automations.manage" | "server.startup.read" | "server.startup.update" | "server.users.read" | "server.users.manage" | "server.activity.read" | "server.settings.update" | "server.settings.reinstall" | "server.mounts.manage" | "server.git.read" | "server.git.manage" | "server.players.read" | "server.players.manage" | "server.content.read" | "server.content.manage")[];
                             };
                             tags?: string[];
                             /** @default 0 */
                             extraPorts: number;
                             /** @default false */
                             start: boolean;
+                            /** @default false */
+                            shared: boolean;
                             externalId?: string;
+                            /** @default  */
+                            background: string;
                             /** @default false */
                             skipInstall: boolean;
                         };
@@ -20798,13 +20827,19 @@ export interface operations {
                             allocations?: number;
                             /** @default 0 */
                             subdomains?: number;
+                            /** @default [] */
+                            locked?: ("server.console.read" | "server.console.send" | "server.power.start" | "server.power.stop" | "server.power.restart" | "server.power.kill" | "server.files.read" | "server.files.write" | "server.files.delete" | "server.files.sftp" | "server.backups.read" | "server.backups.create" | "server.backups.delete" | "server.backups.restore" | "server.backups.download" | "server.databases.read" | "server.databases.credentials" | "server.databases.manage" | "server.databases.browse" | "server.network.read" | "server.network.manage" | "server.automations.read" | "server.automations.manage" | "server.startup.read" | "server.startup.update" | "server.users.read" | "server.users.manage" | "server.activity.read" | "server.settings.update" | "server.settings.reinstall" | "server.mounts.manage" | "server.git.read" | "server.git.manage" | "server.players.read" | "server.players.manage" | "server.content.read" | "server.content.manage")[];
                         };
                         tags?: string[];
                         /** @default 0 */
                         extraPorts?: number;
                         /** @default false */
                         start?: boolean;
+                        /** @default false */
+                        shared?: boolean;
                         externalId?: string;
+                        /** @default  */
+                        background?: string;
                         /** @default false */
                         skipInstall?: boolean;
                     };
@@ -20898,13 +20933,19 @@ export interface operations {
                             allocations?: number;
                             /** @default 0 */
                             subdomains?: number;
+                            /** @default [] */
+                            locked?: ("server.console.read" | "server.console.send" | "server.power.start" | "server.power.stop" | "server.power.restart" | "server.power.kill" | "server.files.read" | "server.files.write" | "server.files.delete" | "server.files.sftp" | "server.backups.read" | "server.backups.create" | "server.backups.delete" | "server.backups.restore" | "server.backups.download" | "server.databases.read" | "server.databases.credentials" | "server.databases.manage" | "server.databases.browse" | "server.network.read" | "server.network.manage" | "server.automations.read" | "server.automations.manage" | "server.startup.read" | "server.startup.update" | "server.users.read" | "server.users.manage" | "server.activity.read" | "server.settings.update" | "server.settings.reinstall" | "server.mounts.manage" | "server.git.read" | "server.git.manage" | "server.players.read" | "server.players.manage" | "server.content.read" | "server.content.manage")[];
                         };
                         tags?: string[];
                         /** @default 0 */
                         extraPorts?: number;
                         /** @default false */
                         start?: boolean;
+                        /** @default false */
+                        shared?: boolean;
                         externalId?: string;
+                        /** @default  */
+                        background?: string;
                         /** @default false */
                         skipInstall?: boolean;
                     };
@@ -27848,6 +27889,36 @@ export interface operations {
         };
     };
     getServersServerIdStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getServersServerIdProcesses: {
         parameters: {
             query?: never;
             header?: never;

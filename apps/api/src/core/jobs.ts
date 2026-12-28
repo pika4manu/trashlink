@@ -6,6 +6,7 @@ import { bus } from './bus.ts'
 import { uuidv7 } from './crypto.ts'
 import { ApiError, conflict } from './errors.ts'
 import { log } from './log.ts'
+import { personId } from './nobody.ts'
 
 export type JobRow = Awaited<ReturnType<typeof getJob>> & {}
 export type JobStatus = 'queued' | 'waiting' | 'running' | 'cancelling' | 'succeeded' | 'failed' | 'cancelled'
@@ -63,7 +64,7 @@ export async function enqueue(j: Enqueue, trx: Db = db): Promise<string> {
     .values({
       id,
       type: j.type,
-      actor_id: j.actorId ?? null,
+      actor_id: personId(j.actorId),
       server_id: j.serverId ?? null,
       node_id: j.nodeId ?? null,
       parent_id: j.parentId ?? null,

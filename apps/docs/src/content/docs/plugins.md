@@ -28,7 +28,7 @@ The first time, turn the plugin on under **Administration → Extensions** and a
 
 `pack ../hello` creates a `.tgz` file. Everyone can upload it under **Administration → Extensions**.
 
-[`examples/plugins/notes`](https://github.com/pika4manu/trashlink/tree/main/examples/plugins/notes) is a complete plugin with a database, a page, an automation step and a part for the node.
+[`examples/plugins/notes`](https://github.com/pika4manu/trashlink/tree/main/examples/plugins/notes) is a complete plugin with a database, a page, an automation step and a part for the node. [`examples/plugins/free-hosting`](https://github.com/pika4manu/trashlink/tree/main/examples/plugins/free-hosting) shows public pages, guards and the list of programs.
 
 ## airlink.json
 
@@ -52,12 +52,13 @@ The first time, turn the plugin on under **Administration → Extensions** and a
 }
 ```
 
-| Permission                                                     | Allows                           |
-| :------------------------------------------------------------- | :------------------------------- |
-| a right such as `server.files.read`                            | Requests to the API that need it |
-| `database`                                                     | An own schema in PostgreSQL      |
-| `http:api.example.com`                                         | Requests to this host            |
-| `daemon:files:read`, `daemon:files:write`, `daemon:stats:read` | For the part on the node         |
+| Permission                                                                                | Allows                                         |
+| :---------------------------------------------------------------------------------------- | :--------------------------------------------- |
+| a right such as `server.files.read`                                                       | Requests to the API that need it               |
+| `database`                                                                                | An own schema in PostgreSQL                    |
+| `http:api.example.com`                                                                    | Requests to this host                          |
+| `guard:server.start`, `guard:server.create`, `guard:server.delete`, `guard:user.register` | Refusing this operation, see [Guards](#guards) |
+| `daemon:files:read`, `daemon:files:write`, `daemon:stats:read`, `daemon:processes:read`   | For the part on the node                       |
 
 The administrator sees this list before the installation. If an update wants more, they have to accept it again.
 
@@ -93,15 +94,48 @@ export default definePlugin({
 | `notify`                       | A notification for people                                                                 |
 | `onUninstall`                  | Clean up outside of Airlink. The database is removed by the panel                         |
 
+Requests with `ctx.api` count as confirmed. A plugin with `admin.servers.delete` can delete servers without the password of a person.
+
+### Guards
+
+A guard is asked before something happens, and can refuse it with a reason. The person sees the reason.
+
+```ts
+ctx.guard('server.start', async ({ serverId, locale }) => {
+  if (await paid(serverId)) return null
+  return { deny: locale === 'de' ? 'Bitte bezahle zuerst.' : 'Please pay first.' }
+})
+```
+
+| Guard           | Asked before                                                             |
+| :-------------- | :----------------------------------------------------------------------- |
+| `server.start`  | A start or restart by a person, an automation, the API or another plugin |
+| `server.create` | A new server                                                             |
+| `server.delete` | Deleting a server                                                        |
+| `user.register` | A new account that someone creates themselves, also with an invitation   |
+
+- A plugin is not asked about its own requests.
+- If it does not answer within 10 seconds, the operation is refused. The same is true while it restarts after a crash. Turning the plugin off removes its guards.
+- The node starts some servers without asking: after a crash, after its own restart, and when a player wakes a sleeping server. Listen to `server.state` for those.
+
+### Useful events and requests
+
+- `server.state`, `server.trashed`, `server.restored`, `server.deleted` and `user.created` tell you what happened.
+- `GET /servers/{serverId}/processes` lists the programs that run in a server, with their file, options, processor time and memory. It needs `server.console.read`.
+- `PATCH /admin/servers/{serverId}/build` with `featureLimits.locked` takes rights away from everyone on a server except administrators, for example `["server.databases.read"]`. The pages for them disappear. It needs `admin.servers.manage`.
+- `ctx.notify('admins', text)` reaches all administrators.
+
 If a plugin crashes, only it stops. After several crashes the panel turns it off.
 
 ## The interface
 
 `src/ui.tsx` exports `slots` (parts for places in the panel) or `pages`. React and the parts from `@airlink/plugin-sdk/ui` come from the panel, so the plugin looks like the rest and follows the theme.
 
-Places: `server.tab`, `server.overview`, `server.console.toolbar`, `server.settings`, `server.files.toolbar`, `dashboard.top`, `dashboard.card`, `admin.overview`, `account.section`. Parts get the props `pluginId` and, on pages of a server, `server`.
+Places: `server.tab`, `server.top` (above every page of a server), `server.overview`, `server.console.toolbar`, `server.settings`, `server.files.toolbar`, `dashboard.top`, `dashboard.card`, `admin.overview`, `account.section`. Parts get the props `pluginId` and, on pages of a server, `server`.
 
 Pages from `pages` in the manifest appear in the menu of a server (`"scope": "server"`), of the administration (`admin`) or of the account (`user`).
+
+Pages with the scope `public` are for visitors too, at `/p/<id>/<path>`. With `"start": true`, visitors who open the panel see this page instead of the sign-in. If it does not want to be shown, it calls the function `skip` from its props. `usePanel()` tells it the name of the panel, whether people can create accounts, and whether someone is signed in. Routes for such a page need `{ access: 'public' }`: everyone on the internet can call them.
 
 ## The part on the node
 

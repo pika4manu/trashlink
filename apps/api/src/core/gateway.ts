@@ -12,9 +12,12 @@ import { bus } from './bus.ts'
 import { config } from './config.ts'
 import { hashToken, newSigningKey, randomToken, signer, verifyEd25519 } from './crypto.ts'
 import { ApiError } from './errors.ts'
+import { askGuards } from './guards.ts'
 import { routes } from './http.ts'
 import { nodeUpdate, resumeNodeJobs, setNodeSender } from './jobs.ts'
 import { log } from './log.ts'
+import { personId } from './nobody.ts'
+import type { Actor } from './policy.ts'
 import { getSecret, getSetting, setSecret } from './settings.ts'
 
 export const PROTOCOL = { major: 1, minor: 0 }
@@ -83,10 +86,26 @@ export const panelStops = () => {
 export const isOnline = (nodeId: string) => nodes.get(nodeId)?.ready ?? false
 export const nodeInfo = (nodeId: string) => nodes.get(nodeId)?.info
 
+/** Who asks. Plugins that hold back starts get to know it. */
+export type StartedBy = Pick<Actor, 'type' | 'userId' | 'username' | 'locale'>
 /** Sends a command and throws when the node is offline or refuses it. */
-export async function command(nodeId: string, body: Body, timeout?: number): Promise<any> {
+export async function command(nodeId: string, body: Body, timeout?: number, by?: StartedBy): Promise<any> {
   const c = nodes.get(nodeId)
   if (!c?.ready) throw new ApiError(503, 'node_offline')
+  // Every way to start a server ends here, so a plugin that holds back starts cannot be passed by.
+  const p = body?.case === 'power' ? (body.value as { serverId: string; action: string }) : null
+  if (p?.action === 'start' || p?.action === 'restart')
+    await askGuards(
+      'server.start',
+      {
+        origin: by?.type ?? 'system',
+        userId: personId(by?.userId),
+        locale: by?.locale ?? 'en',
+        serverId: p.serverId,
+        action: p.action,
+      },
+      by?.type === 'plugin' ? by.username : undefined,
+    )
   const r = await c.request(body, timeout)
   const ack = r.value as Ack
   if (r.case !== 'ack' || !ack.ok)

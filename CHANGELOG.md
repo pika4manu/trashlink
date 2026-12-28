@@ -5,6 +5,13 @@ This project follows [semantic versioning](https://semver.org). The newest relea
 ## [1.0.0-beta.4]
 
 - **Updates from source:** `airlink update --channel source` builds the newest code on your machine in seconds
+- **Free hosting:** a plugin in the store. Everyone gets free servers with a fixed size, with a start page, a queue, a countdown when nobody plays, own names and pictures for eggs, and a search for miners and foreign programs
+- **New for plugins:** guards that refuse a start, a new server, a deletion or a new account, public pages and an own start page, the list of programs in a server, a place above every server page, more events, notifications for administrators
+- **Available features:** turn off files, databases, SFTP and more for a single server or a template
+- **Server pages as tabs:** the sidebar stays short
+- **Edit a server:** name, owner, egg, limits, start command and variables in one dialog
+- **Card backgrounds:** administrators set a picture for an egg or a single server. Own backgrounds of users are gone
+- **Folders:** drag servers into them
 - **Eggs in the store:** Paper, Purpur, Fabric, Vanilla, Velocity, Bedrock, Node.js and Python
 - **Programs on the PC:** on Windows, files open in your own editor and the console in a terminal window
 - **Editor:** every file has a window of its own, so several can be open at once
@@ -17,6 +24,8 @@ This project follows [semantic versioning](https://semver.org). The newest relea
 - **Support:** people who answer tickets see all tickets there
 - **Overview for administrators:** links to the Discord server, the documentation, the source code and Ko-fi
 - **Files:** on Windows, the first file asks whether files should open in the editor of the PC
+- **Fixed:** changing one limit through the API reset the others that were not sent
+- **Fixed:** requests of plugins to the panel failed, a stop while a game was still starting was lost
 - **Fixed:** heads of Bedrock players, gaps in the game settings, names that broke in server cards
 - **Fixed:** showing tasks no longer moves the page, files need no empty space below a short list
 

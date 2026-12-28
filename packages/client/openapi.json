@@ -647,19 +647,10 @@
         "type": "object",
         "properties": {
          "token": {
-          "default": "",
           "type": "string",
           "maxLength": 500
          },
          "reserved": {
-          "default": [
-           "www",
-           "mail",
-           "panel",
-           "api",
-           "admin",
-           "ns*"
-          ],
           "maxItems": 1000,
           "type": "array",
           "items": {
@@ -668,13 +659,11 @@
           }
          },
          "perServer": {
-          "default": 1,
           "type": "integer",
           "minimum": 1,
           "maximum": 50
          },
          "enabled": {
-          "default": true,
           "type": "boolean"
          }
         }
@@ -7234,6 +7223,9 @@
           "format": {
            "type": "string"
           },
+          "background": {
+           "type": "string"
+          },
           "spec": {
            "type": "object",
            "properties": {
@@ -7625,6 +7617,7 @@
           "updateUrl",
           "version",
           "format",
+          "background",
           "spec",
           "warnings",
           "versions",
@@ -7634,6 +7627,95 @@
         }
        }
       }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "operationId": "patchAdminImagesImageId",
+    "summary": "Set the picture behind the cards of servers with this image",
+    "tags": [
+     "Images"
+    ],
+    "description": "Requires `admin.images.manage`.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "background": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^$|^\\/api\\/v1\\/pictures\\/[0-9a-f-]{36}$|^https:\\/\\/\\S+$"
+         }
+        },
+        "required": [
+         "background"
+        ]
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "in": "path",
+      "name": "imageId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
      },
      "4XX": {
       "description": "Default Response",
@@ -10092,7 +10174,6 @@
           "maxLength": 60
          },
          "locationId": {
-          "default": null,
           "anyOf": [
            {
             "type": "string",
@@ -10105,7 +10186,6 @@
           ]
          },
          "address": {
-          "default": null,
           "anyOf": [
            {
             "type": "string",
@@ -10117,7 +10197,6 @@
           ]
          },
          "directUrl": {
-          "default": null,
           "anyOf": [
            {
             "type": "string",
@@ -10129,7 +10208,6 @@
           ]
          },
          "tags": {
-          "default": [],
           "maxItems": 20,
           "type": "array",
           "items": {
@@ -10139,7 +10217,6 @@
           }
          },
          "limits": {
-          "default": {},
           "type": "object",
           "properties": {
            "memory": {
@@ -10163,7 +10240,6 @@
           }
          },
          "overallocate": {
-          "default": {},
           "type": "object",
           "properties": {
            "memory": {
@@ -11241,7 +11317,6 @@
           "maxLength": 60
          },
          "description": {
-          "default": "",
           "type": "string",
           "maxLength": 300
          }
@@ -11795,6 +11870,9 @@
               ]
              },
              "prefs": {},
+             "background": {
+              "type": "string"
+             },
              "createdAt": {
               "type": "string",
               "format": "date-time"
@@ -11815,6 +11893,7 @@
              "suspended",
              "relation",
              "prefs",
+             "background",
              "createdAt"
             ],
             "additionalProperties": false
@@ -12009,6 +12088,53 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+           },
+           "locked": {
+            "default": [],
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "enum": [
+              "server.console.read",
+              "server.console.send",
+              "server.power.start",
+              "server.power.stop",
+              "server.power.restart",
+              "server.power.kill",
+              "server.files.read",
+              "server.files.write",
+              "server.files.delete",
+              "server.files.sftp",
+              "server.backups.read",
+              "server.backups.create",
+              "server.backups.delete",
+              "server.backups.restore",
+              "server.backups.download",
+              "server.databases.read",
+              "server.databases.credentials",
+              "server.databases.manage",
+              "server.databases.browse",
+              "server.network.read",
+              "server.network.manage",
+              "server.automations.read",
+              "server.automations.manage",
+              "server.startup.read",
+              "server.startup.update",
+              "server.users.read",
+              "server.users.manage",
+              "server.activity.read",
+              "server.settings.update",
+              "server.settings.reinstall",
+              "server.mounts.manage",
+              "server.git.read",
+              "server.git.manage",
+              "server.players.read",
+              "server.players.manage",
+              "server.content.read",
+              "server.content.manage"
+             ]
+            }
            }
           }
          },
@@ -12251,6 +12377,53 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+           },
+           "locked": {
+            "default": [],
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "enum": [
+              "server.console.read",
+              "server.console.send",
+              "server.power.start",
+              "server.power.stop",
+              "server.power.restart",
+              "server.power.kill",
+              "server.files.read",
+              "server.files.write",
+              "server.files.delete",
+              "server.files.sftp",
+              "server.backups.read",
+              "server.backups.create",
+              "server.backups.delete",
+              "server.backups.restore",
+              "server.backups.download",
+              "server.databases.read",
+              "server.databases.credentials",
+              "server.databases.manage",
+              "server.databases.browse",
+              "server.network.read",
+              "server.network.manage",
+              "server.automations.read",
+              "server.automations.manage",
+              "server.startup.read",
+              "server.startup.update",
+              "server.users.read",
+              "server.users.manage",
+              "server.activity.read",
+              "server.settings.update",
+              "server.settings.reinstall",
+              "server.mounts.manage",
+              "server.git.read",
+              "server.git.manage",
+              "server.players.read",
+              "server.players.manage",
+              "server.content.read",
+              "server.content.manage"
+             ]
+            }
            }
           }
          },
@@ -12290,9 +12463,19 @@
           "default": false,
           "type": "boolean"
          },
+         "shared": {
+          "default": false,
+          "type": "boolean"
+         },
          "externalId": {
           "type": "string",
           "maxLength": 191
+         },
+         "background": {
+          "default": "",
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^$|^\\/api\\/v1\\/pictures\\/[0-9a-f-]{36}$|^https:\\/\\/\\S+$"
          },
          "skipInstall": {
           "default": false,
@@ -12814,6 +12997,9 @@
            ]
           },
           "prefs": {},
+          "background": {
+           "type": "string"
+          },
           "createdAt": {
            "type": "string",
            "format": "date-time"
@@ -12850,13 +13036,61 @@
              "type": "integer",
              "minimum": 0,
              "maximum": 9007199254740991
+            },
+            "locked": {
+             "default": [],
+             "maxItems": 100,
+             "type": "array",
+             "items": {
+              "type": "string",
+              "enum": [
+               "server.console.read",
+               "server.console.send",
+               "server.power.start",
+               "server.power.stop",
+               "server.power.restart",
+               "server.power.kill",
+               "server.files.read",
+               "server.files.write",
+               "server.files.delete",
+               "server.files.sftp",
+               "server.backups.read",
+               "server.backups.create",
+               "server.backups.delete",
+               "server.backups.restore",
+               "server.backups.download",
+               "server.databases.read",
+               "server.databases.credentials",
+               "server.databases.manage",
+               "server.databases.browse",
+               "server.network.read",
+               "server.network.manage",
+               "server.automations.read",
+               "server.automations.manage",
+               "server.startup.read",
+               "server.startup.update",
+               "server.users.read",
+               "server.users.manage",
+               "server.activity.read",
+               "server.settings.update",
+               "server.settings.reinstall",
+               "server.mounts.manage",
+               "server.git.read",
+               "server.git.manage",
+               "server.players.read",
+               "server.players.manage",
+               "server.content.read",
+               "server.content.manage"
+              ]
+             }
             }
            },
            "required": [
             "databases",
             "backups",
             "allocations",
-            "subdomains"
+            "subdomains",
+            "locked"
            ],
            "additionalProperties": false
           },
@@ -12918,6 +13152,9 @@
            ],
            "additionalProperties": false
           },
+          "ownBackground": {
+           "type": "string"
+          },
           "sftp": {
            "anyOf": [
             {
@@ -12964,6 +13201,7 @@
           "suspended",
           "relation",
           "prefs",
+          "background",
           "createdAt",
           "permissions",
           "featureLimits",
@@ -12971,6 +13209,7 @@
           "features",
           "dockerImage",
           "imageVersion",
+          "ownBackground",
           "sftp",
           "eula"
          ],
@@ -13222,7 +13461,7 @@
   "/api/v1/admin/servers/{serverId}/build": {
    "patch": {
     "operationId": "patchAdminServersServerIdBuild",
-    "summary": "Change limits, owner, image or container image",
+    "summary": "Change name, limits, owner, image, start command or card background",
     "tags": [
      "Servers"
     ],
@@ -13234,6 +13473,20 @@
        "schema": {
         "type": "object",
         "properties": {
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+         },
+         "description": {
+          "type": "string",
+          "maxLength": 500
+         },
+         "background": {
+          "type": "string",
+          "maxLength": 300,
+          "pattern": "^$|^\\/api\\/v1\\/pictures\\/[0-9a-f-]{36}$|^https:\\/\\/\\S+$"
+         },
          "limits": {
           "type": "object",
           "properties": {
@@ -13243,7 +13496,6 @@
             "maximum": 9007199254740991
            },
            "swap": {
-            "default": 0,
             "type": "integer",
             "minimum": -1,
             "maximum": 9007199254740991
@@ -13254,36 +13506,30 @@
             "maximum": 9007199254740991
            },
            "cpu": {
-            "default": 0,
             "type": "integer",
             "minimum": 0,
             "maximum": 100000
            },
            "io": {
-            "default": 500,
             "type": "integer",
             "minimum": 0,
             "maximum": 1000
            },
            "pids": {
-            "default": 512,
             "type": "integer",
             "minimum": 16,
             "maximum": 65536
            },
            "network": {
-            "default": 0,
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
            },
            "cpuset": {
-            "default": "",
             "type": "string",
             "pattern": "^[0-9,-]*$"
            },
            "oomKill": {
-            "default": true,
             "type": "boolean"
            }
           }
@@ -13292,28 +13538,70 @@
           "type": "object",
           "properties": {
            "databases": {
-            "default": 0,
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
            },
            "backups": {
-            "default": 0,
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
            },
            "allocations": {
-            "default": 1,
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
            },
            "subdomains": {
-            "default": 0,
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+           },
+           "locked": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "enum": [
+              "server.console.read",
+              "server.console.send",
+              "server.power.start",
+              "server.power.stop",
+              "server.power.restart",
+              "server.power.kill",
+              "server.files.read",
+              "server.files.write",
+              "server.files.delete",
+              "server.files.sftp",
+              "server.backups.read",
+              "server.backups.create",
+              "server.backups.delete",
+              "server.backups.restore",
+              "server.backups.download",
+              "server.databases.read",
+              "server.databases.credentials",
+              "server.databases.manage",
+              "server.databases.browse",
+              "server.network.read",
+              "server.network.manage",
+              "server.automations.read",
+              "server.automations.manage",
+              "server.startup.read",
+              "server.startup.update",
+              "server.users.read",
+              "server.users.manage",
+              "server.activity.read",
+              "server.settings.update",
+              "server.settings.reinstall",
+              "server.mounts.manage",
+              "server.git.read",
+              "server.git.manage",
+              "server.players.read",
+              "server.players.manage",
+              "server.content.read",
+              "server.content.manage"
+             ]
+            }
            }
           }
          },
@@ -17676,43 +17964,36 @@
           "type": "object",
           "properties": {
            "servers": {
-            "default": 0,
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
            },
            "memory": {
-            "default": 0,
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
            },
            "disk": {
-            "default": 0,
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
            },
            "cpu": {
-            "default": 0,
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
            },
            "backups": {
-            "default": 0,
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
            },
            "databases": {
-            "default": 0,
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
            },
            "allocations": {
-            "default": 1,
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
@@ -18556,7 +18837,6 @@
           "maxLength": 60
          },
          "description": {
-          "default": "",
           "type": "string",
           "maxLength": 300
          },
@@ -23190,7 +23470,6 @@
           "maximum": 65535
          },
          "publicHost": {
-          "default": null,
           "anyOf": [
            {
             "type": "string",
@@ -23210,7 +23489,6 @@
           "maxLength": 500
          },
          "maxDatabases": {
-          "default": null,
           "anyOf": [
            {
             "type": "integer",
@@ -23223,7 +23501,6 @@
           ]
          },
          "nodeId": {
-          "default": null,
           "anyOf": [
            {
             "type": "string",
@@ -26324,7 +26601,6 @@
           "maxLength": 60
          },
          "issuer": {
-          "default": null,
           "anyOf": [
            {
             "type": "string",
@@ -26345,16 +26621,13 @@
           "maxLength": 2000
          },
          "scopes": {
-          "default": "",
           "type": "string",
           "maxLength": 500
          },
          "enabled": {
-          "default": true,
           "type": "boolean"
          },
          "allowSignup": {
-          "default": false,
           "type": "boolean"
          }
         }
@@ -31125,7 +31398,6 @@
           ]
          },
          "op": {
-          "default": ">",
           "type": "string",
           "enum": [
            ">",
@@ -31133,11 +31405,9 @@
           ]
          },
          "value": {
-          "default": 0,
           "type": "number"
          },
          "forMinutes": {
-          "default": 5,
           "type": "integer",
           "minimum": 0,
           "maximum": 2880
@@ -31151,7 +31421,6 @@
           ]
          },
          "scopeType": {
-          "default": "all",
           "type": "string",
           "enum": [
            "all",
@@ -31161,7 +31430,6 @@
           ]
          },
          "scopeId": {
-          "default": null,
           "anyOf": [
            {
             "type": "string",
@@ -31174,7 +31442,6 @@
           ]
          },
          "enabled": {
-          "default": true,
           "type": "boolean"
          }
         }
@@ -31909,7 +32176,6 @@
           }
          },
          "enabled": {
-          "default": true,
           "type": "boolean"
          }
         }
@@ -32744,7 +33010,6 @@
           }
          },
          "enabled": {
-          "default": true,
           "type": "boolean"
          }
         }
@@ -33502,12 +33767,10 @@
           "maxLength": 40
          },
          "color": {
-          "default": "",
           "type": "string",
           "maxLength": 20
          },
          "position": {
-          "default": 0,
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
@@ -33690,10 +33953,6 @@
           "type": "string",
           "maxLength": 200
          },
-         "background": {
-          "type": "string",
-          "maxLength": 200
-         },
          "position": {
           "type": "integer",
           "minimum": -9007199254740991,
@@ -33756,10 +34015,6 @@
            "type": "string",
            "maxLength": 200
           },
-          "background": {
-           "type": "string",
-           "maxLength": 200
-          },
           "position": {
            "type": "integer",
            "minimum": -9007199254740991,
@@ -33782,7 +34037,6 @@
           "folderId",
           "tags",
           "icon",
-          "background",
           "position",
           "viewedAt"
          ],
@@ -34468,13 +34722,61 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 9007199254740991
+               },
+               "locked": {
+                "default": [],
+                "maxItems": 100,
+                "type": "array",
+                "items": {
+                 "type": "string",
+                 "enum": [
+                  "server.console.read",
+                  "server.console.send",
+                  "server.power.start",
+                  "server.power.stop",
+                  "server.power.restart",
+                  "server.power.kill",
+                  "server.files.read",
+                  "server.files.write",
+                  "server.files.delete",
+                  "server.files.sftp",
+                  "server.backups.read",
+                  "server.backups.create",
+                  "server.backups.delete",
+                  "server.backups.restore",
+                  "server.backups.download",
+                  "server.databases.read",
+                  "server.databases.credentials",
+                  "server.databases.manage",
+                  "server.databases.browse",
+                  "server.network.read",
+                  "server.network.manage",
+                  "server.automations.read",
+                  "server.automations.manage",
+                  "server.startup.read",
+                  "server.startup.update",
+                  "server.users.read",
+                  "server.users.manage",
+                  "server.activity.read",
+                  "server.settings.update",
+                  "server.settings.reinstall",
+                  "server.mounts.manage",
+                  "server.git.read",
+                  "server.git.manage",
+                  "server.players.read",
+                  "server.players.manage",
+                  "server.content.read",
+                  "server.content.manage"
+                 ]
+                }
                }
               },
               "required": [
                "databases",
                "backups",
                "allocations",
-               "subdomains"
+               "subdomains",
+               "locked"
               ],
               "additionalProperties": false
              },
@@ -34494,9 +34796,19 @@
               "default": false,
               "type": "boolean"
              },
+             "shared": {
+              "default": false,
+              "type": "boolean"
+             },
              "externalId": {
               "type": "string",
               "maxLength": 191
+             },
+             "background": {
+              "default": "",
+              "type": "string",
+              "maxLength": 300,
+              "pattern": "^$|^\\/api\\/v1\\/pictures\\/[0-9a-f-]{36}$|^https:\\/\\/\\S+$"
              },
              "skipInstall": {
               "default": false,
@@ -34713,6 +35025,53 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 9007199254740991
+             },
+             "locked": {
+              "default": [],
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+               "type": "string",
+               "enum": [
+                "server.console.read",
+                "server.console.send",
+                "server.power.start",
+                "server.power.stop",
+                "server.power.restart",
+                "server.power.kill",
+                "server.files.read",
+                "server.files.write",
+                "server.files.delete",
+                "server.files.sftp",
+                "server.backups.read",
+                "server.backups.create",
+                "server.backups.delete",
+                "server.backups.restore",
+                "server.backups.download",
+                "server.databases.read",
+                "server.databases.credentials",
+                "server.databases.manage",
+                "server.databases.browse",
+                "server.network.read",
+                "server.network.manage",
+                "server.automations.read",
+                "server.automations.manage",
+                "server.startup.read",
+                "server.startup.update",
+                "server.users.read",
+                "server.users.manage",
+                "server.activity.read",
+                "server.settings.update",
+                "server.settings.reinstall",
+                "server.mounts.manage",
+                "server.git.read",
+                "server.git.manage",
+                "server.players.read",
+                "server.players.manage",
+                "server.content.read",
+                "server.content.manage"
+               ]
+              }
              }
             }
            },
@@ -34732,9 +35091,19 @@
             "default": false,
             "type": "boolean"
            },
+           "shared": {
+            "default": false,
+            "type": "boolean"
+           },
            "externalId": {
             "type": "string",
             "maxLength": 191
+           },
+           "background": {
+            "default": "",
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "^$|^\\/api\\/v1\\/pictures\\/[0-9a-f-]{36}$|^https:\\/\\/\\S+$"
            },
            "skipInstall": {
             "default": false,
@@ -34967,6 +35336,53 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 9007199254740991
+             },
+             "locked": {
+              "default": [],
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+               "type": "string",
+               "enum": [
+                "server.console.read",
+                "server.console.send",
+                "server.power.start",
+                "server.power.stop",
+                "server.power.restart",
+                "server.power.kill",
+                "server.files.read",
+                "server.files.write",
+                "server.files.delete",
+                "server.files.sftp",
+                "server.backups.read",
+                "server.backups.create",
+                "server.backups.delete",
+                "server.backups.restore",
+                "server.backups.download",
+                "server.databases.read",
+                "server.databases.credentials",
+                "server.databases.manage",
+                "server.databases.browse",
+                "server.network.read",
+                "server.network.manage",
+                "server.automations.read",
+                "server.automations.manage",
+                "server.startup.read",
+                "server.startup.update",
+                "server.users.read",
+                "server.users.manage",
+                "server.activity.read",
+                "server.settings.update",
+                "server.settings.reinstall",
+                "server.mounts.manage",
+                "server.git.read",
+                "server.git.manage",
+                "server.players.read",
+                "server.players.manage",
+                "server.content.read",
+                "server.content.manage"
+               ]
+              }
              }
             }
            },
@@ -34986,9 +35402,19 @@
             "default": false,
             "type": "boolean"
            },
+           "shared": {
+            "default": false,
+            "type": "boolean"
+           },
            "externalId": {
             "type": "string",
             "maxLength": 191
+           },
+           "background": {
+            "default": "",
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "^$|^\\/api\\/v1\\/pictures\\/[0-9a-f-]{36}$|^https:\\/\\/\\S+$"
            },
            "skipInstall": {
             "default": false,
@@ -51989,6 +52415,73 @@
    "get": {
     "operationId": "getServersServerIdStats",
     "summary": "Current resource usage",
+    "tags": [
+     "Files and console"
+    ],
+    "description": "Requires `server.console.read`.",
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "pattern": "^([0-9a-f]{8}|[0-9a-f-]{36})$"
+      },
+      "in": "path",
+      "name": "serverId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/servers/{serverId}/processes": {
+   "get": {
+    "operationId": "getServersServerIdProcesses",
+    "summary": "Running programs",
     "tags": [
      "Files and console"
     ],

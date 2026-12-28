@@ -22,6 +22,7 @@ export default function Palette() {
   const nav = useNav()
   const admin = useAdminNav()
   const pages = [
+    ...nav.server,
     ...nav.groups,
     ...useGlobalNav(),
     ...(me.adminPermissions.length ? admin : []),

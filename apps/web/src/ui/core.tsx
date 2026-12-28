@@ -4,7 +4,7 @@ import { Menu as M } from '@base-ui/react/menu'
 import { Select as S } from '@base-ui/react/select'
 import { Switch as Sw } from '@base-ui/react/switch'
 import { Tooltip as T } from '@base-ui/react/tooltip'
-import { Link } from '@tanstack/react-router'
+import { Link, useRouterState } from '@tanstack/react-router'
 import clsx from 'clsx'
 import { Check, ChevronDown, Copy, Eye, EyeOff, LoaderCircle, MoreHorizontal, X } from 'lucide-react'
 import {
@@ -18,6 +18,7 @@ import {
   use,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -632,7 +633,8 @@ export function toast(text: string, o: { bad?: boolean; action?: Toast['action']
   toasts.set([...toasts.get().slice(-3), { id, text, ...o }])
   setTimeout(() => toasts.set(toasts.get().filter((x) => x.id !== id)), o.bad || o.action ? 9000 : 4500)
 }
-export const toastError = (e: unknown) => toast(errorText(e), { bad: true })
+export const toastError = (e: unknown) =>
+  toast(errorText(e), { bad: (e as { code?: string })?.code !== 'held_by_plugin' })
 interface Question {
   title: string
   body?: ReactNode
@@ -1036,19 +1038,53 @@ export function Tabs({
 }: {
   items: { to: string; label: ReactNode; icon?: ReactNode; exact?: boolean }[]
 }) {
+  const row = useRef<HTMLDivElement>(null)
+  const [fit, setFit] = useState(items.length)
+  const path = useRouterState({ select: (s) => s.location.pathname })
+  // What does not fit wraps into a hidden second line and moves into a menu.
+  useLayoutEffect(() => {
+    const el = row.current!
+    const f = () => {
+      const l = [...el.children] as HTMLElement[]
+      const n = l.findIndex((x) => x.offsetTop > l[0]!.offsetTop)
+      setFit(n < 0 ? l.length : n)
+    }
+    f()
+    void document.fonts?.ready.then(f)
+    const o = new ResizeObserver(f)
+    o.observe(el)
+    return () => o.disconnect()
+  }, [items.map((i) => `${i.to} ${i.label}`).join()])
+  const rest = items.slice(fit)
+  const on = rest.find((i) => path === i.to || (!i.exact && path.startsWith(`${i.to}/`)))
+  const tab =
+    'flex h-10 flex-none items-center gap-2 whitespace-nowrap px-2.5 text-dim hover:text-ink aria-[current=page]:text-ink aria-[current=page]:shadow-[inset_0_-2px_var(--ink)]'
   return (
-    <nav className="col-span-full mb-6 flex gap-1 overflow-x-auto border-b">
-      {items.map((i) => (
-        <Link
-          key={i.to}
-          to={i.to}
-          activeOptions={{ exact: i.exact ?? false }}
-          className="flex items-center gap-2 whitespace-nowrap px-2.5 py-2 text-dim hover:text-ink aria-[current=page]:text-ink aria-[current=page]:shadow-[inset_0_-2px_var(--ink)]"
-        >
-          {i.icon}
-          {i.label}
-        </Link>
-      ))}
+    <nav className="col-span-full mb-6 flex border-b">
+      <div ref={row} className="relative flex h-10 min-w-0 flex-1 flex-wrap gap-x-1 overflow-hidden">
+        {items.map((i, n) => (
+          <Link
+            key={i.to}
+            to={i.to}
+            activeOptions={{ exact: i.exact ?? false }}
+            className={clsx(tab, n >= fit && 'invisible')}
+          >
+            {i.icon}
+            {i.label}
+          </Link>
+        ))}
+      </div>
+      {rest.length > 0 && (
+        <Menu
+          trigger={
+            <button type="button" className={tab} {...(on ? { 'aria-current': 'page' as const } : {})}>
+              {on ? on.label : t('More')}
+              <ChevronDown aria-hidden className="size-4" />
+            </button>
+          }
+          items={rest.map((i) => ({ label: i.label, icon: i.icon, to: i.to }))}
+        />
+      )}
     </nav>
   )
 }

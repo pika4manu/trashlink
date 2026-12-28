@@ -1,3 +1,4 @@
+import { changeOf } from '@airlink/schemas'
 import type { FastifyInstance } from 'fastify'
 import { sql } from 'kysely'
 import { z } from 'zod'
@@ -205,7 +206,7 @@ export default function settings(app: FastifyInstance) {
   idp('PATCH /:providerId', {
     summary: 'Change a login provider',
     policy: { admin: 'admin.settings.manage', elevated: true },
-    body: idpBody.omit({ kind: true }).partial(),
+    body: changeOf(idpBody.omit({ kind: true })),
     handler: async ({ actor, params, body: b }) => {
       const id = (params as any).providerId
       const r = await db

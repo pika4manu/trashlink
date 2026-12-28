@@ -1,3 +1,4 @@
+import { changeOf } from '@airlink/schemas'
 import type { FastifyInstance } from 'fastify'
 import { sql } from 'kysely'
 import { z } from 'zod'
@@ -699,7 +700,7 @@ export default function notifications(app: FastifyInstance) {
   ru('PATCH /:ruleId', {
     summary: 'Change an alert rule',
     policy: { admin: 'admin.alerts.manage' },
-    body: rule.partial(),
+    body: changeOf(rule),
     handler: async ({ actor, params, body, req }) => {
       const id = (params as any).ruleId
       const given = Object.fromEntries(Object.entries(body).filter(([k]) => k in (req.body as object)))

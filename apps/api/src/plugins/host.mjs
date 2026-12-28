@@ -11,6 +11,7 @@ const handlers = {
   job: new Map(),
   event: new Map(),
   cron: new Map(),
+  guard: new Map(),
   uninstall: [],
 }
 const rpc = (method, ...args) =>
@@ -55,6 +56,7 @@ const ctx = {
   job: (name, fn) => add('job', name, fn),
   on: (event, fn) => add('event', event, fn),
   cron: (expression, fn) => add('cron', expression, fn),
+  guard: (operation, fn) => add('guard', operation, fn),
   onUninstall: (fn) => handlers.uninstall.push(fn),
 }
 process.on('message', async (m) => {
@@ -79,7 +81,7 @@ process.on('message', async (m) => {
     process.send({
       t: 'done',
       n: m.n,
-      error: { message: String(e?.message ?? e).slice(0, 2000), code: e?.code },
+      error: { message: String(e?.message ?? e).slice(0, 2000), code: e?.code, status: e?.status },
     })
   }
 })

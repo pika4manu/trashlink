@@ -2,7 +2,14 @@ import { type ChildProcess, fork } from 'node:child_process'
 import { mkdirSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { type ExtensionManifest, isPermission, type Permission } from '@airlink/schemas'
+import {
+  type ExtensionManifest,
+  expandPermissions,
+  type GuardName,
+  guardNames,
+  isPermission,
+  type Permission,
+} from '@airlink/schemas'
 import { Cron } from 'croner'
 import { sql } from 'kysely'
 import pg from 'pg'
@@ -11,10 +18,12 @@ import { config } from '../core/config.ts'
 import { decrypt, encrypt, randomToken, sha256 } from '../core/crypto.ts'
 import { ApiError } from '../core/errors.ts'
 import { nodeJson, nodeToken } from '../core/gateway.ts'
+import { addGuard, dropGuards, type GuardAnswer } from '../core/guards.ts'
 import { callApi } from '../core/internal.ts'
 import { defineJob, enqueue, JobError } from '../core/jobs.ts'
 import { log } from '../core/log.ts'
 import { safeFetch } from '../core/net.ts'
+import { NOBODY } from '../core/nobody.ts'
 import { notifyAdmins, notifyUsers } from '../core/notify.ts'
 import type { Actor } from '../core/policy.ts'
 import { db } from '../db/index.ts'
@@ -45,7 +54,7 @@ const role = (id: string) =>
 
 const actor = (r: Running): Actor => ({
   type: 'plugin',
-  userId: '',
+  userId: NOBODY,
   username: r.manifest.id,
   locale: 'en',
   sessionId: null,
@@ -59,7 +68,8 @@ const actor = (r: Running): Actor => ({
       scopeId: null,
     },
   ],
-  elevated: false,
+  // The password question protects a session that someone took over. A plugin has none, and its rights were accepted one by one.
+  elevated: true,
   ip: null,
 })
 export const secretsContext = (id: string) => `plugins:secrets_enc:${id}`
@@ -210,10 +220,12 @@ const rpc: Record<string, Rpc> = {
     return callDaemon(r.manifest.id, String(serverId), input)
   },
   async notify(r, users, message) {
-    await notifyUsers((users as string[]).slice(0, 1000), {
-      kind: 'automation.message',
+    const n = {
+      kind: 'automation.message' as const,
       params: { server: r.manifest.name, message: String(message).slice(0, 1000) },
-    })
+    }
+    if (users === 'admins') await notifyAdmins('admin.extensions.manage', n)
+    else await notifyUsers((users as string[]).slice(0, 1000), n)
   },
   enqueue: (r, name, input, o) =>
     enqueue({
@@ -296,7 +308,8 @@ export async function start(id: string): Promise<void> {
   if (!p?.enabled) return
   const m = p.manifest as unknown as ExtensionManifest
   const dir = extensionDir('plugin', id, p.version)
-  const granted = new Set(p.granted)
+  // Rights include what they imply, as for people.
+  const granted = new Set([...p.granted, ...expandPermissions(p.granted)])
   const wasm = m.daemon ? readFileSync(join(dir, m.daemon)) : null
   const pool = m.server && granted.has('database') ? await database(id, dir, m) : null
   const host = fileURLToPath(
@@ -353,7 +366,10 @@ export async function start(id: string): Promise<void> {
         const w = r.waiting.get(msg.n)
         r.waiting.delete(msg.n)
         clearTimeout(w?.timer)
-        if (msg.error) w?.no(new ApiError(502, 'plugin_error', { message: msg.error.message }))
+        // An answer of the panel that the plugin did not catch keeps its code, so people see the real reason.
+        if (msg.error?.status >= 400 && msg.error.status < 500 && /^\w{1,60}$/.test(msg.error.code ?? ''))
+          w?.no(new ApiError(msg.error.status, msg.error.code))
+        else if (msg.error) w?.no(new ApiError(502, 'plugin_error', { message: msg.error.message }))
         else w?.ok(msg.value)
       } else if (msg.t === 'register') register(r, msg)
       else if (msg.t === 'call') {
@@ -418,6 +434,14 @@ function register(r: Running, m: { kind: string; key: string; access?: Access })
     })
     r.off.push(() => pluginActions.delete(k))
   }
+  if (m.kind === 'guard') {
+    if (!guardNames.includes(m.key as GuardName) || !r.granted.has(`guard:${m.key}`))
+      return void log.warn({ plugin: id, guard: m.key }, 'plugin may not hold back this operation')
+    addGuard(m.key as GuardName, id, r.manifest.name, async (info) => {
+      const v: GuardAnswer | null = await run(id, 'guard', m.key, [info], 10_000)
+      return v
+    })
+  }
   // Events carry data about servers, so a plugin only sees them with the right to read servers.
   if (m.kind === 'event' && (r.granted.has('admin.servers.read') || m.key.startsWith('node.')))
     r.off.push(
@@ -460,6 +484,7 @@ async function crashed(id: string) {
 export async function disable(id: string, reason: string | null) {
   crashes.delete(id)
   await stop(id)
+  dropGuards(id)
   const p = await db
     .updateTable('plugins')
     .set({ enabled: false, disabled_reason: reason?.slice(0, 1000) ?? null })
@@ -479,6 +504,7 @@ export async function stop(id: string) {
   const r = running.get(id)
   if (!r) return
   r.stopping = true
+  dropGuards(id)
   if (!r.child) return cleanup(id, r)
   const gone = new Promise((ok) => r.child.once('exit', ok))
   r.child.disconnect()

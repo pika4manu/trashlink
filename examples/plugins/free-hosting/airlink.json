@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "kind": "plugin",
+  "id": "dev.airlink.free-hosting",
+  "name": "Free hosting",
+  "version": "1.0.0",
+  "airlink": ">=0.1.0",
+  "description": "Free game servers with fixed resources for every account. With a start page, a queue, servers that stop when nobody plays, and a search for miners and foreign programs.",
+  "author": "Airlink",
+  "license": "MIT",
+  "permissions": [
+    "database",
+    "guard:server.start",
+    "admin.servers.create",
+    "admin.servers.manage",
+    "admin.servers.delete",
+    "admin.images.read",
+    "admin.nodes.read",
+    "admin.scanner.manage",
+    "server.console.read",
+    "server.power.start",
+    "server.power.stop",
+    "server.power.kill"
+  ],
+  "server": "dist/server.js",
+  "ui": "ui/ui.js",
+  "migrations": "migrations",
+  "slots": ["dashboard.top", "server.top"],
+  "pages": [
+    {
+      "path": "start",
+      "label": { "en": "Free servers", "de": "Kostenlose Server" },
+      "scope": "public",
+      "start": true
+    },
+    { "path": "server", "label": { "en": "Free server", "de": "Kostenloser Server" }, "scope": "user" },
+    {
+      "path": "manage",
+      "label": { "en": "Free hosting", "de": "Kostenloses Hosting" },
+      "scope": "admin",
+      "permission": "admin.extensions.manage"
+    }
+  ]
+}

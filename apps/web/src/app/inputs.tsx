@@ -1,4 +1,4 @@
-import type { ServerLimits } from '@airlink/schemas'
+import type { ServerLimits, ServerPermission } from '@airlink/schemas'
 import { X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { type Item, type Result, useApi } from '../lib/api.ts'
@@ -214,29 +214,66 @@ export interface Features {
   backups: number
   allocations: number
   subdomains: number
+  locked?: ServerPermission[]
 }
-export const FeatureFields = ({
-  value: f,
-  onChange,
-}: {
-  value: Features
-  onChange: (f: Features) => void
-}) => (
-  <div className="grid gap-4 sm:grid-cols-4">
-    {(
-      [
-        ['databases', t('Databases')],
-        ['backups', t('Backups')],
-        ['allocations', t('Ports')],
-        ['subdomains', t('Subdomains')],
-      ] as const
-    ).map(([k, l]) => (
-      <Field key={k} label={l} name={`featureLimits.${k}`}>
-        <NumberInput min={0} value={f[k]} onChange={(v) => onChange({ ...f, [k]: v })} />
-      </Field>
-    ))}
-  </div>
-)
+export function FeatureFields({ value: f, onChange }: { value: Features; onChange: (f: Features) => void }) {
+  const locked = f.locked ?? []
+  return (
+    <>
+      <div className="grid gap-4 sm:grid-cols-4">
+        {(
+          [
+            ['databases', t('Databases')],
+            ['backups', t('Backups')],
+            ['allocations', t('Ports')],
+            ['subdomains', t('Subdomains')],
+          ] as const
+        ).map(([k, l]) => (
+          <Field key={k} label={l} name={`featureLimits.${k}`}>
+            <NumberInput min={0} value={f[k]} onChange={(v) => onChange({ ...f, [k]: v })} />
+          </Field>
+        ))}
+      </div>
+      <details>
+        <summary className="text-dim">{t('Available features')}</summary>
+        <p className="mt-2 text-sm text-dim">
+          {t('What is off is hidden and refused for everyone on this server except administrators.')}
+        </p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {(
+            [
+              ['server.console.send', t('Send commands')],
+              ['server.files.read', t('Files')],
+              ['server.files.sftp', t('SFTP')],
+              ['server.backups.read', t('Backups')],
+              ['server.databases.read', t('Databases')],
+              ['server.automations.read', t('Automations')],
+              ['server.startup.read', t('Startup')],
+              ['server.network.read', t('Network')],
+              ['server.users.read', t('People')],
+              ['server.activity.read', t('Activity')],
+              ['server.git.read', t('Git')],
+              ['server.settings.update', t('Name and settings')],
+              ['server.settings.reinstall', t('Install again')],
+            ] as const
+          ).map(([p, l]) => (
+            <Checkbox
+              key={p}
+              label={l}
+              checked={!locked.includes(p)}
+              onChange={(e) =>
+                onChange({
+                  ...f,
+                  locked: e.target.checked ? locked.filter((x) => x !== p) : [...locked, p],
+                })
+              }
+            />
+          ))}
+        </div>
+      </details>
+    </>
+  )
+}
 
 /** Searches while typing. Nothing is preloaded, so it works with thousands of entries. */
 function Picker<T extends { id: string }>({

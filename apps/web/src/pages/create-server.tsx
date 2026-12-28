@@ -1,6 +1,7 @@
 import type { ImageSpec } from '@airlink/schemas'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
+import { CardBackground } from '../app/edit-server.tsx'
 import {
   FeatureFields,
   type Features,
@@ -62,6 +63,7 @@ function Create({ admin }: { admin: boolean }) {
   const [port, setPort] = useState('')
   const [start, setStart] = useState(true)
   const [startup, setStartup] = useState('')
+  const [background, setBackground] = useState('')
   const [template, setTemplate] = useState('')
   const full = useApi(
     '/admin/images/{imageId}',
@@ -143,6 +145,7 @@ function Create({ admin }: { admin: boolean }) {
                     ...(owner ? { ownerId: owner.id } : {}),
                     ...(nodeId ? { nodeId } : {}),
                     ...(port ? { allocationId: port } : {}),
+                    background,
                   },
                 })
               : await api.post('/servers', { body })
@@ -279,6 +282,11 @@ function Create({ admin }: { admin: boolean }) {
                   )}
                   {basic.map(input)}
                 </div>
+                {admin && (
+                  <div className="mt-4">
+                    <CardBackground value={background} egg={full?.background} onChange={setBackground} />
+                  </div>
+                )}
               </Panel>
               <Panel
                 title={t('Resources')}

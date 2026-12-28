@@ -70,7 +70,7 @@ packages/codegen    Generators, pinned to TypeScript 6
 packages/theme-sdk  packages/plugin-sdk  packages/extension-cli
 proto/              Messages between panel and daemon
 deploy/             Installer, airlink command, releases, Docker Compose, systemd units
-examples/           One plugin and one theme
+examples/           Two plugins and one theme
 registry/           Official store, shipped inside the panel
 tests/              Browser tests with real nodes, installation test, load test, demo test, real eggs
 ```
@@ -107,6 +107,7 @@ allow = not suspended(actor)
     and server state allows it                    (suspended, installing, transferring)
 ```
 
+- `feature_limits.locked` of a server takes rights away from its owner, subusers and support grants. Roles of administrators keep them. `serverAccess` applies it, so the panel, API and SFTP follow. Automations are checked when they are saved, so existing ones keep running.
 - Permission keys are dotted, for example `server.console.read`, `server.console.send`, `server.power.start`, `server.files.write`, `admin.nodes.update`. They live in `packages/schemas/src/permissions.ts` with translated labels, risk level and implied permissions. Plugins add keys under `plugin.<id>.*`.
 - Wildcards are resolved when a grant is saved, so a new permission is never granted silently.
 - Nobody can grant a permission they do not hold.
@@ -262,9 +263,10 @@ The package is a `.tgz` with an `airlink.json`. `packages/schemas/src/extension.
 - **Server part:** one Node process per plugin, connected over an IPC channel. It has no network, no file access outside its folder and no secrets. API calls, database, HTTP requests and settings go through the panel, which checks each one against the granted permissions. A crash ends only that process. Restarts back off, and three crashes in ten minutes disable the plugin with an alert. A handler that takes longer than 30 seconds fails.
 - **API calls** run through the panel's own routes with an actor of type `plugin`. The same authorization, validation and audit log apply as for people.
 - **Routes** live under `/api/v1/plugins/<id>/`. Each declares who may call it, and the panel checks that first.
+- **Guards** (`apps/api/src/core/guards.ts`) let a plugin refuse a start, a new server, a deletion or a new account, with a reason. They fail closed: no answer means no. `server.start` is asked in the gateway, so every way to start a server passes it. Starts by the node itself do not.
 - **Database:** its own PostgreSQL schema _and role_. It cannot read core tables. Uninstalling drops the schema.
-- **UI part:** ES module with named slots (`server.tab`, `server.overview`, `dashboard.card`, `account.section`, …), pages and generated settings forms.
-- **Daemon part:** a core WebAssembly module, run by the `wasmi` interpreter. It imports one function, `airlink.call`, that takes and returns JSON. Every operation needs a granted capability (`daemon:files:read`, `daemon:files:write`, `daemon:console:write`, `daemon:stats:read`, `daemon:http:<host>`). Instructions, 32 MiB memory and 20 seconds are the limits. We chose this over the component model because it needs no JIT compiler, keeps the daemon small and works on every CPU.
+- **UI part:** ES module with named slots (`server.tab`, `server.top`, `server.overview`, `dashboard.card`, `account.section`, …), pages (also public ones for visitors) and generated settings forms.
+- **Daemon part:** a core WebAssembly module, run by the `wasmi` interpreter. It imports one function, `airlink.call`, that takes and returns JSON. Every operation needs a granted capability (`daemon:files:read`, `daemon:files:write`, `daemon:console:write`, `daemon:stats:read`, `daemon:processes:read`, `daemon:http:<host>`). Instructions, 32 MiB memory and 20 seconds are the limits. We chose this over the component model because it needs no JIT compiler, keeps the daemon small and works on every CPU.
 - **Updates** that ask for new permissions stop the plugin until an administrator accepts them.
 - **Honest trust statement:** Node documents its permission model as a "seat belt", not protection against malicious code. We use it to catch mistakes. Installation says: _"This plugin's server part runs on your panel server. Install it only if you trust the author."_ Plugins with only a WASM part show a sandboxed label.
 - The UI part runs in the page and can act as the signed-in user. The install dialog says this.

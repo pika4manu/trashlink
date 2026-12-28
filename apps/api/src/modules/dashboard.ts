@@ -1,3 +1,4 @@
+import { changeOf } from '@airlink/schemas'
 import type { FastifyInstance } from 'fastify'
 import { sql } from 'kysely'
 import { z } from 'zod'
@@ -16,7 +17,6 @@ const prefs = z.object({
   folderId: z.uuid().nullable(),
   tags: z.array(z.string().trim().min(1).max(30)).max(10),
   icon: z.string().max(200),
-  background: z.string().max(200),
   position: z.number().int(),
   /** When you last opened this server. */
   viewedAt: iso.nullable(),
@@ -26,7 +26,6 @@ const none: z.output<typeof prefs> = {
   folderId: null,
   tags: [],
   icon: '',
-  background: '',
   position: 0,
   viewedAt: null,
 }
@@ -35,7 +34,6 @@ const toPrefs = (r: any) => ({
   folderId: r.folder_id,
   tags: r.tags,
   icon: r.icon,
-  background: r.background,
   position: r.position,
   viewedAt: r.viewed_at,
 })
@@ -114,7 +112,7 @@ export default function dashboard(app: FastifyInstance) {
   me('PATCH /folders/:folderId', {
     summary: 'Change a folder',
     policy: { user: true },
-    body: folder.partial(),
+    body: changeOf(folder),
     handler: async ({ actor, params, body, req }) => {
       const id = (params as any).folderId
       const given = Object.fromEntries(Object.entries(body).filter(([k]) => k in (req.body as object)))
@@ -144,7 +142,7 @@ export default function dashboard(app: FastifyInstance) {
   srv('PATCH /prefs', {
     summary: 'Your own view of a server: favourite, folder, tags, icon',
     policy: { server: true },
-    body: prefs.omit({ viewedAt: true }).partial(),
+    body: changeOf(prefs.omit({ viewedAt: true })),
     response: prefs,
     handler: async ({ actor, access, body }) => {
       if (
@@ -169,7 +167,6 @@ export default function dashboard(app: FastifyInstance) {
         folder_id: p.folderId,
         tags: p.tags,
         icon: p.icon,
-        background: p.background,
         position: p.position,
       }
       await db

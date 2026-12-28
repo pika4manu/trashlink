@@ -26,6 +26,7 @@ export default defineConfig({
           'command-line',
           'configuration',
           'billing',
+          'free-hosting',
         ),
         group('Extend', 'api', 'webhooks', 'mcp', 'plugins', 'themes', 'store'),
         group('API reference', { autogenerate: { directory: 'reference' } }),
