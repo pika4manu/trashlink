@@ -303,6 +303,8 @@ The installer uses system packages and systemd. This avoids needing Docker for p
 
 - The panel ships as a self-contained archive with its own Node runtime in `/opt/airlink/panel/<version>`. A `current` symlink makes switching and rollback quick.
 - PostgreSQL comes from the distribution. An existing installation is reused with a separate database and role; nothing else in it is touched.
+- On a terminal the installer asks for the parts, the domain and the email address; options answer in advance. It reads from `/dev/tty`, because the script itself comes through a pipe.
+- It creates the first administrator with a random password and shows it once. The account can only change its password until that is done (`must_change_password`).
 - If ports 80 or 443 are taken, the installer does not touch the other service. It picks a free port and prints a proxy snippet.
 - A release has a list of checksums with an Ed25519 signature. The installer contains the public key and checks both.
 
@@ -328,7 +330,7 @@ Passkeys need a domain, because WebAuthn does not allow an IP address as its ide
 | Everything together | Playwright with a real panel, two nodes and real containers: desktop, phone, both color modes, right to left, automated accessibility rules |
 | Real eggs           | `tests/eggs.sh` (§10)                                                                                                                       |
 | Outages             | Daemon and panel are stopped while servers run                                                                                              |
-| Installer           | `tests/install.sh` on all supported systems: install, run again, update, remove, come back, purge                                           |
+| Installer           | `tests/questions.sh` for the questions; `tests/install.sh` on all supported systems: install, run again, update, remove, come back, purge   |
 | Documentation       | Its commands run in `tests/e2e/docs.spec.ts`, and every link is checked                                                                     |
 | Supply chain        | Licences, known vulnerabilities, bill of materials, signed releases                                                                         |
 | Goals for speed     | Size of the first page in every build, `load.spec.ts` for the rest                                                                          |

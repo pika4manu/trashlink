@@ -1021,3 +1021,17 @@ export const useDebounced = <V,>(v: V, ms = 250) => {
   return d
 }
 export { codeText, errorText }
+/** The Airlink logo in the color of the text around it, so it works on light and dark. */
+export const Logo = ({ className = 'h-5' }: { className?: string }) => (
+  <svg viewBox="0 0 141 77" className={`w-auto flex-none ${className}`} fill="currentColor" aria-hidden>
+    <path d="M47.6 7.8 57.8 2.5l45.4 20.1 18-7.1c6-2.2 11-.8 15 3.1L106 30 81.5 41.2 48 51.1c-2.3 0-4-.6-6.2-2.1L23.1 35l14.4-6L54 38.8l22.9-8.2z" />
+    <path d="M136.2 18.6c4.3 3.7 3 6.5-.6 7.9L83.1 46.9 48 51.1l33.5-9.9L106 30z" opacity=".75" />
+    <path
+      d="M5.7 45.2 16.2 41M7.5 62.5l22-8.2M26.8 70.9l22-8.4"
+      stroke="currentColor"
+      strokeWidth="5.4"
+      strokeLinecap="round"
+      opacity=".45"
+    />
+  </svg>
+)

@@ -64,6 +64,7 @@ import {
   Dialog,
   EmptyState,
   IconButton,
+  Logo,
   Menu,
   Note,
   Segmented,
@@ -413,9 +414,7 @@ export function Brand() {
       {look.branding.logoUrl ? (
         <img src={look.branding.logoUrl} alt="" className="h-6 max-w-32 object-contain" />
       ) : (
-        <svg viewBox="0 0 24 24" className="size-5 flex-none" aria-hidden>
-          <path d="M2 21 10 3h4l8 18h-4.6l-1.5-3.6H8L6.5 21zm7.6-7.3h4.7L12 7.9z" fill="currentColor" />
-        </svg>
+        <Logo />
       )}
       <span className="truncate">{look.name}</span>
     </Link>

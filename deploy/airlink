@@ -55,8 +55,6 @@ why() { journalctl -u "$1" -n 200 --no-pager -o cat 2>/dev/null | grep -v '\.ser
 
 # ── Web server ──────────────────────────────────────────────────────────────
 is_ip() { [[ $1 =~ ^[0-9.]+$ || $1 == *:* ]]; }
-is_private() { [[ $1 =~ ^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.|f[cd]|fe80|::1) ]]; }
-valid_name() { [[ ${#1} -le 253 && $1 =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$ ]]; }
 host_of() { if [[ $1 == *:* ]]; then echo "[$1]"; else echo "$1"; fi; }
 main_ip() { ip -j route get 1.1.1.1 2>/dev/null | jq -r '.[0].prefsrc // empty' 2>/dev/null || true; }
 # write_caddy uses DOMAIN ADDRESS TLS(auto|own|internal|ip) HTTPS_PORT HTTP_PORT PANEL_PORT EMAIL
@@ -100,7 +98,7 @@ load_address() {
 panel_url() { local p=''; [[ $HTTPS_PORT == 443 ]] || p=":$HTTPS_PORT"; echo "https://$(host_of "${DOMAIN:-$ADDRESS}")$p"; }
 # Puts the address into the settings of the panel, together with the certificate that nodes have to trust.
 save_address() {
-  keep DOMAIN "$DOMAIN"; keep ADDRESS "$ADDRESS"; keep TLS "$TLS"; keep HTTPS_PORT "$HTTPS_PORT"; keep HTTP_PORT "$HTTP_PORT"; keep EMAIL "$EMAIL"
+  keep DOMAIN "$DOMAIN"; keep ADDRESS "$ADDRESS"; keep TLS "$TLS"; keep HTTPS_PORT "$HTTPS_PORT"; keep HTTP_PORT "$HTTP_PORT"; keep EMAIL "$EMAIL"; keep URL_SAVED 1
   if [[ $TLS == proxy ]]; then env_set AIRLINK_URL "https://$DOMAIN"; else env_set AIRLINK_URL "$(panel_url)"; fi
   local ca=/var/lib/airlink-caddy/caddy/pki/authorities/local/root.crt
   if [[ $TLS == internal ]]; then
@@ -329,11 +327,11 @@ daemon_ping() { local l; l=$(awk '/^\[/{s=$0} s=="[direct]" && /^listen/{gsub(/[
 cmd_setup() {
   root
   declare -gA O=()
-  local a panel=1 daemon=1
+  local a panel=1 daemon=1 parts
   while (($#)); do
     a=$1; shift
     case $a in
-      --panel-only) daemon='' ;; --daemon-only | --daemon) panel='' ;;
+      --parts=panel) daemon='' ;; --parts=daemon) panel='' ;; --parts=*) ;;
       --self-signed | --behind-proxy | --skip-checks) O[${a#--}]=1 ;;
       --*) O[${a#--}]=${1:-}; shift ;;
     esac
@@ -342,6 +340,9 @@ cmd_setup() {
   for a in port http-port internal-port sftp-port; do [[ -z ${O[$a]:-} || ${O[$a]} =~ ^[0-9]{1,5}$ && ${O[$a]} -lt 65536 ]] || die "--$a needs a port number."; done
   exec 9>/run/airlink-setup.lock; flock -n 9 || die "Another installation or update is running."
   install -d -m 755 "$ETC"
+  # Remembered, so running the installer again without an answer repairs what is there and adds nothing.
+  parts=both; [[ -n $panel ]] || has_panel || parts=daemon; [[ -n $daemon ]] || has_daemon || parts=panel
+  keep PARTS "$parts"
   [[ -z ${O[acme-ca]:-} ]] || { [[ ${O[acme-ca]} == https://* ]] || die "--acme-ca needs an https address."; ACME_CA=${O[acme-ca]}; keep ACME_CA "$ACME_CA"; }
   local mem; mem=$(awk '/MemTotal/{print int($2/1024)}' /proc/meminfo); ((mem > 900)) || warn "This machine has only $mem MB of memory. Airlink itself needs about 512 MB."
   if [[ -n $panel ]]; then setup_panel; fi
@@ -357,10 +358,18 @@ cmd_setup() {
   fi
   echo
   if [[ -n $panel ]]; then
-    local setup; setup=$(panel_cli setup-link 2>/dev/null || true)
+    # Fails on a panel that has accounts already. Then there is nothing to show.
+    local first; first=$(panel_cli first-admin --email "$EMAIL" --json 2>/dev/null || true)
     ok "${B}Airlink is ready.${N}"
     echo
-    if [[ -n $setup ]]; then echo "  Create your account (this link works once, for 24 hours):"; echo "  ${B}$setup${N}"; else echo "  $(env_get AIRLINK_URL)"; fi
+    echo "  Panel     ${B}$(env_get AIRLINK_URL)${N}"
+    if [[ -n $first ]]; then
+      echo "  Username  ${B}$(jq -r .username <<<"$first")${N}"
+      echo "  Password  ${B}$(jq -r .password <<<"$first")${N}"
+      echo
+      echo "  This password is for the first sign-in, where you choose your own. It is shown only now."
+      echo "  If you lose it: sudo airlink admin reset admin"
+    elif first=$(panel_cli setup-link 2>/dev/null); then echo "  Create your account (this link works once, for 24 hours):"; echo "  ${B}$first${N}"; fi
     [[ $TLS != internal ]] || { echo; echo "  Your browser will warn about the certificate, because it is self-signed. Its fingerprint (SHA-256):"; echo "  $(echo | openssl s_client -connect "127.0.0.1:$HTTPS_PORT" -servername "$ADDRESS" 2>/dev/null | openssl x509 -noout -fingerprint -sha256 2>/dev/null | cut -d= -f2)"; echo "  With a domain you get a trusted one: sudo airlink address panel.example.com"; }
     if [[ $TLS == proxy ]]; then echo; echo "  Forward https://$DOMAIN to http://127.0.0.1:$PANEL_PORT, including WebSockets. Examples: https://pika4manu.github.io/trashlink/install/#your-own-reverse-proxy"
     elif [[ $HTTPS_PORT != 443 ]]; then echo; echo "  To use port 443 later, forward it from the program that uses it now to https://127.0.0.1:$HTTPS_PORT."; fi

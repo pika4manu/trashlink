@@ -60,6 +60,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - run: shellcheck -S warning deploy/install.sh deploy/airlink deploy/docker/*.sh tests/*.sh
+      - name: Questions of the installer
+        run: tests/questions.sh
 
   daemon:
     runs-on: ubuntu-24.04
@@ -114,7 +116,8 @@ jobs:
     timeout-minutes: 45
     services:
       postgres:
-        image: postgres:17-alpine
+        # Not newer than pg_dump on the runner, which the backup of the panel uses.
+        image: postgres:16-alpine
         env: { POSTGRES_USER: airlink, POSTGRES_PASSWORD: airlink, POSTGRES_DB: airlink }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U airlink" --health-interval 2s --health-retries 20
@@ -141,7 +144,7 @@ jobs:
         run: pnpm --filter @airlink/web build:demo && pnpm --filter @airlink/tests exec playwright test --config demo.config.ts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
-        with: { name: browser-traces, path: tests/test-results, retention-days: 7 }
+        with: { name: browser-traces, path: .dev/stack, include-hidden-files: true, retention-days: 7 }
 
   packages:
     needs: [panel, binaries]

@@ -2340,6 +2340,10 @@
           "twoFactorRequired": {
            "type": "boolean"
           },
+          "passwordChangeRequired": {
+           "type": "boolean",
+           "description": "The password is from the installer. Nothing else works until it is changed."
+          },
           "elevated": {
            "type": "boolean"
           },
@@ -2380,6 +2384,7 @@
           "passkeys",
           "recoveryCodesLeft",
           "twoFactorRequired",
+          "passwordChangeRequired",
           "elevated",
           "impersonator",
           "adminPermissions",

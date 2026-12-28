@@ -36,6 +36,8 @@ const texts: Record<string, string> = {
   invalid_or_expired_token: msg('This link was used already or has expired. Request a new one.'),
   setup_complete: msg('Airlink is already set up. Sign in instead.'),
   passkey_failed: msg('The passkey was not accepted.'),
+  password_change_required: msg('Choose your own password first.'),
+  password_unchanged: msg('This is the old password. Choose another one.'),
   two_factor_setup_required: msg('Set up two-factor authentication first.'),
   last_login_method: msg('This is your only way to sign in. Add another one first.'),
   totp_already_enabled: msg('Two-factor authentication is already on.'),

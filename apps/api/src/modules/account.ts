@@ -81,7 +81,7 @@ export default function account(app: FastifyInstance) {
   const route = router(app, '/account', 'Account')
   route('GET /', {
     summary: 'The signed-in account',
-    policy: { user: true, allowPending2fa: true },
+    policy: { user: true, allowPending2fa: true, allowFirstPassword: true },
     response: z.object({
       id: z.string(),
       email: z.string(),
@@ -95,6 +95,9 @@ export default function account(app: FastifyInstance) {
       passkeys: z.number(),
       recoveryCodesLeft: z.number(),
       twoFactorRequired: z.boolean(),
+      passwordChangeRequired: z
+        .boolean()
+        .describe('The password is from the installer. Nothing else works until it is changed.'),
       elevated: z.boolean(),
       impersonator: z.string().nullable(),
       adminPermissions: z.array(z.string()),
@@ -132,6 +135,7 @@ export default function account(app: FastifyInstance) {
         passkeys: Number((await n('webauthn_credentials')).n),
         recoveryCodesLeft: Number((await n('recovery_codes')).n),
         twoFactorRequired: req.pending2fa,
+        passwordChangeRequired: req.firstPassword,
         elevated: actor.elevated,
         impersonator: actor.impersonatorId
           ? ((
@@ -194,7 +198,7 @@ export default function account(app: FastifyInstance) {
   })
   route('POST /password', {
     summary: 'Change the password and sign out other devices',
-    policy: { user: true, noApiKey: true },
+    policy: { user: true, allowFirstPassword: true, noApiKey: true },
     rate: 10,
     body: z.object({ currentPassword: z.string().max(256).optional(), newPassword: password }),
     handler: async ({ actor, body }) => {
@@ -210,9 +214,10 @@ export default function account(app: FastifyInstance) {
           : !actor.elevated
       )
         throw new ApiError(401, 'invalid_credentials')
+      if (body.newPassword === body.currentPassword) throw invalid('password_unchanged')
       await db
         .updateTable('users')
-        .set({ password_hash: await hashPassword(body.newPassword) })
+        .set({ password_hash: await hashPassword(body.newPassword), must_change_password: false })
         .where('id', '=', actor.userId)
         .execute()
       await db

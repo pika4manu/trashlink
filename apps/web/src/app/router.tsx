@@ -54,6 +54,7 @@ function Private() {
         replace
       />
     )
+  if (me.data.passwordChangeRequired) return <Navigate to="/welcome" replace />
   if (me.data.twoFactorRequired && place.pathname !== '/account/security')
     return <Navigate to="/account/security" replace />
   return (
@@ -85,6 +86,7 @@ const admin = createRoute({ getParentRoute: () => priv, path: '/admin', componen
 const tree = root.addChildren([
   page(root, '/login', auth, 'Login'),
   page(root, '/setup', auth, 'Setup'),
+  page(root, '/welcome', auth, 'Welcome'),
   page(root, '/sso', auth, 'SignInLink'),
   page(root, '/register', auth, 'Register'),
   page(root, '/forgot', auth, 'Forgot'),

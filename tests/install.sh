@@ -31,25 +31,33 @@ container() { docker inspect -f '{{.State.StartedAt}} {{.State.Running}}' "airli
 
 step "install $old"
 curl -fsS "$releases/v$old/install.sh" -o "$work/install.sh"
-bash "$work/install.sh" --self-signed ${INSTALL_ARGS:-} --version "$old" | tee "$work/log"
+# On a terminal it asks: what to install, the email address and whether to start.
+printf '1\nowner@example.com\ny\n' | script -qec "bash '$work/install.sh' --self-signed ${INSTALL_ARGS:-} --version '$old'" /dev/null | sed -u 's/\r$//' | tee "$work/log"
+grep -q "Airlink is ready" "$work/log"
 url=$(sed -n 's/^AIRLINK_URL=//p' /etc/airlink/panel.env | tr -d "\"'")
 [[ -n $url ]]
 
-step "first account, node and server"
-token=$(airlink setup-link | sed -n 's/.*token=//p')
-call POST /auth/setup "{\"token\":\"$token\",\"email\":\"admin@example.com\",\"username\":\"admin\",\"password\":\"a-long-test-password\"}" >/dev/null
+step "first sign-in, node and server"
+password=$(sed -n 's/^  Password  //p' "$work/log" | sed 's/\x1b\[[0-9;]*m//g')
+[[ -n $password ]]
+call POST /auth/login "{\"login\":\"admin\",\"password\":\"$password\"}" >/dev/null
+! call GET /admin/nodes 2>/dev/null || { echo "The password of the installer opens the panel." >&2; false; }
+call POST /account/password "{\"currentPassword\":\"$password\",\"newPassword\":\"a-long-test-password\"}" >/dev/null
 wait_for 60 "the node" online
 image=$(call POST /admin/images '{"spec":{"name":"Test","startup":"sh run.sh","images":[{"name":"Alpine","ref":"alpine:3.21"}],"stop":{"type":"command","value":"quit"},"done":["Ready"],"variables":[],"install":{"image":"alpine:3.21","entrypoint":"sh","script":"cd /mnt/server\necho \"echo Ready; while read l; do [ \\$l = quit ] && exit 0; echo got \\$l; done\" > run.sh\n"}}}' | json v.id)
 id=$(call POST /admin/servers "{\"name\":\"test\",\"imageId\":\"$image\",\"limits\":{\"memory\":134217728,\"disk\":1073741824,\"cpu\":${CPU_LIMIT:-100}},\"featureLimits\":{\"databases\":0,\"backups\":1,\"allocations\":1,\"subdomains\":0},\"start\":true}" | json v.id)
 wait_for 120 "the server" state running
 before=$(container)
 
+[[ $(call GET /account | json v.email) == owner@example.com ]]
+
 step "installing again changes nothing"
 sum=$(sha256sum /etc/airlink/master.key /etc/airlink/daemon.toml)
-bash "$work/install.sh" --self-signed ${INSTALL_ARGS:-} --version "$old" >"$work/log2" || { cat "$work/log2"; false; }
+bash "$work/install.sh" --yes --self-signed ${INSTALL_ARGS:-} --version "$old" >"$work/log2" || { cat "$work/log2"; false; }
 [[ $(sha256sum /etc/airlink/master.key /etc/airlink/daemon.toml) == "$sum" ]]
 wait_for 60 "the node" online
 [[ $(container) == "$before" ]]
+! grep -q '^  Password' "$work/log2" || { echo "A second installation made another account." >&2; false; }
 
 step "update to $new"
 airlink update --check
@@ -70,7 +78,7 @@ airlink uninstall --yes
 
 step "install $new over the old data"
 curl -fsS "$releases/v$new/install.sh" -o "$work/install.sh"
-bash "$work/install.sh" --self-signed ${INSTALL_ARGS:-} --version "$new" >"$work/log3" || { cat "$work/log3"; false; }
+bash "$work/install.sh" --yes --self-signed ${INSTALL_ARGS:-} --version "$new" >"$work/log3" || { cat "$work/log3"; false; }
 wait_for 60 "the node" online
 state running || call POST /servers/power "{\"serverIds\":[\"$id\"],\"action\":\"start\"}" >/dev/null
 wait_for 60 "the server" state running

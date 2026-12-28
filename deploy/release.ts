@@ -38,8 +38,11 @@ const { values: o } = parseArgs({
 const root = resolve(import.meta.dirname, '..')
 const NODE = '26.15.1'
 const CADDY = '2.11.9'
-/** Pinned, so a changed image cannot slip in. */
-const CADDY_IMAGE = 'caddy@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7'
+/** Pinned, so a changed image cannot slip in. One per processor: Docker may keep only one image per digest. */
+const CADDY_IMAGE = {
+  amd64: 'caddy@sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424',
+  arm64: 'caddy@sha256:9ee998103a2bc0d4392bbe9738b4069da1562d6920b3cd8088cfd098a8270120',
+} as Record<string, string>
 const triple = { amd64: 'x86_64-unknown-linux-musl', arm64: 'aarch64-unknown-linux-musl' } as Record<
   string,
   string
@@ -101,8 +104,8 @@ function node(arch: string) {
 function caddy(arch: string) {
   const file = join(cache, `caddy-${CADDY}-${arch}`)
   if (!existsSync(file)) {
-    run('docker', ['pull', '-q', '--platform', `linux/${arch}`, CADDY_IMAGE])
-    const id = run('docker', ['create', '--platform', `linux/${arch}`, CADDY_IMAGE])
+    run('docker', ['pull', '-q', '--platform', `linux/${arch}`, CADDY_IMAGE[arch]!])
+    const id = run('docker', ['create', '--platform', `linux/${arch}`, CADDY_IMAGE[arch]!])
       .toString()
       .trim()
     try {

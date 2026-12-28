@@ -45,6 +45,7 @@ export async function createUser(
     locale?: string
     verified?: boolean
     quota?: object
+    mustChangePassword?: boolean
   },
   trx: Db = db,
 ) {
@@ -60,6 +61,7 @@ export async function createUser(
         locale: u.locale ?? (await getSetting('general')).locale,
         email_verified_at: u.verified ? new Date() : null,
         quota: JSON.stringify(u.quota ?? {}),
+        must_change_password: !!u.mustChangePassword,
       })
       .execute()
   } catch (e) {
@@ -421,7 +423,7 @@ export default function auth(app: FastifyInstance) {
   })
   route('POST /logout', {
     summary: 'Log out',
-    policy: { user: true, allowPending2fa: true, noApiKey: true },
+    policy: { user: true, allowPending2fa: true, allowFirstPassword: true, noApiKey: true },
     handler: async ({ actor, reply }) => {
       await db.deleteFrom('sessions').where('id', '=', actor.sessionId!).execute()
       clearSession(reply)
@@ -597,7 +599,7 @@ export default function auth(app: FastifyInstance) {
       const t = await redeemToken('password.reset', body.token)
       await db
         .updateTable('users')
-        .set({ password_hash: await hashPassword(body.password) })
+        .set({ password_hash: await hashPassword(body.password), must_change_password: false })
         .where('id', '=', t.subject_id!)
         .execute()
       await db.deleteFrom('sessions').where('user_id', '=', t.subject_id!).execute()

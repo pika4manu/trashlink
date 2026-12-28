@@ -20,14 +20,18 @@ async function allowed(a: Actor, topic: string): Promise<boolean> {
 }
 /** Live updates. Send `{"subscribe": ["server:<id>"]}` or `{"unsubscribe": [...]}`. Your own user topic is always included. */
 export default function events(app: FastifyInstance) {
-  routes.push({ method: 'GET', url: '/api/v1/events', policy: { user: true, allowPending2fa: true } })
+  routes.push({
+    method: 'GET',
+    url: '/api/v1/events',
+    policy: { user: true, allowPending2fa: true, allowFirstPassword: true },
+  })
   app.get(
     '/api/v1/events',
     {
       websocket: true,
       schema: { hide: true } as any,
       preValidation: async (req: FastifyRequest) =>
-        void (await authorize(req, { user: true, allowPending2fa: true })),
+        void (await authorize(req, { user: true, allowPending2fa: true, allowFirstPassword: true })),
     },
     (ws, req) => {
       const actor = req.actor!

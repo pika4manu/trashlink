@@ -14,6 +14,7 @@ import {
   Field,
   Form,
   Input,
+  Logo,
   Note,
   PasswordInput,
   Select,
@@ -41,13 +42,7 @@ function Frame({ title, hint, children }: { title: string; hint?: ReactNode; chi
     <div className="grid min-h-dvh md:grid-cols-[minmax(340px,460px)_1fr]">
       <main className="flex flex-col border-e bg-side px-10 py-8 max-sm:px-5">
         <p className="flex items-center gap-2 text-lg font-semibold">
-          {look.branding.logoUrl ? (
-            <img src={look.branding.logoUrl} alt="" className="h-7" />
-          ) : (
-            <svg viewBox="0 0 24 24" className="size-5" aria-hidden>
-              <path d="M2 21 10 3h4l8 18h-4.6l-1.5-3.6H8L6.5 21zm7.6-7.3h4.7L12 7.9z" fill="currentColor" />
-            </svg>
-          )}
+          {look.branding.logoUrl ? <img src={look.branding.logoUrl} alt="" className="h-7" /> : <Logo />}
           {look.name}
         </p>
         <div className="my-auto grid gap-5 py-10">
@@ -95,14 +90,16 @@ function Frame({ title, hint, children }: { title: string; hint?: ReactNode; chi
             preserveAspectRatio="xMidYMid slice"
             viewBox="0 0 800 800"
           >
+            {/* The plane of the logo and its way through the air */}
             {Array.from({ length: 13 }, (_, i) => (
               <path
                 key={i}
-                d={`M${-60 + i * 34} 860 ${330 + i * 14} ${60 + i * 26}h${120 - i * 8}L${930 - i * 26} 860`}
+                transform={`translate(${66 - i * 24} ${190 + i * 9.4}) scale(4.9)`}
+                d="M47.6 7.8 57.8 2.5l45.4 20.1 18-7.1c6-2.2 11-.8 15 3.1 4.4 3.8 3.1 6.6-.5 7.9L83.1 46.9 48 51.1c-2.3 0-4-.6-6.2-2.1L23.1 35l14.4-6L54 38.8l22.9-8.2z"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="1"
-                opacity={1 - i * 0.065}
+                vectorEffect="non-scaling-stroke"
+                opacity={1 - i * 0.075}
               />
             ))}
           </svg>
@@ -490,6 +487,60 @@ export function Reset() {
           />
         </Field>
       </Form>
+    </Frame>
+  )
+}
+/** The first login with the password from the installer. */
+export function Welcome() {
+  const go = useNavigate()
+  const me = useMaybeMe()
+  const [old, setOld] = useState('')
+  const [password, setPassword] = useState('')
+  const open = me.data?.passwordChangeRequired
+  useEffect(() => {
+    if (!me.isLoading && !open) void go({ to: '/', replace: true })
+  }, [me.isLoading, open])
+  if (!open) return null
+  return (
+    <Frame
+      title={t('Choose your own password')}
+      hint={t('The password from the installer was on a screen, so it only works for the first sign-in.')}
+    >
+      <Form
+        submit={t('Save password')}
+        onSubmit={async () => {
+          await api.post('/account/password', { body: { currentPassword: old, newPassword: password } })
+          await signedIn()
+          void go({ to: '/', replace: true })
+        }}
+      >
+        <input type="text" hidden readOnly autoComplete="username" value={me.data!.username} />
+        <Field label={t('Password from the installer')} name="currentPassword">
+          <PasswordInput
+            required
+            autoFocus
+            autoComplete="current-password"
+            value={old}
+            onChange={(e) => setOld(e.target.value)}
+          />
+        </Field>
+        <Field
+          label={t('New password')}
+          name="newPassword"
+          hint={t('At least 10 characters. A few random words work well.')}
+        >
+          <PasswordInput
+            required
+            minLength={10}
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </Field>
+      </Form>
+      <p className="text-sm text-dim">
+        {t('Afterwards you can change your username and email under “Account” and invite more people.')}
+      </p>
     </Frame>
   )
 }

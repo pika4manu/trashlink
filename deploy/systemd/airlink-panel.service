@@ -1,7 +1,6 @@
 [Unit]
 Description=Airlink panel
-After=network-online.target postgresql.service
-Wants=network-online.target
+After=network.target postgresql.service
 StartLimitIntervalSec=0
 
 [Service]

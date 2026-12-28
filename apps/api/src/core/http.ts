@@ -16,7 +16,13 @@ import { type Actor, canAdmin, requireServer, type ServerAccess } from './policy
  */
 export type Policy =
   | { public: string }
-  | { user: true; elevated?: boolean; allowPending2fa?: boolean; noApiKey?: boolean }
+  | {
+      user: true
+      elevated?: boolean
+      allowPending2fa?: boolean
+      allowFirstPassword?: boolean
+      noApiKey?: boolean
+    }
   | { server: ServerPermission | true; elevated?: boolean }
   | { admin: AdminPermission; elevated?: boolean }
 
@@ -66,6 +72,8 @@ declare module 'fastify' {
   interface FastifyRequest {
     actor: Actor | null
     pending2fa: boolean
+    /** The password came from the installer and has to be replaced before anything else. */
+    firstPassword: boolean
   }
 }
 
@@ -195,6 +203,8 @@ export async function authorize(
   const actor = req.actor
   if ('public' in policy) return { actor }
   if (!actor) throw new ApiError(401, 'unauthenticated')
+  if (req.firstPassword && !('user' in policy && policy.allowFirstPassword))
+    throw new ApiError(403, 'password_change_required')
   if (req.pending2fa && !('user' in policy && policy.allowPending2fa))
     throw new ApiError(403, 'two_factor_setup_required')
   if (policy.elevated && !actor.elevated) throw new ApiError(403, 'elevation_required')

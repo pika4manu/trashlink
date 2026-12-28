@@ -19,6 +19,7 @@ const { positionals, values } = parseArgs({
 const [cmd, ...args] = positionals
 const { config, version } = await import('./core/config.ts')
 const usage = `Airlink ${version}
+  first-admin [--email E] [--json]    create the first administrator with a password for the first login
   setup-link                          one-time link to create the first administrator
   admin create --email E --username N create an administrator and print a link to choose a password
   admin reset <user>                  print a link to choose a new password
@@ -80,7 +81,7 @@ async function run() {
     await migrate()
     return say(`Restored the backup of ${m.createdAt} (version ${m.version}).`)
   }
-  if (!['setup-link', 'admin', 'node', 'check'].includes(cmd ?? '')) return say(usage)
+  if (!['setup-link', 'first-admin', 'admin', 'node', 'check'].includes(cmd ?? '')) return say(usage)
   const { db, pool } = await import('./db/index.ts')
   try {
     const { issueToken } = await import('./core/auth.ts')
@@ -99,6 +100,30 @@ async function run() {
     if (cmd === 'setup-link') {
       if (!(await auth.setupRequired())) fail('Airlink is already set up. Use: airlink admin create')
       return say(String(new URL(`/setup?token=${await issueToken('setup', null, 1440)}`, config.url)))
+    }
+    if (cmd === 'first-admin') {
+      if (!(await auth.setupRequired())) fail('Airlink is already set up. Use: airlink admin create')
+      const { randomInt } = await import('node:crypto')
+      // Read from a screen and typed by hand, so without letters that look alike. 20 of them are about 98 bits.
+      const letters = 'abcdefghjkmnpqrstuvwxyz23456789'
+      const password = Array.from({ length: 4 }, () =>
+        Array.from({ length: 5 }, () => letters[randomInt(letters.length)]).join(''),
+      ).join('-')
+      const email = values.email || 'admin@airlink.invalid'
+      if (!auth.email.safeParse(email).success) fail(`${email} is not an email address.`)
+      const username = values.username || 'admin'
+      const id = await auth.createUser({
+        email,
+        username,
+        password,
+        verified: true,
+        mustChangePassword: true,
+      })
+      await auth.grantAdministrator(id)
+      await audit(null, { action: 'cli.admin.create', targetType: 'user', targetId: id })
+      return say(
+        values.json ? JSON.stringify({ username, password }) : `Username: ${username}\nPassword: ${password}`,
+      )
     }
     if (cmd === 'check') {
       const { rows } = await pool.query(

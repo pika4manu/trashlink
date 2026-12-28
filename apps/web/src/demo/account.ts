@@ -17,6 +17,7 @@ const me: Result<'/account'> = {
   passkeys: 1,
   recoveryCodesLeft: 0,
   twoFactorRequired: false,
+  passwordChangeRequired: false,
   elevated: true,
   impersonator: null,
   adminPermissions: admin ? everything : [],

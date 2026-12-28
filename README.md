@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="apps/docs/src/assets/logo-dark.svg">
+  <img src="apps/docs/src/assets/logo-light.svg" alt="" width="120">
+</picture>
+
 # Airlink
 
 Host game servers yourself: a panel for the browser and a small daemon in Rust that runs the servers in containers. Free software under the MIT licence.
@@ -16,6 +21,8 @@ On Ubuntu 24.04 or 26.04, or Debian 12 or 13:
 ```bash
 curl -fsSL https://github.com/pika4manu/trashlink/releases/latest/download/install.sh | sudo bash
 ```
+
+It asks what to install (panel, daemon or both) and for your domain. At the end it shows the username and password for the first sign-in.
 
 [Documentation](https://pika4manu.github.io/trashlink/) · [Move from another panel](https://pika4manu.github.io/trashlink/migration/) · [What is finished](docs/ROADMAP.md) · [Changes](CHANGELOG.md)
 

@@ -30,7 +30,7 @@ Foundation
 
 Accounts
 
-- [x] 1.10 First-run setup link, login, logout, throttling
+- [x] 1.10 First administrator from the installer with a password that has to be changed, setup link, login, logout, throttling
 
 Node and daemon
 
@@ -55,7 +55,7 @@ Servers
 
 Installation
 
-- [~] 1.26 One-command installer for four distributions: rerun-safe, requirement checks, HTTPS by IP; flags for domain, TLS, ports, external database, panel-only and daemon-only. _Open: tested on all four systems with its own certificate, by address, and with a test server for Let's Encrypt; not with the real one._
+- [~] 1.26 One-command installer for four distributions: asks for parts, domain and email, or takes options; rerun-safe, requirement checks, HTTPS by IP; flags for domain, TLS, ports, external database, panel-only and daemon-only. _Open: tested on all four systems with its own certificate, by address, and with a test server for Let's Encrypt; not with the real one._
 - [x] 1.27 Docker Compose
 - [x] 1.31 Documentation site with installation and node guides
 - [x] 1.28 `airlink` CLI: status, logs, admin recovery, safe mode

@@ -79,9 +79,10 @@ if [[ -n ${WITH_SERVICES:-} ]]; then
   docker exec "$name-s3" mkdir -p /tmp/airlink-bk
   export E2E_S3="http://$address:$((port + 30)),airlink-bk,AKTEST,sktest12345" E2E_DB="$address,$((port + 40)),root,rootpw"
 fi
-E2E_SETUP=$(cli setup-link)
+# The tests begin like people do: with the password from the installer. The special runs use the setup link instead.
+if [[ -z ${LOAD:-}${NODES:-} ]]; then E2E_FIRST=$(cli first-admin --email admin@example.com --json | jq -r .password); export E2E_FIRST; else E2E_SETUP=$(cli setup-link); export E2E_SETUP; fi
 export E2E_PANEL_PID=$panel E2E_DAEMON_PID=${daemons[0]} E2E_DAEMON="$binary|$work/daemon1.toml"
-export E2E_SETUP E2E_URL="http://localhost:$port" E2E_STATE="$work/state.json" E2E_OUTPUT="$root/.dev/stack"
+export E2E_URL="http://localhost:$port" E2E_STATE="$work/state.json" E2E_OUTPUT="$root/.dev/stack"
 cd tests
 pnpm exec playwright test "$@"
 # Nothing that the tests typed in or received as a secret may be in a log.

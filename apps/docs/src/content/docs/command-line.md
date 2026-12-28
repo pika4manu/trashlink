@@ -13,7 +13,7 @@ The installer adds the command `airlink`. Most of it needs `sudo`.
 | `airlink restart`                             | Restarts Airlink. Game servers keep running             |
 | `airlink address [NAME]`                      | Shows or changes the address, with automatic HTTPS      |
 | `airlink update [--check]`                    | [Updates](../updates/)                                  |
-| `airlink setup-link`                          | Link to create the first account                        |
+| `airlink setup-link`                          | Link to create the first account, if there is none yet  |
 | `airlink admin create --email E --username N` | Creates an administrator                                |
 | `airlink admin reset USER`                    | Link to set a new password                              |
 | `airlink admin grant USER`                    | Gives full administrator rights                         |

@@ -563,6 +563,7 @@ export default function extensions(app: FastifyInstance) {
         rateLimit(`plugin:${a?.userId ?? req.ip}`, 300, reply)
         if (r.access !== 'public') {
           if (!a) throw new ApiError(401, 'unauthenticated')
+          if (req.firstPassword) throw new ApiError(403, 'password_change_required')
           if (req.pending2fa) throw new ApiError(403, 'two_factor_setup_required')
           if (r.access === 'admin' && !canAdmin(a, 'admin.extensions.manage'))
             throw new ApiError(403, 'forbidden')

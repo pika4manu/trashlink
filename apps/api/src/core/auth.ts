@@ -66,6 +66,7 @@ export function deviceName(ua: string | null | undefined) {
 export async function resolveActor(req: FastifyRequest): Promise<void> {
   req.actor = null
   req.pending2fa = false
+  req.firstPassword = false
   const nonce = req.headers['x-airlink-internal']
   if (typeof nonce === 'string') {
     req.actor = internalActor(nonce)
@@ -90,6 +91,7 @@ export async function resolveActor(req: FastifyRequest): Promise<void> {
       'username',
       'locale',
       'suspended_at',
+      'must_change_password',
       'impersonator_id',
       'elevated_until',
       'last_used_at',
@@ -130,6 +132,7 @@ export async function resolveActor(req: FastifyRequest): Promise<void> {
     elevated: !row.impersonator_id && !!row.elevated_until && row.elevated_until > new Date(),
     ip: req.ip,
   }
+  req.firstPassword = row.must_change_password && !row.impersonator_id
   if (!row.totp && !row.passkey && !row.impersonator_id) {
     const { require2fa } = await getSetting('security')
     req.pending2fa = require2fa === 'everyone' || (require2fa === 'admins' && grants.length > 0)

@@ -8,6 +8,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'Airlink',
+      logo: { light: './src/assets/logo-light.svg', dark: './src/assets/logo-dark.svg' },
       description: 'Host game servers yourself.',
       expressiveCode: { defaultProps: { frame: 'none' } },
       customCss: ['./src/styles/airlink.css'],

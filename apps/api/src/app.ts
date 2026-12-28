@@ -98,6 +98,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   })
   app.decorateRequest('actor', null)
   app.decorateRequest('pending2fa', false)
+  app.decorateRequest('firstPassword', false)
   app.addHook('onRequest', async (req, reply) => {
     reply.headers({
       'x-content-type-options': 'nosniff',

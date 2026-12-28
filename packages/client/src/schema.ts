@@ -7489,6 +7489,8 @@ export interface operations {
                         passkeys: number;
                         recoveryCodesLeft: number;
                         twoFactorRequired: boolean;
+                        /** @description The password is from the installer. Nothing else works until it is changed. */
+                        passwordChangeRequired: boolean;
                         elevated: boolean;
                         impersonator: string | null;
                         adminPermissions: string[];

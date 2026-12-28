@@ -4,7 +4,7 @@
 #   curl -fsSL https://github.com/pika4manu/trashlink/releases/latest/download/install.sh | sudo bash
 #
 # It downloads a release, checks its signature and hands over to the `airlink` command inside, which also does updates.
-# Run it with --help for all options. Running it again repairs an installation and never removes data.
+# It asks what to install. Options answer the questions in advance, see --help. Running it again repairs an installation and never removes data.
 set -Eeuo pipefail
 
 RELEASE_KEY="${AIRLINK_RELEASE_KEY:-@RELEASE_KEY@}"
@@ -27,7 +27,8 @@ Airlink installer
   sudo bash install.sh [options]
 
 What to install
-  (nothing)               panel and daemon on this machine
+  (nothing)               asks; without a terminal: panel and daemon on this machine
+  --all                   panel and daemon on this machine
   --panel-only            only the panel
   --daemon-only           only the daemon; needs --panel and --token from the panel
   --panel URL             address of the panel this node belongs to
@@ -35,7 +36,7 @@ What to install
 
 Address of the panel
   --domain NAME           domain with an automatic certificate
-  --email ADDRESS         contact for the certificate authority (optional)
+  --email ADDRESS         for the first account and the certificate authority (optional)
   --acme-ca URL           another certificate authority that speaks ACME, for example your own
   --address IP            address to use without a domain, if the automatic choice is wrong
   --self-signed           never ask a certificate authority
@@ -46,6 +47,7 @@ Address of the panel
   --internal-port N       port between proxy and panel, default 8080
 
 Other
+  --yes                   never ask, use the defaults
   --database-url URL      use this PostgreSQL database instead of a local one
   --direct NAME           domain of this node, so browsers connect to it directly (with --daemon-only)
   --sftp-port N           SFTP port of this node, default 2022
@@ -105,6 +107,88 @@ fetch() {
   rm -rf "$t"
 }
 
+# ── Questions ───────────────────────────────────────────────────────────────
+valid_name() { [[ ${#1} -le 253 && $1 =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$ ]]; }
+valid_email() { [[ ${#1} -le 254 && $1 =~ ^[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+\.)+[A-Za-z]{2,}$ ]]; }
+is_private() { [[ $1 =~ ^(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.|f[cd]|fe80|::1) ]]; }
+kept() { sed -n "s/^$1=//p" /etc/airlink/install.env 2>/dev/null | tail -1 || true; }
+tell() { printf '%s\n' "$*" >&3; }
+# ask TEXT DEFAULT: the script itself may come from a pipe, so answers are read from the terminal.
+ask() {
+  printf '%s' "  ${B}$1${N}${2:+ [$2]}: " >&3
+  IFS= read -r REPLY <&3 || die "There was no answer. Nothing was installed."
+  REPLY=${REPLY//[[:space:]]/}; REPLY=${REPLY:-${2:-}}
+}
+# points_here NAME: does the domain lead to this machine? Says what is wrong if not.
+points_here() {
+  local to own a
+  to=$(getent ahosts "$1" 2>/dev/null | awk '{print $1}' | sort -u | xargs) || true
+  own=" $(hostname -I 2>/dev/null || true) "
+  [[ -n $to ]] || { tell "  ${Y}!${N} $1 does not point to any address yet. Create an A record for it at your domain provider."; return 1; }
+  for a in $to; do [[ $own != *" $a "* ]] || { tell "  ${G}✓${N} $1 points to this machine ($a)"; return 0; }; done
+  a=$(awk '{print $1}' <<<"$own")
+  if is_private "$a"; then tell "  $1 points to $to. This machine is behind a router or a cloud network, so make sure that this is its public address."; return 0; fi
+  tell "  ${Y}!${N} $1 points to $to, but this machine has ${a:-no address}."; return 1
+}
+ask_domain() { # ask_domain REQUIRED: sets DOMAIN_ANSWER
+  local name='' d
+  tell ''; tell "  The panel needs an address. Use a domain that points to this machine${IP:+ ($IP)}, for example panel.example.com."
+  [[ -n $1 ]] || tell "  Without a domain just press Enter. The panel then uses the IP address."
+  while :; do
+    if [[ -z $name ]]; then
+      ask Domain
+      [[ -n $REPLY || -n $1 ]] || { DOMAIN_ANSWER=''; return 0; }
+      d=${REPLY,,}; d=${d#http*://}; name=${d%%/*}
+    fi
+    if ! valid_name "$name"; then tell "  ${Y}!${N} That is not a domain name."; name=''; continue; fi
+    ! points_here "$name" || break
+    ask "Enter checks again, c continues anyway, or type another domain"
+    case $REPLY in '') ;; c | C) break ;; *) d=${REPLY,,}; d=${d#http*://}; name=${d%%/*} ;; esac
+  done
+  DOMAIN_ANSWER=$name
+}
+# questions PARTS-GIVEN: asks what the options did not say. Sets PARTS and adds options to ARGS.
+questions() {
+  local given=$1 opts=" ${ARGS[*]:-} " asked='' n
+  local IP; IP=$(ip -o route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([^ ]*\).*/\1/p') || true
+  tell ''; tell "${B}Airlink${N}"
+  if [[ -z $given ]]; then
+    asked=1
+    tell ''; tell "  What do you want to install on this machine?"; tell ''
+    tell "  1) Everything    panel and game servers on this machine"
+    tell "  2) Only panel    the website; game servers run on other machines"
+    tell "  3) Only daemon   game servers for a panel that you already have"; tell ''
+    case $PARTS in panel) n=2 ;; daemon) n=3 ;; *) n=1 ;; esac
+    while :; do ask "Your choice" "$n"; case $REPLY in 1) PARTS=both ;; 2) PARTS=panel ;; 3) PARTS=daemon ;; *) tell "  Type 1, 2 or 3."; continue ;; esac; break; done
+  fi
+  if [[ $PARTS == daemon ]]; then
+    if [[ ! -f /etc/airlink/daemon.toml && ( $opts != *" --panel "* || $opts != *" --token "* ) ]]; then
+      asked=1
+      tell ''; tell "  Open your panel and choose Nodes, then Connect a node. It shows a command that does all of this for you."
+      tell "  You can also copy the address and the token from that command. A panel with a self-signed certificate needs the command."
+      if [[ $opts != *" --panel "* ]]; then while :; do ask "Address of the panel"; REPLY=${REPLY%/}; [[ $REPLY == http*://* ]] || REPLY=https://$REPLY; [[ $REPLY =~ ^https?://[A-Za-z0-9.:[-]+\]?(:[0-9]+)?$ ]] && break; tell "  That is not an address. It looks like https://panel.example.com"; done; ARGS+=(--panel "$REPLY"); fi
+      if [[ $opts != *" --token "* ]]; then while :; do ask "Token"; [[ -z $REPLY ]] || break; done; ARGS+=(--token "$REPLY"); fi
+    fi
+  elif [[ -z $(kept URL_SAVED) ]]; then
+    if [[ $opts != *" --domain "* && $opts != *" --address "* && $opts != *" --self-signed "* ]]; then
+      asked=1
+      [[ $opts == *" --behind-proxy "* || $opts == *" --tls-cert "* ]] && n=1 || n=''
+      ask_domain "$n"
+      [[ -z $DOMAIN_ANSWER ]] || ARGS+=(--domain "$DOMAIN_ANSWER")
+    fi
+    if [[ $opts != *" --email "* ]]; then
+      asked=1
+      tell ''; tell "  Your email address is for your account and for messages about the certificate. Enter skips it."
+      while :; do ask Email; [[ -n $REPLY ]] || break; valid_email "$REPLY" && { ARGS+=(--email "$REPLY"); break; }; tell "  ${Y}!${N} That is not an email address."; done
+    fi
+  fi
+  tell ''
+  [[ -n $asked ]] || return 0
+  ask "Everything else is automatic. Start? (y/n)" y
+  [[ $REPLY == [yY]* ]] || { tell "  Nothing was installed."; exit 0; }
+  tell ''
+}
+
 # ── Start ───────────────────────────────────────────────────────────────────
 need_packages() {
   local missing=() p
@@ -116,19 +200,25 @@ need_packages() {
   apt-get -o DPkg::Lock::Timeout=300 install -y -qq --no-install-recommends "${missing[@]}" >/tmp/airlink-apt.log 2>&1 || { tail -20 /tmp/airlink-apt.log >&2; die "Packages could not be installed."; }
 }
 main() {
-  local channel=stable version='' first=panel skip='' node=1 virt a args=("$@")
+  local channel=stable version='' first=panel skip='' yes='' given='' virt a
+  ARGS=(); PARTS=$(kept PARTS); PARTS=${PARTS:-both}
   while (($#)); do
     a=$1; shift
     case $a in
+      --all) PARTS=both given=1; continue ;;
+      --yes | -y) yes=1; continue ;;
+      --daemon-only | --daemon) PARTS=daemon given=1; continue ;;
+      --panel-only) PARTS=panel given=1; continue ;;
+    esac
+    ARGS+=("$a")
+    case $a in
       --help | -h) usage; exit 0 ;;
-      --daemon-only | --daemon) first=daemon ;;
       --skip-checks) skip=1 ;;
-      --panel-only) node='' ;;
-      --channel) channel=${1:-}; shift ;;
-      --version) version=${1:-}; shift ;;
-      --releases) RELEASES=${1:-}; shift ;;
       --self-signed | --behind-proxy) ;;
-      --panel | --token | --domain | --email | --acme-ca | --address | --tls-cert | --tls-key | --port | --http-port | --internal-port | --database-url | --direct | --sftp-port | --data) [[ -n ${1:-} ]] || die "$a needs a value."; shift ;;
+      --channel | --version | --releases | --panel | --token | --domain | --email | --acme-ca | --address | --tls-cert | --tls-key | --port | --http-port | --internal-port | --database-url | --direct | --sftp-port | --data)
+        [[ -n ${1:-} ]] || die "$a needs a value."
+        case $a in --channel) channel=$1 ;; --version) version=$1 ;; --releases) RELEASES=$1 ;; --email) valid_email "$1" || die "$1 is not an email address." ;; esac
+        ARGS+=("$1"); shift ;;
       *) die "Unknown option $a. Use --help to see all options." ;;
     esac
   done
@@ -145,8 +235,10 @@ main() {
     *) [[ -n $skip ]] || die "${name:-This system} is not supported. Airlink runs on Ubuntu 24.04 and 26.04 and Debian 12 and 13. To try it anyway, add --skip-checks." ;;
   esac
   [[ -d /run/systemd/system ]] || die "systemd is not running on this machine. Use the Docker Compose files instead."
+  if [[ -z $yes ]] && { exec 3<>/dev/tty; } 2>/dev/null; then questions "$given"; exec 3>&-; fi
+  [[ $PARTS != daemon ]] || first=daemon
   virt=$(systemd-detect-virt -c 2>/dev/null || true)
-  [[ -z $node || -n $skip || -z $virt || $virt == none ]] || die "This machine is a $virt container. Game servers need a real or virtual machine. Use --panel-only here, or --skip-checks to try it."
+  [[ $PARTS == panel || -n $skip || -z $virt || $virt == none ]] || die "This machine is a $virt container. Game servers need a real or virtual machine. Use --panel-only here, or --skip-checks to try it."
   local free; free=$(df -Pm /opt 2>/dev/null | awk 'NR==2{print $4}')
   ((${free:-99999} > 2048)) || die "Only $free MB are free in /opt. Airlink needs 2 GB."
   need_packages ca-certificates curl openssl jq tar
@@ -160,7 +252,7 @@ main() {
   fetch "$first" "$version"
   export RELEASE_KEY RELEASES
   [[ $PANEL_CA == @* ]] && PANEL_CA=''
-  AIRLINK_PANEL_CA=$PANEL_CA AIRLINK_VERSION=$version AIRLINK_RELEASES=$RELEASES AIRLINK_RELEASE_KEY=$RELEASE_KEY exec bash "$ROOT/$first/$version/airlink" setup "${args[@]}"
+  AIRLINK_PANEL_CA=$PANEL_CA AIRLINK_VERSION=$version AIRLINK_RELEASES=$RELEASES AIRLINK_RELEASE_KEY=$RELEASE_KEY exec bash "$ROOT/$first/$version/airlink" setup "--parts=$PARTS" "${ARGS[@]}"
 }
 # The `airlink` command reads this file for the functions above.
 [[ -n ${AIRLINK_LIBRARY:-} ]] || main "$@"

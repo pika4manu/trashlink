@@ -897,6 +897,7 @@ export interface Users {
   email_verified_at: Timestamp | null;
   id: string;
   locale: Generated<string>;
+  must_change_password: Generated<boolean>;
   password_hash: string | null;
   preferences: Generated<Json>;
   quota: Generated<Json>;

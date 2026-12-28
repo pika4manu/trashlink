@@ -19,7 +19,9 @@ If the panel shows a message, [the list of messages](../errors/) explains it.
 
 **The browser warns about the certificate.** The machine has no domain, or the certificate authority cannot reach port 80. Point a domain to the machine, open port 80 and run `sudo airlink address panel.example.com`.
 
-**I lost the link for the first account.** `sudo airlink setup-link` creates a new one.
+**I lost the password from the installer.** `sudo airlink admin reset admin` prints a link to choose a new one.
+
+**The installer says that my domain does not point to this machine.** Compare the A record at your domain provider with the public IP address of the machine. New records can take some minutes. Press Enter to check again. If a service like Cloudflare stands in front of your machine, type `c` to continue.
 
 **"This machine is a … container."** Your provider rents out containers. Game servers need a virtual machine (KVM). The panel alone works with `--panel-only`.
 

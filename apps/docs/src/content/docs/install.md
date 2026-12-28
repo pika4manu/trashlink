@@ -1,7 +1,7 @@
 ---
 
 title: Installation
-description: One command installs the panel and the daemon with HTTPS.
+description: One command installs the panel, the daemon or both, with HTTPS.
 ---
 
 ## What you need
@@ -11,7 +11,7 @@ description: One command installs the panel and the daemon with HTTPS.
 - 1 GB of memory for Airlink itself, plus what your game servers need
 - For game servers: a real or virtual machine. Containers such as LXC and OpenVZ do not work, because Docker needs its own kernel features. The panel alone runs there.
 
-A domain is optional.
+A domain is recommended. Before you start, create an **A record** at your domain provider that points to the public IP address of the machine, for example `panel.example.com`. Without a domain Airlink uses the IP address.
 
 ## Install
 
@@ -19,12 +19,33 @@ A domain is optional.
 curl -fsSL https://github.com/pika4manu/trashlink/releases/latest/download/install.sh | sudo bash
 ```
 
-The installer asks nothing. It
+The installer asks up to four questions:
+
+| Question                     | Answer                                                                                                                    |
+| :--------------------------- | :------------------------------------------------------------------------------------------------------------------------ |
+| What do you want to install? | **1** everything, **2** only the panel, **3** only the daemon                                                             |
+| Domain                       | A domain that points to this machine. The installer checks this and says what is wrong. Enter uses the IP address instead |
+| Email                        | For your account and for messages about the certificate. Enter skips it                                                   |
+| Start?                       | Enter starts                                                                                                              |
+
+With **3** it asks for the address of your panel and a token instead. Both are in the panel under **Nodes → Connect a node**, together with a command that asks nothing.
+
+The rest is automatic. The installer
 
 1. checks the system and stops with a reason if something is missing, before it changes anything,
 2. downloads the newest release and checks its signature,
 3. sets up PostgreSQL, Docker, a web server with HTTPS, the panel and the daemon,
-4. shows a link. Open it to create your account. It works once, for 24 hours.
+4. creates the first administrator and shows the address, the username `admin` and a password.
+
+## The first sign-in
+
+Open the address and sign in with the username and password from the installer. Airlink then asks you to choose your own password. Until then nothing else works, because the first one was on a screen. Afterwards you can
+
+- change your username and email under **Account**,
+- add a [second factor](../security/),
+- invite people under **Administration → Users**.
+
+The installer shows the password only once. If you lose it, `sudo airlink admin reset admin` prints a link to choose a new one.
 
 :::caution[Keep the master key]
 Copy `/etc/airlink/master.key` to a safe place. Without it nobody can read the backups of your panel, not even you.
@@ -32,12 +53,12 @@ Copy `/etc/airlink/master.key` to a safe place. Without it nobody can read the b
 
 You can run the installer again at any time. It repairs the installation and never removes data.
 
-## With a domain
+## Without questions
 
-Point the domain to the machine first. Then:
+Options answer the questions in advance. For scripts, `--yes` uses the defaults for everything else:
 
 ```bash
-curl -fsSL https://github.com/pika4manu/trashlink/releases/latest/download/install.sh | sudo bash -s -- --domain panel.example.com
+curl -fsSL https://github.com/pika4manu/trashlink/releases/latest/download/install.sh | sudo bash -s -- --yes --all --domain panel.example.com --email you@example.com
 ```
 
 Without a domain, Airlink requests a certificate for the public IP address. If that fails, for example in a home network, it creates its own certificate and your browser shows a warning. The installer prints the fingerprint so you can compare it.
@@ -52,10 +73,12 @@ sudo airlink address panel.example.com
 
 | Option                                     | Meaning                                                                       |
 | :----------------------------------------- | :---------------------------------------------------------------------------- |
+| `--all`                                    | Panel and daemon on this machine                                              |
+| `--yes`                                    | Ask nothing                                                                   |
 | `--panel-only`                             | Only the panel, without game servers on this machine                          |
 | `--daemon-only --panel URL --token TOKEN`  | Only the daemon. The panel shows the full command under **Nodes**             |
 | `--domain NAME`                            | Domain with an automatic certificate                                          |
-| `--email ADDRESS`                          | Contact for the certificate authority                                         |
+| `--email ADDRESS`                          | For the first account and the certificate authority                           |
 | `--acme-ca URL`                            | Another certificate authority that speaks ACME                                |
 | `--address IP`                             | The address to use without a domain, if the automatic choice is wrong         |
 | `--self-signed`                            | Never ask a certificate authority                                             |

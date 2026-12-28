@@ -14,6 +14,24 @@ export default async function setup(c: FullConfig) {
     await p.waitForURL((u) => !u.pathname.startsWith('/setup'))
     await p.context().clearCookies()
   }
+  if (process.env.E2E_FIRST) {
+    await p.goto('/admin/nodes')
+    await p.fill('input[autocomplete^=username]', 'admin')
+    await p.fill('input[type=password]', process.env.E2E_FIRST)
+    if (process.env.E2E_SHOTS) await p.screenshot({ path: `${process.env.E2E_SHOTS}/login.png` })
+    await p.click('button[type=submit]')
+    await p.waitForURL('**/welcome')
+    // Other pages lead back here until the password is changed.
+    await p.goto('/account')
+    await p.waitForURL('**/welcome')
+    await p.getByLabel('Password from the installer').fill(process.env.E2E_FIRST)
+    await p.getByLabel('New password').fill('correct-horse-battery')
+    if (process.env.E2E_SHOTS) await p.screenshot({ path: `${process.env.E2E_SHOTS}/welcome.png` })
+    await p.getByRole('button', { name: 'Save password' }).click()
+    await p.waitForURL((u) => u.pathname === '/')
+    if (process.env.E2E_SHOTS) await p.screenshot({ path: `${process.env.E2E_SHOTS}/home.png` })
+    await p.context().clearCookies()
+  }
   await p.goto('/login')
   await p.fill('input[autocomplete^=username]', process.env.E2E_USER ?? 'admin')
   await p.fill('input[type=password]', process.env.E2E_PASSWORD ?? 'correct-horse-battery')
@@ -26,7 +44,8 @@ export default async function setup(c: FullConfig) {
   })
   await echoEgg(api(p))
   // The status page is off by default. The tests look at it.
-  if (process.env.E2E_SETUP) await api(p)('PATCH', '/admin/settings/statuspage', { enabled: true })
+  if (process.env.E2E_SETUP || process.env.E2E_FIRST)
+    await api(p)('PATCH', '/admin/settings/statuspage', { enabled: true })
   // Deleted servers keep their ports for a while, so there must be enough for a few runs.
   const [node] = await api(p)('GET', '/admin/nodes')
   if (node.ports.total - node.ports.used < 20) {

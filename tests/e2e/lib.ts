@@ -48,7 +48,15 @@ export async function echoServer(
     start,
   })
   await expect
-    .poll(async () => (await call('GET', `/servers/${id}`)).status, { timeout: 60_000 })
+    .poll(
+      async () => {
+        const { status } = await call('GET', `/servers/${id}`)
+        if (status !== 'install_failed') return status
+        const jobs = await call('GET', `/jobs?serverId=${id}`)
+        throw new Error(`The installation failed: ${JSON.stringify(jobs.items ?? jobs)}`)
+      },
+      { timeout: 60_000 },
+    )
     .toBe(start ? 'running' : 'offline')
   return { id, shortId: (await call('GET', `/servers/${id}`)).shortId }
 }
