@@ -298,7 +298,7 @@ const server = (
     usage: null,
     suspended: null,
     relation: owner.id === self.id ? 'owner' : 'admin',
-    prefs: { favorite: false, folderId: null, tags: [], icon: '', position: 0 },
+    prefs: { favorite: false, folderId: null, tags: [], position: 0 },
     background: '',
     ownBackground: '',
     createdAt: ago(60 * 24 * 90),

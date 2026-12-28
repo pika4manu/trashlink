@@ -201,8 +201,8 @@ function Editor({ d }: { d: Doc }) {
       </div>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
         <fieldset disabled={!write} className="min-w-0">
-          {tab === 'general' && <Background d={d} write={write} />}
           <Part tab={tab} s={s} set={set} setAll={setS} url={url} setUrl={setUrl} write={write} />
+          {tab === 'general' && <Background d={d} write={write} />}
         </fieldset>
         <aside className="panel p-4">
           <h2 className="mb-2">{t('Check')}</h2>
@@ -241,7 +241,7 @@ function Editor({ d }: { d: Doc }) {
 /** Saved at once: it is not part of the versions. */
 function Background({ d, write }: { d: Doc; write: boolean }) {
   return (
-    <div className="mb-4">
+    <div className="mt-4">
       <Card title={t('Background of server cards')}>
         <p className="-mt-2 text-dim">
           {t('Every server with this egg shows it on the dashboard. A server can have its own.')}

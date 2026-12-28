@@ -4063,7 +4063,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Your own view of a server: favourite, folder, tags, icon */
+        /** Your own view of a server: favourite, folder, tags */
         patch: operations["patchServersServerIdPrefs"];
         trace?: never;
     };
@@ -20413,7 +20413,6 @@ export interface operations {
                     favorite?: boolean;
                     folderId?: string | null;
                     tags?: string[];
-                    icon?: string;
                     position?: number;
                 };
             };
@@ -20429,7 +20428,6 @@ export interface operations {
                         favorite: boolean;
                         folderId: string | null;
                         tags: string[];
-                        icon: string;
                         position: number;
                         viewedAt: string | null;
                     };

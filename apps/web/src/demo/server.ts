@@ -150,7 +150,7 @@ export function create(b: any, owner = self) {
     address: { ...survival.address!, id: id(), port: 25_600 + servers.length, host: `${n.name}.example.net` },
     limits: { ...survival.limits, ...b.limits },
     relation: owner.id === self.id ? 'owner' : 'admin',
-    prefs: { favorite: false, folderId: null, tags: b.tags ?? [], icon: '', position: 0 },
+    prefs: { favorite: false, folderId: null, tags: b.tags ?? [], position: 0 },
     background: '',
     ownBackground: '',
     createdAt: ago(0),

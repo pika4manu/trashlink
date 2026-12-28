@@ -11,6 +11,7 @@ This project follows [semantic versioning](https://semver.org). The newest relea
 - **Server pages as tabs:** the sidebar stays short
 - **Edit a server:** name, owner, egg, limits, start command and variables in one dialog
 - **Card backgrounds:** administrators set a picture for an egg or a single server. Own backgrounds of users are gone
+- **Tags:** add them one by one with Enter. Own icons of users are gone, cards show the icon of the server
 - **Folders:** drag servers into them
 - **Eggs in the store:** Paper, Purpur, Fabric, Vanilla, Velocity, Bedrock, Node.js and Python
 - **Programs on the PC:** on Windows, files open in your own editor and the console in a terminal window

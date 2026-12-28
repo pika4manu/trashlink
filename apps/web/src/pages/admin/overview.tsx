@@ -77,7 +77,7 @@ function AirlinkLinks() {
       href: links.funding,
       name: t('Support Airlink'),
       text: t('Donate on Ko-fi'),
-      icon: <Heart aria-hidden className="size-5 fill-current text-bad" />,
+      icon: <Heart aria-hidden className="size-5 fill-current text-dim" />,
     },
   ]
   return (

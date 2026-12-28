@@ -85,7 +85,7 @@ export function ServerLayout() {
   return (
     <ServerContext value={ctx}>
       <header className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1">
-        <ServerIcon s={s} own={(s.prefs as { icon?: string } | null)?.icon} className="size-12" />
+        <ServerIcon s={s} className="size-12" />
         <div className="min-w-0 flex-1">
           <h1 className="truncate">{s.name}</h1>
           <p className="flex flex-wrap items-center gap-x-3 text-dim">

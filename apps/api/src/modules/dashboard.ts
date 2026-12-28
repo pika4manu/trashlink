@@ -16,7 +16,6 @@ const prefs = z.object({
   favorite: z.boolean(),
   folderId: z.uuid().nullable(),
   tags: z.array(z.string().trim().min(1).max(30)).max(10),
-  icon: z.string().max(200),
   position: z.number().int(),
   /** When you last opened this server. */
   viewedAt: iso.nullable(),
@@ -25,7 +24,6 @@ const none: z.output<typeof prefs> = {
   favorite: false,
   folderId: null,
   tags: [],
-  icon: '',
   position: 0,
   viewedAt: null,
 }
@@ -33,7 +31,6 @@ const toPrefs = (r: any) => ({
   favorite: r.favorite,
   folderId: r.folder_id,
   tags: r.tags,
-  icon: r.icon,
   position: r.position,
   viewedAt: r.viewed_at,
 })
@@ -140,7 +137,7 @@ export default function dashboard(app: FastifyInstance) {
 
   const srv = router(app, '/servers/:serverId', 'Servers')
   srv('PATCH /prefs', {
-    summary: 'Your own view of a server: favourite, folder, tags, icon',
+    summary: 'Your own view of a server: favourite, folder, tags',
     policy: { server: true },
     body: changeOf(prefs.omit({ viewedAt: true })),
     response: prefs,
@@ -166,7 +163,6 @@ export default function dashboard(app: FastifyInstance) {
         favorite: p.favorite,
         folder_id: p.folderId,
         tags: p.tags,
-        icon: p.icon,
         position: p.position,
       }
       await db

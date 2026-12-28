@@ -394,18 +394,8 @@ export function useNav() {
     title: on ? s.name : null,
     // One entry for the server that was opened last. Its pages are tabs.
     groups: [
-      ...global.map((g, i) =>
-        s && !i
-          ? {
-              ...g,
-              items: [
-                g.items[0]!,
-                { to: `/servers/${s.id}`, label: s.name, icon: Server },
-                ...g.items.slice(1),
-              ],
-            }
-          : g,
-      ),
+      ...(s ? [{ label: null, items: [{ to: `/servers/${s.id}`, label: s.name, icon: Server }] }] : []),
+      ...global,
       ...admin,
     ],
     server,
@@ -451,7 +441,12 @@ function NavGroup({ g, path, onPick }: { g: Group; path: string; onPick?: (() =>
   const inMore = !!g.more?.some((e) => isActive(e, path))
   const title = 'px-3 pt-5 pb-1.5 text-xs font-semibold tracking-wide text-dim uppercase'
   return (
-    <div className="grid gap-0.5">
+    <div
+      className={clsx(
+        'grid gap-0.5 not-first:-mx-2 not-first:mt-3 not-first:border-t not-first:px-2',
+        !g.label && 'pt-3',
+      )}
+    >
       {g.fold ? (
         <button
           type="button"
@@ -878,7 +873,7 @@ export function Shell() {
       aria-label={t('Main navigation')}
       className="sticky top-0 flex h-dvh flex-col border-e bg-side max-md:hidden"
     >
-      <div className="flex h-(--topbar) flex-none items-center px-2">
+      <div className="flex h-(--topbar) flex-none items-center border-b px-2">
         <Brand />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">

@@ -1,7 +1,6 @@
 import { Link } from '@tanstack/react-router'
-import { FolderPlus, LayoutGrid, List, Pencil, Plus, Trash2 } from 'lucide-react'
+import { FolderPlus, LayoutGrid, List, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { type DragEvent, useMemo, useState } from 'react'
-import { ImagePick } from '../app/image-pick.tsx'
 import { Slot } from '../app/plugins.tsx'
 import {
   addressOf,
@@ -523,44 +522,67 @@ function FolderDialog({ folder, onClose }: { folder: { id?: string; name: string
   )
 }
 function TagDialog({ server, onClose }: { server: Server; onClose: () => void }) {
-  const p = server.prefs as Prefs
-  const [tags, setTags] = useState((p?.tags ?? []).join(', '))
-  const [icon, setIcon] = useState(p?.icon ?? '')
+  const [tags, setTags] = useState((server.prefs as Prefs)?.tags ?? [])
+  const [text, setText] = useState('')
+  const full = tags.length >= 10
+  const added = () => {
+    const x = text.trim()
+    return x && !full && !tags.includes(x) ? [...tags, x] : tags
+  }
+  const add = () => {
+    setTags(added())
+    setText('')
+  }
   return (
     <Dialog
       open
       onClose={onClose}
-      title={t('Look of {name}', { name: server.name })}
-      description={t('Click the icon to change it. Only you see this.')}
+      title={t('Tags of {name}', { name: server.name })}
+      description={t('Only you see them. You can filter the dashboard by tag.')}
     >
-      <div className="mb-4">
-        <ImagePick
-          label={t('Change icon')}
-          value={icon || null}
-          link
-          size={[128, 128]}
-          onChange={setIcon}
-          className="size-16"
-        />
-      </div>
       <Form
         submit={t('Save')}
         cancel={onClose}
         onSubmit={async () => {
-          await setPrefs(server.id, {
-            tags: tags
-              .split(',')
-              .map((x) => x.trim())
-              .filter(Boolean)
-              .slice(0, 10),
-            icon,
-          })
+          await setPrefs(server.id, { tags: added() })
           onClose()
         }}
       >
-        <Field label={t('Tags')} hint={t('Separate them with commas.')}>
-          <Input autoFocus value={tags} onChange={(e) => setTags(e.target.value)} />
+        <Field
+          label={t('New tag')}
+          hint={full ? t('A server can have 10 tags.') : t('Type a name and press Enter.')}
+        >
+          <Input
+            autoFocus
+            maxLength={30}
+            readOnly={full}
+            enterKeyHint="done"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.key !== 'Enter' && e.key !== ',') || e.nativeEvent.isComposing) return
+              e.preventDefault()
+              add()
+            }}
+          />
         </Field>
+        {tags.length > 0 && (
+          <ul aria-label={t('Tags')} className="flex flex-wrap gap-2">
+            {tags.map((x) => (
+              <li key={x} className="flex max-w-full items-center gap-1 rounded-full bg-raise py-1 ps-3 pe-1">
+                <span className="truncate">{x}</span>
+                <button
+                  type="button"
+                  aria-label={t('Remove {name}', { name: x })}
+                  onClick={() => setTags(tags.filter((y) => y !== x))}
+                  className="grid size-6 flex-none place-items-center rounded-full text-dim hover:bg-panel hover:text-ink"
+                >
+                  <X aria-hidden className="size-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </Form>
     </Dialog>
   )

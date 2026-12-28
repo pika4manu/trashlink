@@ -33914,7 +33914,7 @@
   "/api/v1/servers/{serverId}/prefs": {
    "patch": {
     "operationId": "patchServersServerIdPrefs",
-    "summary": "Your own view of a server: favourite, folder, tags, icon",
+    "summary": "Your own view of a server: favourite, folder, tags",
     "tags": [
      "Servers"
     ],
@@ -33948,10 +33948,6 @@
            "minLength": 1,
            "maxLength": 30
           }
-         },
-         "icon": {
-          "type": "string",
-          "maxLength": 200
          },
          "position": {
           "type": "integer",
@@ -34011,10 +34007,6 @@
             "maxLength": 30
            }
           },
-          "icon": {
-           "type": "string",
-           "maxLength": 200
-          },
           "position": {
            "type": "integer",
            "minimum": -9007199254740991,
@@ -34036,7 +34028,6 @@
           "favorite",
           "folderId",
           "tags",
-          "icon",
           "position",
           "viewedAt"
          ],

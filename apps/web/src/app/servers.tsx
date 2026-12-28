@@ -5,12 +5,12 @@ import {
   Copy,
   Folder,
   FolderInput,
-  ImageIcon,
   OctagonX,
   Play,
   RotateCw,
   Square,
   Star,
+  Tag as TagIcon,
   Terminal,
 } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
@@ -41,7 +41,6 @@ export interface Prefs {
   favorite: boolean
   folderId: string | null
   tags: string[]
-  icon: string
   position: number
   viewedAt: string | null
 }
@@ -182,30 +181,24 @@ export function PowerButtons({
     </div>
   )
 }
-/** The own picture of the person, else the one players see in the server list. */
+/** The picture players see in the server list. */
 export function ServerIcon({
   s,
-  own,
   className = 'size-10',
 }: {
   s: { id: string; image: { features: string[] } }
-  own?: string | undefined
   className?: string
 }) {
   const [bad, setBad] = useState(false)
   const mc = s.image.features.includes('eula')
-  const block = useIcons(!own && mc && bad ? ['grass_block'] : []).grass_block
-  if (!own && !mc) return null
-  const src = own || (bad ? block : image.url(`/servers/${s.id}/minecraft/icon`))
+  const block = useIcons(mc && bad ? ['grass_block'] : []).grass_block
+  if (!mc) return null
+  const src = bad ? block : image.url(`/servers/${s.id}/minecraft/icon`)
   return src ? (
     <img
       src={src}
       alt=""
-      className={clsx(
-        'flex-none rounded-lg',
-        own ? 'object-cover' : 'object-contain [image-rendering:pixelated]',
-        className,
-      )}
+      className={clsx('flex-none rounded-lg object-contain [image-rendering:pixelated]', className)}
       onError={() => setBad(true)}
     />
   ) : (
@@ -251,7 +244,7 @@ export function ServerMenu({
           icon: <Star />,
           onClick: () => void setPrefs(s.id, { favorite: !p?.favorite }),
         },
-        { label: t('Icon and tags'), icon: <ImageIcon />, onClick: onTags },
+        { label: t('Tags'), icon: <TagIcon />, onClick: onTags },
         ...(folders.length
           ? ([
               '-',
@@ -347,7 +340,7 @@ export function ServerCard({
     >
       <div className="flex items-start gap-3">
         {select}
-        <ServerIcon s={s} own={p?.icon} />
+        <ServerIcon s={s} />
         <div className="min-w-0 flex-1">
           <h3 className="flex items-center gap-1.5 text-lg font-semibold">
             <Link to={href} className="min-w-0 truncate after:absolute after:inset-0">
