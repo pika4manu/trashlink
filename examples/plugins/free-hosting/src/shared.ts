@@ -1,9 +1,36 @@
-export interface Config {
-  open: boolean
-  startPage: boolean
+/** One part of a page. Every built-in kind is there once, own texts as often as wanted. */
+export interface Section {
+  id: string
+  kind: 'facts' | 'games' | 'steps' | 'rules' | 'text'
+  on: boolean
+  /** Empty: the usual one. */
+  title: string
+  /** Only for own texts. */
+  text: string
+  link: string
+  linkText: string
+}
+/** What people read. Empty texts are the usual ones, in the language of the reader. */
+export interface Pages {
   headline: string
   text: string
+  button: string
+  /** Shows how many places are free. */
+  showPlaces: boolean
   rules: string
+  steps: string[]
+  start: Section[]
+  mineTitle: string
+  mineText: string
+  createTitle: string
+  createText: string
+  mine: Section[]
+  /** Groups of eggs, in this order. */
+  categories: { id: string; name: string }[]
+}
+export interface Config extends Pages {
+  open: boolean
+  startPage: boolean
   slots: number
   maxServers: number
   /** For each account. */
@@ -30,6 +57,10 @@ export interface Config {
 export interface Look {
   name: string
   description: string
+  /** Id of a category, or empty. */
+  category: string
+  /** Shows the whole picture instead of filling the frame. */
+  whole: boolean
 }
 /** What can be switched off: rights of the panel, and its Minecraft tools. */
 export const features = {
@@ -59,12 +90,31 @@ export const tools = [
   'setups',
   'motd',
 ] as const
+const part = (kind: Section['kind'], on = true): Section => ({
+  id: kind,
+  kind,
+  on,
+  title: '',
+  text: '',
+  link: '',
+  linkText: '',
+})
 export const defaults: Config = {
   open: true,
   startPage: true,
   headline: '',
   text: '',
+  button: '',
+  showPlaces: true,
   rules: '',
+  steps: [],
+  start: [part('facts'), part('games'), part('steps'), part('rules')],
+  mineTitle: '',
+  mineText: '',
+  createTitle: '',
+  createText: '',
+  mine: [part('facts'), part('steps', false), part('rules')],
+  categories: [],
   slots: 5,
   maxServers: 0,
   perUser: 1,
@@ -113,15 +163,17 @@ export interface Game {
   description: string
   /** Changes with the picture. Null without one. */
   picture: string | null
+  category: string
+  whole: boolean
   /** Settings that have no value of their own. */
   ask: { key: string; name: string; description: string }[]
 }
 export interface PublicInfo {
   startPage: boolean
   open: boolean
-  headline: string
-  text: string
-  rules: string
+  page: Pages
+  /** Changes with the picture at the top. Null without one. */
+  banner: string | null
   idleMinutes: number
   perUser: number
   limits: Limits

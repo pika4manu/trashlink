@@ -10,7 +10,7 @@ The plugin **Free hosting** turns a panel into a free host. Every account can cr
 
 1. Open **Administration → Extensions → Store**, install **Free hosting**, turn it on and accept its rights.
 2. Open **Free hosting** in the administration, and there **Settings**.
-3. Choose the **allowed eggs**. Until you choose one, nobody can create a server. **Name and picture** changes how people see an egg.
+3. Choose the **allowed eggs**. Until you choose one, nobody can create a server. **Edit** changes the name, description, category and picture that people see.
 4. Set the **fixed size**, with backups, databases and ports, and the number of **servers at the same time**. All of them together must fit into the memory of your nodes.
 5. Allow people to create accounts under **Administration → Settings**, if you have not yet.
 
@@ -19,6 +19,31 @@ Stopped free servers count only for storage and ports. So you can have many more
 ## What people see
 
 Visitors land on a start page with the games, the size of a server and the queue. After they sign in, **Free server** in the menu creates their server, starts it and shows when it stops.
+
+## Change the pages
+
+Under **Free hosting → Pages** you change what people read on the start page and on the page **Free server**:
+
+- The headline, the text, the button and a picture at the top
+- The parts of each page: turn them on or off, sort them and give them other titles
+- Own texts, with a link if you like
+- The steps under **How it works**, and the rules
+
+Empty fields show the usual text in the language of the reader. A text of your own is the same for everyone. These words in a text are replaced:
+
+| Word        | Becomes                                |
+| :---------- | :------------------------------------- |
+| `{memory}`  | Memory of a server                     |
+| `{cpu}`     | Processor of a server                  |
+| `{disk}`    | Storage of a server                    |
+| `{minutes}` | Minutes without players until it stops |
+| `{servers}` | Servers for each account               |
+| `{places}`  | Servers that can run at the same time  |
+| `{free}`    | Places that are free right now         |
+
+## Categories
+
+Under **Settings → Categories** you add groups, for example Minecraft. Then choose the category of an egg with **Edit**. The start page shows the eggs in these groups, and people pick a group first when they create a server. Eggs without a category are under **Other**.
 
 ## Available features
 

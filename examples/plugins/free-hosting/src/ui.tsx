@@ -28,14 +28,24 @@ import {
   usePluginApi,
 } from '@airlink/plugin-sdk/ui'
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
-import type { Config, Finding, Game, Limits, Look, MyServer, PublicInfo } from './shared.ts'
+import type { Config, Finding, Limits, Look, MyServer, Pages, PublicInfo, Section } from './shared.ts'
 import { features, ranges, tools } from './shared.ts'
 import { messages } from './texts.ts'
 
 const ID = 'dev.airlink.free-hosting'
 const useText = () => useMessages(messages)
 const fill = (s: string, v: Record<string, string | number>) =>
-  s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ''))
+  s.replace(/\{(\w+)\}/g, (all, k) => String(v[k] ?? all))
+/** Values that every text may use. */
+const values = (i: PublicInfo) => ({
+  memory: formatBytes(i.limits.memory),
+  cpu: `${formatNumber(i.limits.cpu)} %`,
+  disk: formatBytes(i.limits.disk),
+  minutes: i.idleMinutes,
+  servers: i.perUser,
+  places: i.slots,
+  free: Math.max(0, i.slots - i.running),
+})
 const dim: CSSProperties = { color: 'var(--dim)' }
 const row: CSSProperties = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }
 const grid = (min: number, gap = 12): CSSProperties => ({
@@ -124,7 +134,8 @@ function usePictures(versions: string) {
   }, [versions, api])
   return list
 }
-const versionsOf = (games: Game[] = []) => games.map((g) => g.picture ?? '').join('')
+const versionsOf = (i: PublicInfo | null) =>
+  i ? [i.banner, ...i.games.map((g) => g.picture)].map((v) => v ?? '').join('') : ''
 const picture: CSSProperties = {
   display: 'block',
   width: '100%',
@@ -133,72 +144,172 @@ const picture: CSSProperties = {
   borderRadius: 'var(--radius-md, 8px)',
   marginBottom: 12,
 }
+/** Small pixel art stays sharp and whole. */
+function Picture({ src, whole, style }: { src: string; whole?: boolean | undefined; style?: CSSProperties }) {
+  const [small, setSmall] = useState(false)
+  return (
+    <img
+      src={src}
+      alt=""
+      onLoad={(e) => setSmall(Math.max(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight) <= 160)}
+      style={{
+        ...picture,
+        ...(small || whole ? { objectFit: 'contain' } : {}),
+        ...(small ? { imageRendering: 'pixelated' } : {}),
+        ...style,
+      }}
+    />
+  )
+}
+/** The games by category. Without categories there is one group without a name. */
+function useGroups(i: PublicInfo | null) {
+  const t = useText()
+  if (!i) return []
+  const l = i.page.categories
+    .map((c) => ({ ...c, games: i.games.filter((g) => g.category === c.id) }))
+    .filter((c) => c.games.length)
+  const rest = i.games.filter((g) => !l.some((c) => c.games.includes(g)))
+  return rest.length ? [...l, { id: '', name: l.length ? t.otherGames : '', games: rest }] : l
+}
+const usualTitle = (t: ReturnType<typeof useText>, k: Section['kind']) =>
+  ({ facts: t.everyServer, games: t.games, steps: t.how, rules: t.rulesTitle, text: t.ownText })[k]
+function Sections({
+  info: d,
+  list,
+  pictures,
+}: {
+  info: PublicInfo
+  list: Section[]
+  pictures: Record<string, string>
+}) {
+  const t = useText()
+  const v = values(d)
+  const groups = useGroups(d)
+  const steps = d.page.steps.length ? d.page.steps : [t.step1, t.step2, t.step3]
+  const body = (s: Section) => {
+    if (s.kind === 'facts') return <Facts l={d.limits} idle={d.idleMinutes} />
+    if (s.kind === 'steps')
+      return (
+        <ol style={{ ...grid(240), listStyle: 'none' }}>
+          {steps.map((x, i) => (
+            <li key={i} style={{ ...card, display: 'flex', gap: 12 }}>
+              <span aria-hidden style={{ ...dim, fontWeight: 600, userSelect: 'none' }}>
+                {i + 1}
+              </span>
+              <span style={{ whiteSpace: 'pre-wrap', minWidth: 0, overflowWrap: 'anywhere' }}>
+                {fill(x, v)}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )
+    if (s.kind === 'games')
+      return (
+        <div style={stack(24)}>
+          {groups.map((c) => (
+            <div key={c.id} style={stack(10)}>
+              {c.name && <h3 style={{ ...dim, fontWeight: 500 }}>{c.name}</h3>}
+              <ul style={grid(260)}>
+                {c.games.map((g) => (
+                  <li key={g.id} style={card}>
+                    {pictures[g.id] && <Picture src={pictures[g.id]!} whole={g.whole} />}
+                    <strong>{g.name}</strong>
+                    {g.description && <p style={{ ...dim, fontSize: 14, marginTop: 4 }}>{g.description}</p>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )
+    return (
+      <div style={{ ...stack(10), justifyItems: 'start', maxWidth: 720 }}>
+        <p style={{ ...dim, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+          {fill(s.kind === 'rules' ? d.page.rules || t.rules : s.text, v)}
+        </p>
+        {s.link &&
+          (s.link.startsWith('/') ? (
+            <LinkButton to={s.link}>{s.linkText || s.link}</LinkButton>
+          ) : (
+            <a href={s.link} target="_blank" rel="noreferrer" style={{ textDecoration: 'underline' }}>
+              {s.linkText || s.link}
+            </a>
+          ))}
+      </div>
+    )
+  }
+  return list
+    .filter((s) => s.on && (s.kind !== 'games' || d.games.length))
+    .map((s) => (
+      <section key={s.id} style={stack(14)}>
+        {(s.title || s.kind !== 'text') && <h2>{fill(s.title || usualTitle(t, s.kind), v)}</h2>}
+        {body(s)}
+      </section>
+    ))
+}
 
 // ── Start page for visitors ───────────────────────────────────────────────
 function Start({ skip }: { skip: () => void }) {
   const t = useText()
   const panel = usePanel()
   const { data: d, error } = useData<PublicInfo>('/public', 15)
-  const pictures = usePictures(versionsOf(d?.games))
+  const pictures = usePictures(versionsOf(d))
   const off = d?.startPage === false || (!d && !!error)
   useEffect(() => {
     if (off && !panel.signedIn) skip()
   }, [off])
   if (!d) return <Skeleton rows={6} />
   const go = panel.signedIn ? `/x/${ID}/server` : panel.registration ? '/register' : '/login'
+  const v = values(d)
+  const p = d.page
   return (
     <div style={stack(48)}>
-      <section style={{ ...stack(18), justifyItems: 'start', padding: '56px 0 0', maxWidth: 720 }}>
-        <h1 style={{ fontSize: 'clamp(32px, 6vw, 52px)', lineHeight: 1.08, letterSpacing: '-0.02em' }}>
-          {d.headline || t.headline}
-        </h1>
-        <p style={{ ...dim, fontSize: 18, whiteSpace: 'pre-wrap' }}>
-          {d.text || fill(t.intro, { memory: formatBytes(d.limits.memory), n: d.idleMinutes })}
-        </p>
-        <div style={row}>
-          <LinkButton to={go} variant="primary">
-            {t.getServer}
-          </LinkButton>
-          {!d.open && <Badge tone="warn">{t.closedShort}</Badge>}
+      <section
+        style={{
+          display: 'grid',
+          gap: 40,
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))',
+          alignItems: 'center',
+          padding: '56px 0 0',
+        }}
+      >
+        <div
+          style={{
+            ...stack(18),
+            justifyItems: 'start',
+            maxWidth: 720,
+            gridColumn: pictures.banner ? 'auto' : '1 / -1',
+          }}
+        >
+          <h1
+            style={{
+              fontSize: 'clamp(32px, 6vw, 52px)',
+              lineHeight: 1.08,
+              letterSpacing: '-0.02em',
+              overflowWrap: 'anywhere',
+            }}
+          >
+            {fill(p.headline || t.headline, v)}
+          </h1>
+          <p style={{ ...dim, fontSize: 18, whiteSpace: 'pre-wrap' }}>{fill(p.text || t.intro, v)}</p>
+          <div style={row}>
+            <LinkButton to={go} variant="primary">
+              {fill(p.button || t.getServer, v)}
+            </LinkButton>
+            {!d.open && <Badge tone="warn">{t.closedShort}</Badge>}
+          </div>
+          {p.showPlaces && (
+            <p style={{ ...dim, fontSize: 14 }}>
+              {v.free ? fill(v.free === 1 ? t.placeFree : t.placesFree, { n: v.free }) : t.noPlace}
+              {d.waiting > 0 && ` · ${fill(t.inQueue, { n: d.waiting })}`}
+            </p>
+          )}
         </div>
-        <p style={{ ...dim, fontSize: 14 }}>
-          {fill(t.live, { running: d.running, slots: d.slots })}
-          {d.waiting > 0 && ` · ${fill(t.inQueue, { n: d.waiting })}`}
-        </p>
+        {pictures.banner && (
+          <Picture src={pictures.banner} style={{ marginBottom: 0, borderRadius: 'var(--radius-lg)' }} />
+        )}
       </section>
-      <section style={stack(14)}>
-        <h2>{t.everyServer}</h2>
-        <Facts l={d.limits} idle={d.idleMinutes} />
-      </section>
-      {d.games.length > 0 && (
-        <section style={stack(14)}>
-          <h2>{t.games}</h2>
-          <ul style={grid(260)}>
-            {d.games.map((g) => (
-              <li key={g.id} style={card}>
-                {pictures[g.id] && <img src={pictures[g.id]} alt="" style={picture} />}
-                <strong>{g.name}</strong>
-                {g.description && <p style={{ ...dim, fontSize: 14, marginTop: 4 }}>{g.description}</p>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <section style={stack(14)}>
-        <h2>{t.how}</h2>
-        <ol style={grid(240)}>
-          {[t.step1, t.step2, fill(t.step3, { n: d.idleMinutes })].map((s, i) => (
-            <li key={s} style={{ ...card, display: 'flex', gap: 12 }}>
-              <span style={{ ...dim, fontWeight: 600 }}>{i + 1}</span>
-              <span>{s}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
-      <section style={{ ...stack(8), maxWidth: 720 }}>
-        <h2>{t.rulesTitle}</h2>
-        <p style={{ ...dim, whiteSpace: 'pre-wrap' }}>{d.rules || t.rules}</p>
-      </section>
+      <Sections info={d} list={p.start} pictures={pictures} />
     </div>
   )
 }
@@ -326,12 +437,16 @@ function MyPage() {
   const { data: d, load } = useData<Mine>('/mine', 5)
   const api = usePluginApi(ID)
   const { busy, run } = useRun()
+  const pictures = usePictures(versionsOf(d?.info ?? null))
   if (!d) return <Skeleton rows={5} />
+  const { page } = d.info
+  const many = d.info.perUser > 1
+  const v = values(d.info)
   return (
     <>
       <PageHeader
-        title={d.info.perUser > 1 ? t.titleMany : t.title}
-        description={d.info.perUser > 1 ? fill(t.pageHintMany, { n: d.info.perUser }) : t.pageHint}
+        title={fill(page.mineTitle || (many ? t.titleMany : t.title), v)}
+        description={fill(page.mineText || (many ? t.pageHintMany : t.pageHint), v)}
       />
       <div style={{ ...stack(24), maxWidth: 900 }}>
         {d.deleted && (
@@ -353,16 +468,9 @@ function MyPage() {
           <Own key={s.id} s={s} done={load} />
         ))}
         {d.servers.length < d.info.perUser && (d.info.open || !d.servers.length) && (
-          <Create key={d.servers.length} info={d.info} done={load} />
+          <Create key={d.servers.length} info={d.info} pictures={pictures} done={load} />
         )}
-        <section style={stack(12)}>
-          <h2>{t.everyServer}</h2>
-          <Facts l={d.info.limits} idle={d.info.idleMinutes} />
-        </section>
-        <section style={stack(8)}>
-          <h2>{t.rulesTitle}</h2>
-          <p style={{ ...dim, whiteSpace: 'pre-wrap' }}>{d.info.rules || t.rules}</p>
-        </section>
+        <Sections info={d.info} list={page.mine} pictures={pictures} />
       </div>
     </>
   )
@@ -410,14 +518,28 @@ function Own({ s, done }: { s: MyServer; done: () => Promise<unknown> }) {
     </Panel>
   )
 }
-function Create({ info, done }: { info: PublicInfo; done: () => Promise<unknown> }) {
+function Create({
+  info,
+  pictures,
+  done,
+}: {
+  info: PublicInfo
+  pictures: Record<string, string>
+  done: () => Promise<unknown>
+}) {
   const t = useText()
   const api = usePluginApi(ID)
   const [name, setName] = useState('')
-  const [image, setImage] = useState(info.games[0]?.id ?? '')
+  const [image, setImage] = useState('')
   const [vars, setVars] = useState<Record<string, string>>({})
-  const pictures = usePictures(versionsOf(info.games))
-  const game = info.games.find((g) => g.id === image)
+  const groups = useGroups(info)
+  const game = info.games.find((g) => g.id === image) ?? groups[0]?.games[0]
+  const group = groups.find((c) => game && c.games.includes(game))
+  const v = values(info)
+  const choose = (id: string) => {
+    setImage(id)
+    setVars({})
+  }
   if (!info.open || !info.games.length)
     return (
       <Panel>
@@ -425,11 +547,14 @@ function Create({ info, done }: { info: PublicInfo; done: () => Promise<unknown>
       </Panel>
     )
   return (
-    <Panel title={t.createTitle} description={fill(t.createHint, { n: info.perUser })}>
+    <Panel
+      title={fill(info.page.createTitle || t.createTitle, v)}
+      description={fill(info.page.createText || t.createHint, v)}
+    >
       <Form
         submit={t.create}
         onSubmit={async () => {
-          await api('POST', '/mine', { name, image, variables: vars })
+          await api('POST', '/mine', { name, image: game?.id, variables: vars })
           toast(t.created)
           await done()
         }}
@@ -439,20 +564,36 @@ function Create({ info, done }: { info: PublicInfo; done: () => Promise<unknown>
         </Field>
         <fieldset style={stack(8)}>
           <legend style={{ marginBottom: 8, fontWeight: 500 }}>{t.game}</legend>
+          {groups.length > 1 && (
+            <div role="group" aria-label={t.category} style={{ ...row, gap: 6, marginBottom: 4 }}>
+              {groups.map((c) => (
+                <Button
+                  key={c.id}
+                  type="button"
+                  size="sm"
+                  aria-pressed={c === group}
+                  variant={c === group ? 'default' : 'ghost'}
+                  onClick={() => c !== group && choose(c.games[0]!.id)}
+                >
+                  {c.name}
+                </Button>
+              ))}
+            </div>
+          )}
           <div style={grid(230)}>
-            {info.games.map((g) => (
+            {group?.games.map((g) => (
               <label
                 key={g.id}
                 style={{
                   ...card,
                   display: 'block',
                   cursor: 'pointer',
-                  borderColor: g.id === image ? 'var(--ink)' : 'var(--line)',
+                  borderColor: g === game ? 'var(--ink)' : 'var(--line)',
                 }}
               >
-                {pictures[g.id] && <img src={pictures[g.id]} alt="" style={picture} />}
+                {pictures[g.id] && <Picture src={pictures[g.id]!} whole={g.whole} />}
                 <span style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 600 }}>
-                  <input type="radio" name="game" checked={g.id === image} onChange={() => setImage(g.id)} />
+                  <input type="radio" name="game" checked={g === game} onChange={() => choose(g.id)} />
                   {g.name}
                 </span>
                 {g.description && (
@@ -560,7 +701,7 @@ interface AdminData {
 function Manage() {
   const t = useText()
   const { data: d, load } = useData<AdminData>('/admin', 10)
-  const [tab, setTab] = useState<'servers' | 'findings' | 'settings' | ''>('')
+  const [tab, setTab] = useState<'servers' | 'findings' | 'settings' | 'pages' | ''>('')
   if (!d) return <Skeleton rows={6} />
   const open = d.findings.filter((f) => f.state === 'open').length
   const now = tab || (d.config.images.length ? 'servers' : 'settings')
@@ -568,6 +709,7 @@ function Manage() {
     ['servers', t.tabServers],
     ['findings', open ? `${t.tabAbuse} (${open})` : t.tabAbuse],
     ['settings', t.tabSettings],
+    ['pages', t.tabPages],
   ] as const
   return (
     <>
@@ -589,7 +731,7 @@ function Manage() {
           </Button>
         ))}
       </div>
-      {!d.config.images.length && now !== 'settings' && (
+      {!d.config.images.length && ['servers', 'findings'].includes(now) && (
         <div style={{ marginBottom: 12 }}>
           <Note kind="warn" title={t.noGames}>
             {t.noGamesText}
@@ -598,7 +740,9 @@ function Manage() {
       )}
       {now === 'servers' && <Servers d={d} load={load} />}
       {now === 'findings' && <Findings list={d.findings} load={load} />}
-      {now === 'settings' && <Settings key="settings" d={d} load={load} />}
+      {(now === 'settings' || now === 'pages') && (
+        <Settings key={now} pages={now === 'pages'} d={d} load={load} />
+      )}
     </>
   )
 }
@@ -729,22 +873,198 @@ function Findings({ list, load }: { list: Finding[]; load: () => Promise<unknown
     </Panel>
   )
 }
-/** Makes a picture small enough for the page, whatever was chosen. */
-async function shrink(f: File): Promise<string> {
+/** Makes a picture small enough for the page, whatever was chosen. Small ones stay exact. */
+async function shrink(f: File, most = 640): Promise<string> {
   const b = await createImageBitmap(f)
-  const k = Math.min(1, 640 / b.width, 640 / b.height)
   const c = document.createElement('canvas')
-  c.width = Math.max(1, Math.round(b.width * k))
-  c.height = Math.max(1, Math.round(b.height * k))
-  c.getContext('2d')!.drawImage(b, 0, 0, c.width, c.height)
-  b.close()
-  return c.toDataURL('image/webp', 0.82)
+  let k = Math.min(1, most / b.width, most / b.height)
+  const exact = Math.max(b.width, b.height) <= 160
+  for (;;) {
+    c.width = Math.max(1, Math.round(b.width * k))
+    c.height = Math.max(1, Math.round(b.height * k))
+    c.getContext('2d')!.drawImage(b, 0, 0, c.width, c.height)
+    const data = exact ? c.toDataURL('image/png') : c.toDataURL('image/webp', 0.82)
+    if (data.length < 290_000 || c.width < 64) {
+      b.close()
+      return data
+    }
+    k *= 0.8
+  }
 }
-/** Name, description and picture of one egg. Everything is saved with the settings. */
+/** Shows a picture and lets people choose, change or remove it. */
+function PictureField({
+  label,
+  image,
+  whole,
+  most,
+  onImage,
+}: {
+  label: string
+  image: string | undefined
+  whole?: boolean
+  most?: number
+  onImage: (data: string | null) => void
+}) {
+  const t = useText()
+  const file = useRef<HTMLInputElement>(null)
+  return (
+    <div style={stack(8)}>
+      <span style={{ fontWeight: 500 }}>{label}</span>
+      {image && <Picture key={image} src={image} whole={whole} style={{ marginBottom: 0, maxWidth: 320 }} />}
+      <div style={row}>
+        <input
+          ref={file}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={async (e) => {
+            const f = e.target.files?.[0]
+            e.target.value = ''
+            if (f)
+              await shrink(f, most).then(onImage, () => {
+                toast(t.badPicture, { bad: true })
+              })
+          }}
+        />
+        <Button type="button" onClick={() => file.current?.click()}>
+          {image ? t.changePicture : t.choosePicture}
+        </Button>
+        {image && (
+          <Button type="button" variant="ghost" onClick={() => onImage(null)}>
+            {t.removePicture}
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+}
+/** Buttons to sort a list and to take something out of it. */
+function Sort<T>({
+  list,
+  i,
+  onChange,
+  fixed,
+}: {
+  list: T[]
+  i: number
+  onChange: (l: T[]) => void
+  fixed?: boolean
+}) {
+  const t = useText()
+  const move = (to: number) => {
+    const l = list.filter((_, n) => n !== i)
+    l.splice(to, 0, list[i]!)
+    onChange(l)
+  }
+  const button = (label: string, sign: string, off: boolean, f: () => void) => (
+    <Button
+      type="button"
+      size="sm"
+      variant="ghost"
+      aria-label={label}
+      title={label}
+      disabled={off}
+      onClick={f}
+    >
+      {sign}
+    </Button>
+  )
+  return (
+    <span style={{ display: 'flex', flex: 'none' }}>
+      {button(t.up, '↑', i === 0, () => move(i - 1))}
+      {button(t.down, '↓', i === list.length - 1, () => move(i + 1))}
+      {!fixed && button(t.removePicture, '✕', false, () => onChange(list.filter((_, n) => n !== i)))}
+    </span>
+  )
+}
+const newId = () => Math.random().toString(36).slice(2, 12)
+/** The parts of one page: which, in what order and with what title. */
+function Parts({ list, onChange }: { list: Section[]; onChange: (l: Section[]) => void }) {
+  const t = useText()
+  const change = (i: number, p: Partial<Section>) =>
+    onChange(list.map((s, n) => (n === i ? { ...s, ...p } : s)))
+  return (
+    <div style={stack(10)}>
+      <div>
+        <strong>{t.sectionsTitle}</strong>
+        <p style={{ ...dim, fontSize: 13 }}>{t.sectionsHint}</p>
+      </div>
+      {list.map((s, i) => (
+        <div key={s.id} style={{ ...card, ...stack(12), padding: '10px 14px' }}>
+          <div style={{ ...row, flexWrap: 'nowrap' }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <Checkbox
+                label={s.kind === 'text' ? s.title || t.ownText : usualTitle(t, s.kind)}
+                checked={s.on}
+                onChange={(e) => change(i, { on: e.target.checked })}
+              />
+            </div>
+            <Sort list={list} i={i} onChange={onChange} fixed={s.kind !== 'text'} />
+          </div>
+          {s.on && (
+            <Field label={t.titleLabel}>
+              <Input
+                value={s.title}
+                placeholder={s.kind === 'text' ? '' : usualTitle(t, s.kind)}
+                maxLength={120}
+                onChange={(e) => change(i, { title: e.target.value })}
+              />
+            </Field>
+          )}
+          {s.on && s.kind === 'text' && (
+            <>
+              <Field label={t.textLabel}>
+                <Textarea
+                  rows={3}
+                  value={s.text}
+                  maxLength={5000}
+                  onChange={(e) => change(i, { text: e.target.value })}
+                />
+              </Field>
+              <div style={grid(220)}>
+                <Field label={t.linkLabel} hint={t.linkHint}>
+                  <Input
+                    value={s.link}
+                    maxLength={500}
+                    pattern="(https?://|/).*"
+                    onChange={(e) => change(i, { link: e.target.value })}
+                  />
+                </Field>
+                <Field label={t.linkTextLabel}>
+                  <Input
+                    value={s.linkText}
+                    maxLength={60}
+                    onChange={(e) => change(i, { linkText: e.target.value })}
+                  />
+                </Field>
+              </div>
+            </>
+          )}
+        </div>
+      ))}
+      <div>
+        <Button
+          type="button"
+          onClick={() =>
+            onChange([
+              ...list,
+              { id: newId(), kind: 'text', on: true, title: '', text: '', link: '', linkText: '' },
+            ])
+          }
+        >
+          {t.addText}
+        </Button>
+      </div>
+    </div>
+  )
+}
+const noLook: Look = { name: '', description: '', category: '', whole: false }
+/** Name, description, category and picture of one egg. Everything is saved with the settings. */
 function EggLook({
   egg,
   look,
   image,
+  categories,
   onLook,
   onImage,
   onClose,
@@ -752,12 +1072,12 @@ function EggLook({
   egg: { name: string; description: string }
   look: Look
   image: string | undefined
+  categories: Pages['categories']
   onLook: (l: Look) => void
   onImage: (data: string | null) => void
   onClose: () => void
 }) {
   const t = useText()
-  const file = useRef<HTMLInputElement>(null)
   return (
     <Dialog open onClose={onClose} title={egg.name} description={t.lookHint}>
       <div style={stack(16)}>
@@ -778,34 +1098,27 @@ function EggLook({
             onChange={(e) => onLook({ ...look, description: e.target.value })}
           />
         </Field>
-        <div style={stack(8)}>
-          <span style={{ fontWeight: 500 }}>{t.picture}</span>
-          {image && <img src={image} alt="" style={{ ...picture, marginBottom: 0, maxWidth: 320 }} />}
-          <div style={row}>
-            <input
-              ref={file}
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={async (e) => {
-                const f = e.target.files?.[0]
-                e.target.value = ''
-                if (f)
-                  await shrink(f).then(onImage, () => {
-                    toast(t.badPicture, { bad: true })
-                  })
-              }}
+        {categories.length > 0 && (
+          <Field label={t.category}>
+            <Select
+              value={categories.some((c) => c.id === look.category) ? look.category : ''}
+              onChange={(e) => onLook({ ...look, category: e.target.value })}
+              options={[
+                { value: '', label: t.noCategory },
+                ...categories.map((c) => ({ value: c.id, label: c.name })),
+              ]}
             />
-            <Button type="button" onClick={() => file.current?.click()}>
-              {image ? t.changePicture : t.choosePicture}
-            </Button>
-            {image && (
-              <Button type="button" variant="ghost" onClick={() => onImage(null)}>
-                {t.removePicture}
-              </Button>
-            )}
-          </div>
-        </div>
+          </Field>
+        )}
+        <PictureField label={t.picture} image={image} whole={look.whole} onImage={onImage} />
+        {image && (
+          <Toggle
+            checked={!!look.whole}
+            onChange={(whole) => onLook({ ...look, whole })}
+            label={t.whole}
+            hint={t.wholeHint}
+          />
+        )}
         <div style={{ ...row, justifyContent: 'flex-end' }}>
           <Button type="button" variant="primary" onClick={onClose}>
             {t.done}
@@ -815,7 +1128,7 @@ function EggLook({
     </Dialog>
   )
 }
-function Settings({ d, load }: { d: AdminData; load: () => Promise<unknown> }) {
+function Settings({ d, load, pages }: { d: AdminData; load: () => Promise<unknown>; pages: boolean }) {
   const t = useText()
   const api = usePluginApi(ID)
   const { busy, run } = useRun()
@@ -853,7 +1166,9 @@ function Settings({ d, load }: { d: AdminData; load: () => Promise<unknown> }) {
       />
     </Field>
   )
-  const text = (k: 'headline' | 'text' | 'rules', label: string, usual: string, long = true) => (
+  type Words =
+    'headline' | 'text' | 'button' | 'rules' | 'mineTitle' | 'mineText' | 'createTitle' | 'createText'
+  const text = (k: Words, label: string, usual: string, long = true) => (
     <Field label={label}>
       {long ? (
         <Textarea
@@ -868,14 +1183,84 @@ function Settings({ d, load }: { d: AdminData; load: () => Promise<unknown> }) {
       )}
     </Field>
   )
+  const submit = async () => {
+    await save()
+    toast(t.saved)
+  }
+  const usual = [t.step1, t.step2, t.step3]
+  const steps = c.steps.length ? c.steps : usual
+  if (pages)
+    return (
+      <Form submit={t.save} onSubmit={submit}>
+        <p style={dim}>{t.fillHint}</p>
+        <Panel title={t.startTitle} description={t.startHint}>
+          <div style={stack(14)}>
+            {text('headline', t.headlineLabel, t.headline, false)}
+            {text('text', t.textLabel, t.intro)}
+            {text('button', t.buttonLabel, t.getServer, false)}
+            <Toggle checked={c.showPlaces} onChange={(v) => set('showPlaces', v)} label={t.showPlaces} />
+            <PictureField
+              label={t.banner}
+              image={imageOf('banner')}
+              most={1200}
+              onImage={(data) => setFresh((o) => ({ ...o, banner: data }))}
+            />
+            <Parts list={c.start} onChange={(l) => set('start', l)} />
+          </div>
+        </Panel>
+        <Panel title={t.minePage} description={t.minePageHint}>
+          <div style={stack(14)}>
+            {text('mineTitle', t.headlineLabel, c.perUser > 1 ? t.titleMany : t.title, false)}
+            {text('mineText', t.textLabel, c.perUser > 1 ? t.pageHintMany : t.pageHint)}
+            {text('createTitle', t.createTitleLabel, t.createTitle, false)}
+            {text('createText', t.createTextLabel, t.createHint)}
+            <Parts list={c.mine} onChange={(l) => set('mine', l)} />
+          </div>
+        </Panel>
+        <Panel title={t.stepsTitle} description={t.stepsHint}>
+          <div style={stack(10)}>
+            {steps.map((s, i) => (
+              <div key={i} style={{ ...row, flexWrap: 'nowrap', alignItems: 'start' }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <Textarea
+                    aria-label={fill(t.step, { n: i + 1 })}
+                    rows={2}
+                    value={s}
+                    maxLength={500}
+                    onChange={(e) =>
+                      set(
+                        'steps',
+                        steps.map((x, n) => (n === i ? e.target.value : x)),
+                      )
+                    }
+                  />
+                </div>
+                <Sort list={steps} i={i} onChange={(l) => set('steps', l)} />
+              </div>
+            ))}
+            <div style={row}>
+              <Button
+                type="button"
+                disabled={steps.length >= 12}
+                onClick={() => set('steps', [...steps, ''])}
+              >
+                {t.addStep}
+              </Button>
+              {c.steps.length > 0 && (
+                <Button type="button" variant="ghost" onClick={() => set('steps', [])}>
+                  {t.usual}
+                </Button>
+              )}
+            </div>
+          </div>
+        </Panel>
+        <Panel title={t.rulesTitle} description={t.rulesHint}>
+          {text('rules', t.textLabel, t.rules)}
+        </Panel>
+      </Form>
+    )
   return (
-    <Form
-      submit={t.save}
-      onSubmit={async () => {
-        await save()
-        toast(t.saved)
-      }}
-    >
+    <Form submit={t.save} onSubmit={submit}>
       <Panel title={t.gamesTitle} description={t.gamesHint}>
         {d.images.length === 0 && <EmptyState title={t.noEggs} hint={t.noEggsHint} />}
         <div style={grid(240)}>
@@ -892,11 +1277,19 @@ function Settings({ d, load }: { d: AdminData; load: () => Promise<unknown> }) {
               {c.images.includes(i.id) && (
                 <div style={{ ...row, paddingLeft: 24 }}>
                   {imageOf(i.id) && (
-                    <img src={imageOf(i.id)} alt="" style={{ ...picture, width: 64, marginBottom: 0 }} />
+                    <Picture
+                      key={imageOf(i.id)}
+                      src={imageOf(i.id)!}
+                      whole={c.looks[i.id]?.whole}
+                      style={{ width: 64, marginBottom: 0 }}
+                    />
                   )}
                   <Button type="button" size="sm" onClick={() => setEdit(i.id)}>
                     {t.editLook}
                   </Button>
+                  <span style={{ ...dim, fontSize: 13 }}>
+                    {c.categories.find((x) => x.id === c.looks[i.id]?.category)?.name}
+                  </span>
                 </div>
               )}
             </div>
@@ -905,13 +1298,44 @@ function Settings({ d, load }: { d: AdminData; load: () => Promise<unknown> }) {
         {egg && (
           <EggLook
             egg={egg}
-            look={c.looks[egg.id] ?? { name: '', description: '' }}
+            look={{ ...noLook, ...c.looks[egg.id] }}
             image={imageOf(egg.id)}
+            categories={c.categories}
             onLook={(l) => set('looks', { ...c.looks, [egg.id]: l })}
             onImage={(data) => setFresh((o) => ({ ...o, [egg.id]: data }))}
             onClose={() => setEdit('')}
           />
         )}
+      </Panel>
+      <Panel title={t.categoriesTitle} description={t.categoriesHint}>
+        <div style={{ ...stack(8), maxWidth: 520 }}>
+          {c.categories.map((x, i) => (
+            <div key={x.id} style={{ ...row, flexWrap: 'nowrap' }}>
+              <Input
+                aria-label={t.categoryName}
+                value={x.name}
+                maxLength={60}
+                required
+                autoFocus={!x.name}
+                onChange={(e) =>
+                  set(
+                    'categories',
+                    c.categories.map((y) => (y === x ? { ...x, name: e.target.value } : y)),
+                  )
+                }
+              />
+              <Sort list={c.categories} i={i} onChange={(l) => set('categories', l)} />
+            </div>
+          ))}
+          <div>
+            <Button
+              type="button"
+              onClick={() => set('categories', [...c.categories, { id: newId(), name: '' }])}
+            >
+              {t.addCategory}
+            </Button>
+          </div>
+        </div>
       </Panel>
       <Panel title={t.sizeTitle} description={t.sizeHint}>
         <div style={grid(190)}>
@@ -987,9 +1411,6 @@ function Settings({ d, load }: { d: AdminData; load: () => Promise<unknown> }) {
             label={t.startPage}
             hint={t.startPageHint}
           />
-          {text('headline', t.headlineLabel, t.headline, false)}
-          {text('text', t.textLabel, fill(t.intro, { memory: `${c.memory} MB`, n: c.idleMinutes }))}
-          {text('rules', t.rulesTitle, t.rules)}
         </div>
       </Panel>
     </Form>

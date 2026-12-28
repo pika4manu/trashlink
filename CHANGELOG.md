@@ -5,7 +5,7 @@ This project follows [semantic versioning](https://semver.org). The newest relea
 ## [1.0.0-beta.4]
 
 - **Updates from source:** `airlink update --channel source` builds the newest code on your machine in seconds
-- **Free hosting:** a plugin in the store. Everyone gets free servers with a fixed size, with a start page, a queue, a countdown when nobody plays, own names and pictures for eggs, and a search for miners and foreign programs
+- **Free hosting:** a plugin in the store. Everyone gets free servers with a fixed size, with a start page, a queue, a countdown when nobody plays, own texts and pages, categories, names and pictures for eggs, and a search for miners and foreign programs
 - **New for plugins:** guards that refuse a start, a new server, a deletion or a new account, public pages and an own start page, the list of programs in a server, a place above every server page, more events, notifications for administrators
 - **Available features:** turn off files, databases, SFTP and more for a single server or a template
 - **Server pages as tabs:** the sidebar stays short

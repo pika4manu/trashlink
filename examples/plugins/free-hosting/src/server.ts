@@ -6,8 +6,10 @@ import {
   features,
   type Game,
   type MyServer,
+  type Pages,
   type PublicInfo,
   ranges,
+  type Section,
   tools,
 } from './shared.ts'
 
@@ -76,6 +78,48 @@ interface Egg {
   ask: Game['ask']
 }
 const MiB = 1024 ** 2
+const str = (v: unknown, max: number) =>
+  String(v ?? '')
+    .trim()
+    .slice(0, max)
+const list = (v: unknown, max: number): any[] => (Array.isArray(v) ? v.slice(0, max) : [])
+const pageKeys = [
+  'headline',
+  'text',
+  'button',
+  'showPlaces',
+  'rules',
+  'steps',
+  'start',
+  'mineTitle',
+  'mineText',
+  'createTitle',
+  'createText',
+  'mine',
+  'categories',
+] as const satisfies readonly (keyof Pages)[]
+/** Every built-in part stays once, whatever was sent. */
+const sections = (v: unknown, usual: Section[]): Section[] => {
+  const seen = new Set<string>()
+  const l = list(v, 40)
+    .map((x): Section => {
+      const own = x?.kind === 'text'
+      const link = str(x?.link, 500)
+      return {
+        id: own ? str(x.id, 40) : str(x?.kind, 40),
+        kind: x?.kind,
+        on: !!x?.on,
+        title: str(x?.title, 120),
+        text: own ? str(x.text, 5000) : '',
+        link: own && /^(https?:\/\/|\/(?!\/))/i.test(link) ? link : '',
+        linkText: own ? str(x.linkText, 60) : '',
+      }
+    })
+    .filter(
+      (x) => (x.kind === 'text' || usual.some((u) => u.kind === x.kind)) && !seen.has(x.id) && seen.add(x.id),
+    )
+  return [...l, ...usual.filter((u) => !seen.has(u.id)).map((u) => ({ ...u, on: false }))]
+}
 const minutes = (from: Date, now = Date.now()) => (now - from.getTime()) / 60_000
 /** How long a place stays reserved after a stop, so a restart does not mean waiting again. */
 const GRACE = 45_000
@@ -132,6 +176,8 @@ export default definePlugin({
                 name: look?.name || e.name,
                 description: look?.description || e.description,
                 picture: pictures[id]?.version ?? null,
+                category: look?.category ?? '',
+                whole: !!look?.whole,
                 ask: e.ask,
               }
             )
@@ -484,9 +530,8 @@ export default definePlugin({
       const i: PublicInfo = {
         startPage: config.startPage,
         open: config.open && config.images.length > 0 && (!config.maxServers || servers < config.maxServers),
-        headline: config.headline,
-        text: config.text,
-        rules: config.rules,
+        page: Object.fromEntries(pageKeys.map((k) => [k, config[k]])) as unknown as Pages,
+        banner: pictures.banner?.version ?? null,
         idleMinutes: config.idleMinutes,
         perUser: config.perUser,
         limits: limits(),
@@ -715,9 +760,20 @@ export default definePlugin({
                   description: String(l?.description ?? '')
                     .trim()
                     .slice(0, 1000),
+                  category: str(l?.category, 40),
+                  whole: !!l?.whole,
                 },
               ]),
           )
+        else if (k === 'steps')
+          c[k] = list(v, 12)
+            .map((x) => str(x, 500))
+            .filter(Boolean)
+        else if (k === 'categories')
+          c[k] = list(v, 50)
+            .map((x) => ({ id: str(x?.id, 40), name: str(x?.name, 60) }))
+            .filter((x) => x.id && x.name)
+        else if (k === 'start' || k === 'mine') c[k] = sections(v, defaults[k])
         else if (k in defaults)
           c[k] = typeof defaults[k as keyof Config] === 'boolean' ? !!v : String(v).slice(0, 5000)
       }
@@ -742,7 +798,7 @@ export default definePlugin({
       } else {
         // Only pictures without scripts, and small enough to load at once with the page.
         if (
-          !/^[0-9a-f-]{36}$/.test(id) ||
+          !/^([0-9a-f-]{36}|banner)$/.test(id) ||
           typeof data !== 'string' ||
           data.length > 300_000 ||
           !/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(data)
