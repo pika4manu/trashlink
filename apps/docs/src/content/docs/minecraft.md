@@ -4,7 +4,7 @@ title: Minecraft
 description: Players, plugins, worlds and settings without editing files.
 ---
 
-Airlink looks at the files of a server and recognizes Paper, Purpur, Folia, Spigot, Fabric, Quilt, Forge, NeoForge, Velocity, Bedrock and others. The section **Minecraft** then appears in the menu. An administrator can turn off single tools for the whole panel or for an egg.
+Airlink looks at the files of a server and recognizes Vanilla, Paper, Purpur, Folia, Fabric, Quilt, Forge, NeoForge and Velocity. The section **Minecraft** then appears in the menu once the game is installed. No special egg is needed. Spigot counts as Vanilla, so it has no plugin page. Bedrock Edition runs, but has no Minecraft section. An administrator can turn off single tools for the whole panel or for an egg.
 
 | Page             | What it does                                                                                             |
 | :--------------- | :------------------------------------------------------------------------------------------------------- |
