@@ -81,7 +81,9 @@ jobs:
       - name: Disk quotas of the file system
         working-directory: daemon
         run: |
-          sudo apt-get install -y -qq quota "linux-modules-extra-$(uname -r)" >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq quota >/dev/null
+          # Some kernels carry quotas in an extra package, others already have them.
+          sudo modprobe quota_v2 || { sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" >/dev/null && sudo modprobe quota_v2; }
           truncate -s 400M /tmp/quota.img
           mkfs.ext4 -q -O project,quota -E quotatype=prjquota /tmp/quota.img
           sudo mkdir /mnt/quota && sudo mount -o loop,prjquota /tmp/quota.img /mnt/quota
