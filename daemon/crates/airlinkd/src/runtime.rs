@@ -61,12 +61,15 @@ pub fn memory_with_overhead(limit: u64) -> u64 {
     limit + (limit / 10).clamp(128 << 20, 2 << 30)
 }
 
+/// The oldest version Airlink supports (Docker 25). Newer engines understand it, older ones refuse anything newer.
+const API: &bollard::ClientVersion = &bollard::ClientVersion { major_version: 1, minor_version: 44 };
+
 impl Runtime {
     pub fn connect(cfg: &Config) -> anyhow::Result<Self> {
         let net: ipnet::Ipv4Net = cfg.network.subnet.parse()?;
         let sock = cfg.docker.socket.trim_start_matches("unix://");
         Ok(Self {
-            docker: Docker::connect_with_unix(sock, 120, bollard::API_DEFAULT_VERSION)?,
+            docker: Docker::connect_with_unix(sock, 120, API)?,
             node: cfg.panel.node_id.clone(),
             base: net.network().into(),
             slots: 1 << (29 - net.prefix_len() as u32),

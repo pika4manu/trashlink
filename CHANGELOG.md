@@ -2,7 +2,7 @@
 
 This project follows [semantic versioning](https://semver.org). The newest release is on top.
 
-## Unreleased
+## [1.0.0-beta.1]
 
 First version of Airlink V2, written from scratch: a panel in TypeScript and a daemon in Rust.
 
