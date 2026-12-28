@@ -212,7 +212,7 @@ Install scripts run in a separate container with no host access beyond the serve
 
 ## 10. Eggs
 
-Imported eggs are normalized to one internal, versioned **image** format. The original document is stored unchanged for lossless export.
+Imported eggs are normalized to one internal, versioned **image** format. The original document is stored unchanged. Export writes only Airlink's own format.
 
 We scanned six public repositories to find what must work (766 eggs):
 
@@ -226,7 +226,7 @@ We scanned six public repositories to find what must work (766 eggs):
 | Both `{{server.build.default.port}}` and Pelican's `{{server.allocations.default.port}}` occur | Alias both dialects                                                                                       |
 | Some rules and two files are malformed                                                         | Import reports precise warnings instead of failing silently                                               |
 
-`tests/eggs.sh` downloads eight public collections at fixed commits and imports and exports all of their eggs, also in CI. Paper, Velocity, Forge, NeoForge, Terraria and others were installed and started for real.
+`tests/eggs.sh` downloads eight public collections at fixed commits and imports all of their eggs, also in CI. Paper, Velocity, Forge, NeoForge, Terraria and others were installed and started for real.
 
 Updating an egg never changes existing servers silently. Admins see a diff and apply it per server or in bulk. User-set variables are kept.
 

@@ -4,6 +4,12 @@ title: Use a server
 description: The console, people, settings and your account.
 ---
 
+## Dashboard
+
+The dashboard shows your servers as cards or as a list. Sort them by name, by what you opened last, by status or by use, and put them into folders. **Background, icon and tags** in the menu of a card changes how it looks for you.
+
+Administrators can switch to **Servers of others**. The search with <kbd>Ctrl</kbd>+<kbd>K</kbd> shows those in a closed group below your own.
+
 ## Console
 
 The first page of a server shows its output, its address and its use of CPU, memory, disk and network. Type a command at the bottom. The arrow up brings back earlier ones, and commands you need often can be saved.
@@ -13,6 +19,12 @@ The first page of a server shows its output, its address and its use of CPU, mem
 - **Share log** creates a link that expires. Addresses, emails and passwords are removed from the text. An administrator has to allow this first.
 
 **Start**, **Restart** and **Stop** are at the top. Stop asks the game to save first. If it does not react, **Kill** ends it at once, and what was not saved is lost.
+
+On a computer, the button with the arrow opens the console in a window of its own.
+
+## Tasks
+
+Backups, installations and downloads run in the background. The button with the list at the top shows them with their progress.
 
 ## People
 
@@ -40,7 +52,11 @@ You can also choose single rights and a date when the access ends. When you remo
 - **SSH keys**: for [SFTP](../files/#sftp) without a password.
 - **API keys**: for scripts and [AI clients](../mcp/).
 - **Notifications**: what reaches you, and where: in the panel, as a message of the browser, by email, in Discord, or at an address of your own (webhook).
-- **Profile**: language, time zone, colors and density. You can download your data or delete your account there.
+- **Profile**: picture, language, time zone, colors and density. You can download your data or delete your account there.
+
+## Support
+
+Under **Support** you write to the people who run the panel. With **Give access** in a ticket they can open one of your servers. You choose the rights and how long it lasts, and you can end it at any time.
 
 ## Keyboard
 

@@ -9,10 +9,12 @@ import { uuidv7 } from '../core/crypto.ts'
 import { ApiError, conflict, invalid, isUnique, notFound } from '../core/errors.ts'
 import { iso, like, page, pageQuery, paginate, router } from '../core/http.ts'
 import { defineCron } from '../core/jobs.ts'
+import { log } from '../core/log.ts'
 import { notifyAdmins, notifyUsers } from '../core/notify.ts'
 import { type Actor, canAdmin, requireServer, serverAccess, setSupportGrantLookup } from '../core/policy.ts'
 import { getSetting } from '../core/settings.ts'
 import { db } from '../db/index.ts'
+import { attachmentScan, scanAttachment } from './ticket-scan.ts'
 import { emitWebhook } from './webhooks.ts'
 
 const changed = (id: string, ...users: (string | null)[]) => {
@@ -356,15 +358,29 @@ export default function support(app: FastifyInstance) {
       .insertInto('ticket_messages')
       .values({ id, ticket_id: ticketId, author_id: a.userId, body, internal, staff: isStaff })
       .execute()
+    const ids: string[] = []
     for (const f of att) {
       const data = Buffer.from(f.data, 'base64')
       await trx
         .insertInto('ticket_attachments')
-        .values({ id: uuidv7(), message_id: id, name: f.name, mime: f.mime, size: data.length, data })
+        .values({
+          id: ids[ids.push(uuidv7()) - 1]!,
+          message_id: id,
+          name: f.name,
+          mime: f.mime,
+          size: data.length,
+          data,
+        })
         .execute()
     }
-    return id
+    return { id, ids }
   }
+  /** Runs after the answer, so that sending does not wait for it. */
+  const checkFiles = (ticketId: string, ids: string[]) =>
+    void (async () => {
+      for (const f of ids) await scanAttachment(f)
+      if (ids.length) changed(ticketId)
+    })().catch((err) => log.warn({ err, ticketId }, 'could not check the files of a ticket'))
   const enabled = async () => {
     if ((await getSetting('features')).tickets === false) throw new ApiError(403, 'feature_disabled')
   }
@@ -435,9 +451,10 @@ export default function support(app: FastifyInstance) {
           })
           .returning('number')
           .executeTakeFirstOrThrow()
-        await post(trx as any, id, actor, b.body, false, false, b.attachments)
-        return x
+        const m = await post(trx as any, id, actor, b.body, false, false, b.attachments)
+        return { ...x, files: m.ids }
       })
+      checkFiles(id, r.files)
       await audit(actor, {
         action: 'ticket.create',
         targetType: 'ticket',
@@ -463,11 +480,21 @@ export default function support(app: FastifyInstance) {
     internal: z.boolean(),
     staff: z.boolean(),
     createdAt: iso,
-    attachments: z.array(z.object({ id: z.string(), name: z.string(), mime: z.string(), size: z.number() })),
+    attachments: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        mime: z.string(),
+        size: z.number(),
+        /** Only for support. Null: not checked yet. */
+        scan: attachmentScan.nullable().optional(),
+      }),
+    ),
   })
   const grant = z.object({
     id: z.string(),
     serverId: z.string(),
+    server: z.string(),
     permissions: z.array(z.string()),
     expiresAt: iso,
   })
@@ -485,7 +512,7 @@ export default function support(app: FastifyInstance) {
           'u.username',
           sql<
             any[]
-          >`coalesce((select json_agg(json_build_object('id', id, 'name', name, 'mime', mime, 'size', size)) from ticket_attachments where message_id = m.id), '[]')`.as(
+          >`coalesce((select json_agg(json_build_object('id', id, 'name', name, 'mime', mime, 'size', size, 'scan', scan)) from ticket_attachments where message_id = m.id), '[]')`.as(
             'files',
           ),
         ])
@@ -495,7 +522,10 @@ export default function support(app: FastifyInstance) {
         .execute()
       const g = await db
         .selectFrom('support_grants')
-        .selectAll()
+        .innerJoin('servers', 'servers.id', 'support_grants.server_id')
+        .selectAll('support_grants')
+        .select('servers.name')
+        .where('servers.deleted_at', 'is', null)
         .where('ticket_id', '=', x.id)
         .where('expires_at', '>', new Date())
         .execute()
@@ -508,11 +538,12 @@ export default function support(app: FastifyInstance) {
           internal: r.internal,
           staff: r.staff,
           createdAt: r.created_at,
-          attachments: r.files,
+          attachments: staff(actor) ? r.files : r.files.map(({ scan: _, ...f }) => f),
         })),
         grants: g.map((r) => ({
           id: r.id,
           serverId: r.server_id,
+          server: r.name,
           permissions: r.permissions,
           expiresAt: r.expires_at,
         })),
@@ -538,7 +569,7 @@ export default function support(app: FastifyInstance) {
         throw new ApiError(403, 'forbidden', { permission: 'admin.tickets.manage' })
       if (b.internal && !manages(actor))
         throw new ApiError(403, 'forbidden', { permission: 'admin.tickets.manage' })
-      const id = await db.transaction().execute(async (trx) => {
+      const { id, ids } = await db.transaction().execute(async (trx) => {
         const r = await post(trx as any, x.id, actor, b.body, b.internal, isStaff, b.attachments)
         if (!b.internal)
           await trx
@@ -548,6 +579,7 @@ export default function support(app: FastifyInstance) {
             .execute()
         return r
       })
+      checkFiles(x.id, ids)
       const note = {
         kind: 'ticket.reply' as const,
         params: { subject: x.subject, author: actor.username, number: String(x.number) },
@@ -689,6 +721,24 @@ export default function support(app: FastifyInstance) {
           'content-security-policy': "sandbox; default-src 'none'",
         })
         .send(f.data)
+    },
+  })
+  t('POST /:ticketId/attachments/:attachmentId/scan', {
+    summary: 'Check an attachment for malware',
+    policy: { admin: 'admin.tickets.read' },
+    rate: 30,
+    response: attachmentScan,
+    handler: async ({ actor, params }) => {
+      const x = await find(actor, (params as any).ticketId)
+      const f = await db
+        .selectFrom('ticket_attachments as f')
+        .innerJoin('ticket_messages as m', 'm.id', 'f.message_id')
+        .select('f.id')
+        .where('f.id', '=', (params as any).attachmentId)
+        .where('m.ticket_id', '=', x.id)
+        .executeTakeFirst()
+      if (!f) throw notFound('attachment')
+      return scanAttachment(f.id)
     },
   })
   const cat = z.object({

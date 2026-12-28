@@ -1,8 +1,9 @@
 import { useNavigate, useParams } from '@tanstack/react-router'
-import { Paperclip, X } from 'lucide-react'
+import { Check, Paperclip, X } from 'lucide-react'
 import { useState } from 'react'
+import { Avatar } from '../app/avatar.tsx'
 import { Markdown } from '../app/markdown.tsx'
-import { Permissions } from '../app/permissions.tsx'
+import { Permissions, permissionName } from '../app/permissions.tsx'
 import { useCan, useMe } from '../app/session.tsx'
 import { pickFiles } from '../app/uploads.tsx'
 import { api, type Item, type Result, refresh, useApi, usePages } from '../lib/api.ts'
@@ -25,6 +26,7 @@ import {
   Load,
   Menu,
   More,
+  Note,
   PageHeader,
   Panel,
   Segmented,
@@ -482,6 +484,7 @@ export function TicketPage() {
                   className={clsx('panel p-4', m.internal && 'border-dashed! border-warn!')}
                 >
                   <header className="mb-2 flex flex-wrap items-center gap-2">
+                    {m.author && <Avatar id={m.author.id} className="size-7" />}
                     <span className="font-medium">{m.author?.username ?? t('Deleted account')}</span>
                     {m.staff && <Tag>{t('support')}</Tag>}
                     {m.internal && <Tag>{t('internal note')}</Tag>}
@@ -489,7 +492,7 @@ export function TicketPage() {
                   </header>
                   <Markdown text={m.body} />
                   {m.attachments.length > 0 && (
-                    <ul className="mt-3 flex flex-wrap gap-2">
+                    <ul className="mt-3 flex flex-wrap items-start gap-x-4 gap-y-3">
                       {m.attachments.map((a) => (
                         <li key={a.id}>
                           <LinkButton
@@ -499,6 +502,7 @@ export function TicketPage() {
                           >
                             {a.name} ({bytes(a.size)})
                           </LinkButton>
+                          {a.scan !== undefined && <FileCheck ticket={id} file={a} />}
                         </li>
                       ))}
                     </ul>
@@ -558,7 +562,17 @@ export function TicketPage() {
                 <div className="grid gap-3">
                   <State s={d.status} />
                   <p className="text-dim">{t('From {name}', { name: d.user.username })}</p>
-                  {d.server && <LinkButton to={`/servers/${d.server.id}`}>{d.server.name}</LinkButton>}
+                  {d.server &&
+                    (mine ||
+                    can('admin.servers.read') ||
+                    d.grants.some((g) => g.serverId === d.server?.id) ? (
+                      <LinkButton to={`/servers/${d.server.id}`}>{d.server.name}</LinkButton>
+                    ) : (
+                      <p>
+                        {d.server.name}
+                        <span className="block text-sm text-dim">{t('No access given yet')}</span>
+                      </p>
+                    ))}
                   {staff ? (
                     <>
                       <Field label={t('Priority')}>
@@ -600,15 +614,27 @@ export function TicketPage() {
               {(mine || d.grants.length > 0) && (
                 <Panel
                   title={t('Support access')}
-                  description={t('Lets support open one of your servers for a while.')}
+                  description={
+                    mine
+                      ? t('Lets support open one of your servers for a while.')
+                      : t('What {name} allows support to do.', { name: d.user.username })
+                  }
                 >
                   <div className="grid gap-2">
                     {d.grants.map((g) => (
-                      <div key={g.id} className="flex items-center gap-2 text-sm">
-                        <span className="flex-1">
-                          {t('{n, plural, one {# right} other {# rights}}', { n: g.permissions.length })},{' '}
-                          {t('until {date}', { date: dateTime(g.expiresAt) })}
-                        </span>
+                      <div key={g.id} className="grid gap-2 border-b pb-3 last:border-0">
+                        <div>
+                          <p className="font-medium">{g.server}</p>
+                          <p className="text-sm text-dim">
+                            {t('until {date}', { date: dateTime(g.expiresAt) })}
+                          </p>
+                        </div>
+                        <Rights list={g.permissions} />
+                        {!mine && (
+                          <LinkButton to={`/servers/${g.serverId}`} variant="primary">
+                            {t('Open server')}
+                          </LinkButton>
+                        )}
                         {mine && (
                           <Button
                             size="sm"
@@ -636,6 +662,134 @@ export function TicketPage() {
         </>
       )}
     </Load>
+  )
+}
+/** The rights of a grant by name. Long lists start short. */
+function Rights({ list }: { list: string[] }) {
+  const [all, setAll] = useState(false)
+  const l = all ? list : list.slice(0, 6)
+  return (
+    <div>
+      <ul className="grid gap-1 text-sm">
+        {l.map((p) => (
+          <li key={p} className="flex items-start gap-2">
+            <Check className="mt-0.5 size-3.5 flex-none text-ok" />
+            {permissionName(p)}
+          </li>
+        ))}
+      </ul>
+      {list.length > 6 && (
+        <button
+          type="button"
+          className="mt-1 text-sm text-dim underline hover:text-ink"
+          onClick={() => setAll(!all)}
+        >
+          {all ? t('Show less') : t('Show all {n} rights', { n: list.length })}
+        </button>
+      )}
+    </div>
+  )
+}
+type Checked = NonNullable<Result<'/tickets/{ticketId}'>['messages'][number]['attachments'][number]['scan']>
+/** What the check for malware says about a file. Only support sees it. */
+function FileCheck({
+  ticket,
+  file,
+}: {
+  ticket: string
+  file: { id: string; name: string; scan?: Checked | null }
+}) {
+  const [open, setOpen] = useState(false)
+  const run = useAction(async () => {
+    await api.post('/tickets/{ticketId}/attachments/{attachmentId}/scan', {
+      path: { ticketId: ticket, attachmentId: file.id },
+    })
+    await refresh('/tickets/{ticketId}')
+  })
+  const s = file.scan
+  const vt = s?.virustotal
+  const bad =
+    !!s && (s.findings.some((f) => f.severity !== 'low' && f.severity !== 'medium') || !!vt?.malicious)
+  const odd = !!s && (s.findings.length > 0 || s.partial || !!vt?.suspicious)
+  return (
+    <div className="mt-1">
+      <button
+        type="button"
+        disabled={run.busy}
+        className="flex items-center gap-1.5 text-sm hover:underline"
+        onClick={() => (s ? setOpen(true) : void run.run())}
+      >
+        <Badge tone={run.busy ? 'info' : !s ? 'off' : bad ? 'bad' : odd ? 'warn' : 'ok'}>
+          {run.busy
+            ? t('Checking')
+            : !s
+              ? t('Check for malware')
+              : bad
+                ? t('Malware suspected')
+                : odd
+                  ? t('Look at this first')
+                  : t('Nothing found')}
+        </Badge>
+      </button>
+      {open && s && (
+        <Dialog
+          open
+          onClose={() => setOpen(false)}
+          title={file.name}
+          description={t('Checked {date}', { date: dateTime(s.at) })}
+        >
+          <div className="grid gap-4">
+            {s.findings.length > 0 ? (
+              <ul className="grid gap-2">
+                {s.findings.map((f, i) => (
+                  <li key={i} className="rounded-lg border p-3">
+                    <p className="flex items-center gap-2 font-medium">
+                      {f.rule === 'program' ? t('Program for a computer') : f.rule.replaceAll('_', ' ')}
+                      <Badge tone={f.severity === 'high' || f.severity === 'critical' ? 'bad' : 'warn'}>
+                        {{ low: t('Low'), medium: t('Medium'), high: t('High'), critical: t('Critical') }[
+                          f.severity
+                        ] ?? f.severity}
+                      </Badge>
+                    </p>
+                    <p className="font-mono text-sm wrap-anywhere text-dim">{f.match}</p>
+                    {f.inner && <p className="text-sm wrap-anywhere text-dim">{f.inner}</p>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>{t('No known signs of malware. This is no guarantee.')}</p>
+            )}
+            {s.partial && (
+              <Note kind="warn">
+                {t(
+                  'Not everything in this file could be checked, for example because it is locked or too large.',
+                )}
+              </Note>
+            )}
+            <p className="text-dim">
+              {!vt
+                ? t('VirusTotal was not asked. A key for it is set under Settings.')
+                : !vt.known
+                  ? t('VirusTotal does not know this file.')
+                  : t('VirusTotal: {bad} programs call it malware, {odd} call it suspicious.', {
+                      bad: vt.malicious ?? 0,
+                      odd: vt.suspicious ?? 0,
+                    })}
+            </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              {vt?.link && (
+                <LinkButton href={vt.link} target="_blank">
+                  VirusTotal
+                </LinkButton>
+              )}
+              <Button busy={run.busy} onClick={() => void run.run()}>
+                {t('Check again')}
+              </Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+    </div>
   )
 }
 function Grant({ id, server, onClose }: { id: string; server: string; onClose: () => void }) {

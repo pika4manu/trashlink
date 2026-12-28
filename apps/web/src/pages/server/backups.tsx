@@ -34,7 +34,6 @@ import {
   PageHeader,
   Segmented,
   Select,
-  toast,
   useAction,
 } from '../../ui/core.tsx'
 import { at, useServer } from './context.tsx'
@@ -267,9 +266,7 @@ function New({
             body: { ...(name ? { name } : {}), note, ignore, ...(target ? { targetId: target } : {}) },
           })
           await refresh('/servers/{serverId}/backups', '/jobs')
-          toast(t('The backup has started.'), {
-            action: { label: t('Progress'), run: () => showJob(r.jobId) },
-          })
+          showJob(r.jobId)
           onClose()
         }}
       >

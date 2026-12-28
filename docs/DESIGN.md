@@ -4,7 +4,7 @@ Open [`design/prototype.html`](design/prototype.html) in a browser. It is a clic
 
 ## Idea: quiet until something matters
 
-V1's recognizable parts stay: neutral near-black surfaces, a fixed left sidebar, a split login. The interface itself has no accent color. **Color only ever means state**, so a crashed server is the most visible thing on a page of forty.
+V1's recognizable parts stay: neutral near-black surfaces, a fixed left sidebar, a split login with a picture. The interface itself has no accent color. **Color only ever means state**, so a crashed server is the most visible thing on a page of forty.
 
 | Color | Meaning                             |
 | :---- | :---------------------------------- |
@@ -26,7 +26,7 @@ Status always has a text label or a distinct shape as well. Primary buttons use 
 
 ## Structure
 
-- **Sidebar:** a short list for the area you are in. Opening a server replaces the global list with that server's pages. Admin is a separate area, not a longer list.
+- **Sidebar:** a short list for the area you are in. Opening a server adds its pages below. The admin part can be closed.
 - **Server header:** name, state, address and power controls stay in place on every server page.
 - **Phones:** a bottom bar with Servers, Search, Admin and _More_. The console keeps its input above the keyboard. Tables become lists.
 - **Command palette:** `Ctrl/Cmd+K` for servers, pages and actions. `?` lists shortcuts.

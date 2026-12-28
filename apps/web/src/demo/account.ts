@@ -1,6 +1,7 @@
 import { adminPermissions, serverPermissions } from '@airlink/schemas/permissions'
 import type { Item, Result } from '../lib/api.ts'
 import { ago, drop, Fail, find, get, id, on, page, publish, unavailable } from './core.ts'
+import { setMine, setOwn } from './pictures.ts'
 import { activity, admin, notify, self, servers, survival, users, yuki } from './world.ts'
 
 const everything = Object.keys(adminPermissions)
@@ -322,8 +323,54 @@ const tickets: Ticket[] = [
     assignee: null,
     createdAt: ago(90),
     updatedAt: ago(90),
-    grants: [],
-    messages: [message(users[5]!, 'We are planning an event with 60 players on Saturday.', 90)],
+    grants: [
+      {
+        id: id(),
+        serverId: servers[8]!.id,
+        server: servers[8]!.name,
+        permissions: [
+          'server.activity.read',
+          'server.console.read',
+          'server.files.read',
+          'server.startup.read',
+        ],
+        expiresAt: ago(-1400),
+      },
+    ],
+    messages: [
+      {
+        ...message(users[5]!, 'We are planning an event with 60 players on Saturday.', 90),
+        attachments: [
+          {
+            id: id(),
+            name: 'plan.txt',
+            mime: 'text/plain',
+            size: 1200,
+            scan: { at: ago(90), sha256: '0'.repeat(64), partial: false, findings: [], virustotal: null },
+          },
+          {
+            id: id(),
+            name: 'FreeRam.jar',
+            mime: 'application/java-archive',
+            size: 48_200,
+            scan: {
+              at: ago(90),
+              sha256: '1'.repeat(64),
+              partial: false,
+              findings: [
+                {
+                  rule: 'miner_pool',
+                  severity: 'critical',
+                  match: 'stratum+tcp://',
+                  inner: 'a/Loader.class',
+                },
+              ],
+              virustotal: null,
+            },
+          },
+        ],
+      },
+    ],
   },
 ]
 const mine = (t: Ticket) => admin || t.user.id === self.id
@@ -351,7 +398,12 @@ get('/tickets', (c) => {
 get('/tickets/{ticketId}', (c) => {
   const t = find(tickets, c.p.ticketId!)
   if (!mine(t)) throw new Fail(404, 'not_found')
-  return { ...t, messages: t.messages.filter((m) => admin || !m.internal) }
+  return {
+    ...t,
+    messages: t.messages
+      .filter((m) => admin || !m.internal)
+      .map((m) => (admin ? m : { ...m, attachments: m.attachments.map(({ scan: _s, ...f }) => f) })),
+  }
 })
 get('/tickets/categories', () => categories)
 on('POST /tickets', (c) => {
@@ -375,6 +427,14 @@ on('POST /tickets', (c) => {
   })
   return { id: k }
 })
+on(
+  'POST /tickets/{ticketId}/attachments/{attachmentId}/scan',
+  (c) =>
+    find(
+      find(tickets, c.p.ticketId!).messages.flatMap((m) => m.attachments),
+      c.p.attachmentId!,
+    ).scan!,
+)
 on('POST /tickets/{ticketId}/messages', (c) => {
   const t = find(tickets, c.p.ticketId!)
   const m = message(self, c.b.body, 0, admin, !!c.b.internal)
@@ -441,3 +501,8 @@ on('GET /account/export', () => ({ account: me }))
 get('/notifications/push-key', () => {
   throw unavailable()
 })
+
+setMine(() => me.id)
+on('PUT /account/avatar', (c) => setOwn(c.b.image))
+on('DELETE /account/avatar', () => setOwn(null))
+on('POST /account/pictures', (c) => ({ url: c.b.image }))

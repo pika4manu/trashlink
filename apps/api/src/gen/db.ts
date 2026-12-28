@@ -150,6 +150,14 @@ export interface Automations {
   updated_at: Generated<Timestamp>;
 }
 
+export interface Avatars {
+  data: Buffer;
+  own: Generated<boolean>;
+  sha1: string;
+  updated_at: Generated<Timestamp>;
+  user_id: string;
+}
+
 export interface BackupRepositories {
   created_at: Generated<Timestamp>;
   id: string;
@@ -586,6 +594,13 @@ export interface OneTimeTokens {
   used_at: Timestamp | null;
 }
 
+export interface Pictures {
+  created_at: Generated<Timestamp>;
+  data: Buffer;
+  id: Generated<string>;
+  user_id: string;
+}
+
 export interface PluginKv {
   key: string;
   plugin_id: string;
@@ -710,6 +725,7 @@ export interface ServerPrefs {
   server_id: string;
   tags: Generated<string[]>;
   user_id: string;
+  viewed_at: Timestamp | null;
 }
 
 export interface Servers {
@@ -841,6 +857,7 @@ export interface TicketAttachments {
   message_id: string;
   mime: string;
   name: string;
+  scan: Json | null;
   size: number;
 }
 
@@ -959,6 +976,7 @@ export interface DB {
   audit_log: AuditLog;
   automation_runs: AutomationRuns;
   automations: Automations;
+  avatars: Avatars;
   backup_repositories: BackupRepositories;
   backup_targets: BackupTargets;
   backups: Backups;
@@ -998,6 +1016,7 @@ export interface DB {
   notification_channels: NotificationChannels;
   notifications: Notifications;
   one_time_tokens: OneTimeTokens;
+  pictures: Pictures;
   plugin_kv: PluginKv;
   plugins: Plugins;
   recovery_codes: RecoveryCodes;

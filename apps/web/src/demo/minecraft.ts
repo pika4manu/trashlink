@@ -1,6 +1,7 @@
 import { players, say } from './console.ts'
 import { ago, drop, Fail, get, id, MB, on, publish, unavailable } from './core.ts'
 import { text, write } from './files.ts'
+import { drawItem } from './pictures.ts'
 import { at } from './server.ts'
 import { job, log, online, type Server, survival } from './world.ts'
 
@@ -100,7 +101,7 @@ on(`POST ${M}/software/check`, (c) => ({
 on(`POST ${M}/software`, (c) => {
   const s = at(c)
   return {
-    jobId: job('minecraft.software', s, {
+    jobId: job('mc.software', s, {
       phases: ['backup', 'downloading', 'configuring'],
       seconds: 5,
       done: () => {
@@ -203,6 +204,7 @@ const content = per((s): Item[] =>
         item('chunky', '1.4.28'),
       ],
 )
+const auto = new Map<string, 'off' | 'install' | 'restart'>()
 get(`${M}/content`, (c) => ({
   folder: 'plugins',
   kind: 'plugin',
@@ -211,7 +213,11 @@ get(`${M}/content`, (c) => ({
     { id: 'hangar', name: 'Hangar', kinds: ['plugin'] },
   ],
   items: content(at(c)) as unknown as Record<string, unknown>[],
+  auto: auto.get(at(c).id) ?? 'off',
 }))
+on(`PUT ${M}/content/auto`, (c) => {
+  auto.set(at(c).id, c.b.mode)
+})
 get(`${M}/content/search`, (c) => {
   const q = (c.q.get('query') ?? '').toLowerCase()
   const l = projects.filter((p) => `${p.name} ${p.description}`.toLowerCase().includes(q))
@@ -275,7 +281,7 @@ on(`POST ${M}/content/plan`, (c) => ({
 on(`POST ${M}/content/install`, (c) => {
   const s = at(c)
   return {
-    jobId: job('minecraft.install', s, {
+    jobId: job('mc.content', s, {
       phases: ['downloading'],
       total: 3 * MB,
       unit: 'bytes',
@@ -305,20 +311,106 @@ on(`POST ${M}/content/action`, (c) => {
   }
   return { neededBy: [] }
 })
+const done = per(() => new Map<string, Record<string, unknown>>([['luckperms', {}]]))
+const kind = new Map<string, string>()
+const base = { pvp: true, hardcore: false }
 get(`${M}/setups`, (c) => {
-  const proxy = at(c).image.name === 'Velocity'
-  return ['via', 'luckperms', 'voicechat', 'geyser', 'velocity'].map((x) => ({
-    id: x,
-    available: proxy === (x === 'velocity') || (proxy && x === 'geyser'),
-  }))
+  const s = at(c)
+  const proxy = s.image.name === 'Velocity'
+  return {
+    setups: ['geyser', 'voicechat', 'luckperms', 'via', 'velocity'].map((x) => ({
+      id: x,
+      available: proxy === (x === 'velocity') || (proxy && x === 'geyser'),
+      installed: done(s).has(x),
+      values: done(s).get(x) ?? {},
+    })),
+    ports: [
+      { port: s.address?.port ?? 25565, primary: true },
+      { port: 25590, primary: false },
+    ],
+    presets: proxy
+      ? []
+      : (
+          [
+            [
+              'survival',
+              { ...base, gamemode: 'survival', difficulty: 'normal' },
+              ['essentialsx', 'luckperms', 'coreprotect'],
+            ],
+            ['friends', { ...base, gamemode: 'survival', difficulty: 'hard' }, ['chunky']],
+            [
+              'community',
+              { ...base, gamemode: 'survival', difficulty: 'normal', pvp: false },
+              ['essentialsx', 'luckperms', 'worldguard', 'worldedit'],
+            ],
+            [
+              'creative',
+              { ...base, gamemode: 'creative', difficulty: 'peaceful', pvp: false },
+              ['worldedit', 'luckperms'],
+            ],
+            ['hardcore', { ...base, gamemode: 'survival', difficulty: 'hard', hardcore: true }, []],
+            [
+              'lobby',
+              { ...base, gamemode: 'adventure', difficulty: 'peaceful', pvp: false },
+              ['decentholograms', 'worldguard', 'luckperms'],
+            ],
+          ] as [string, Record<string, unknown>, string[]][]
+        ).map(([key, properties, plugins]) => ({
+          id: key,
+          properties,
+          plugins,
+          ranks: plugins.includes('luckperms') ? ranks : [],
+          rules: [{ name: 'playersSleepingPercentage', value: 50 }],
+          world: (key === 'creative' ? 'flat' : key === 'lobby' ? 'void' : 'normal') as 'normal',
+          active: kind.get(s.id) === key,
+        })),
+    name: null,
+    ranks: null,
+    logos: {
+      essentialsx: { name: 'EssentialsX', icon: null },
+      luckperms: { name: 'LuckPerms', icon: null },
+      coreprotect: { name: 'CoreProtect', icon: null },
+      worldguard: { name: 'WorldGuard', icon: null },
+      worldedit: { name: 'WorldEdit', icon: null },
+      decentholograms: { name: 'DecentHolograms', icon: null },
+      chunky: { name: 'Chunky', icon: null },
+    },
+  }
 })
-on(`POST ${M}/setups/{setup}`, (c) => ({
-  jobId: job('minecraft.setup', at(c), {
-    phases: ['downloading', 'configuring', 'starting', 'testing'],
-    seconds: 6,
-    lines: ['Installing plugins', 'Writing configuration', 'Starting the server', 'Test passed'],
-  }),
-}))
+const ranks = [
+  { name: 'default', prefix: '&7', weight: 0, permissions: [] },
+  { name: 'vip', prefix: '&a[VIP] ', weight: 10, permissions: [] },
+  { name: 'mod', prefix: '&9[Mod] ', weight: 50, permissions: [] },
+  { name: 'admin', prefix: '&c[Admin] ', weight: 100, permissions: ['*'] },
+]
+on(`POST ${M}/setups/{setup}`, (c) => {
+  const s = at(c)
+  const v = { ...c.b.settings }
+  if (v.port === 'same') v.port = s.address?.port
+  if (v.port === 'new') v.port = 25590
+  return {
+    jobId: job('mc.setup', s, {
+      phases: ['downloading', 'configuring', 'starting', 'testing'],
+      seconds: 6,
+      lines: ['Installing plugins', 'Writing configuration', 'Starting the server', 'Test passed'],
+      done: () => {
+        if (c.p.setup === 'server') kind.set(s.id, v.preset)
+        else if (c.p.setup === 'world')
+          worlds(s).push({
+            ...worlds(s)[0]!,
+            name: v.name,
+            active: false,
+            seed: v.seed || '42',
+            size: 4 * MB,
+          })
+        else done(s).set(c.p.setup!, v)
+      },
+    }),
+  }
+})
+on('GET /minecraft/items', (c) =>
+  Object.fromEntries((c.q.get('ids') ?? '').split(',').map((x) => [x, drawItem(x)])),
+)
 
 // ── Players ───────────────────────────────────────────────────────────────────
 interface Player {
@@ -330,7 +422,7 @@ interface Player {
   banned?: { reason?: string }
 }
 const all = per((s) => ({
-  whitelist: true,
+  whitelist: false,
   ips: [] as { ip: string; reason: string }[],
   list: [
     'lena_builds',
@@ -338,7 +430,7 @@ const all = per((s) => ({
     'yuki_',
     'Pixelfuchs',
     'stonewall',
-    'Noor',
+    '.Noor',
     'theo42',
     'CreeperTom',
     'xX_Grief_Xx',
@@ -362,21 +454,35 @@ get(`${M}/players`, (c) => {
     online: now,
     max: 40,
     whitelistEnabled: a.whitelist,
-    players: a.list.map((p) => ({ ...p, online: now.includes(p.name) })),
+    players: a.list.map((p) => ({
+      ...p,
+      online: now.includes(p.name),
+      bedrock: p.name.startsWith('.'),
+      displayName: p.name.replace(/^\./, ''),
+    })),
     bannedIps: a.ips,
   }
 })
+/** Players as they were changed in the demo. */
+const changed = new Map<string, any>()
+const names =
+  'apple bow bread bricks cake cobblestone cooked_beef diamond diamond_boots diamond_chestplate diamond_helmet diamond_leggings diamond_pickaxe diamond_sword elytra emerald ender_pearl glass gold_ingot golden_apple golden_carrot grass_block hay_block iron_ingot iron_pickaxe iron_sword name_tag nether_star netherite_boots netherite_helmet netherite_ingot netherite_leggings netherite_pickaxe netherite_sword netherrack oak_log shield shulker_box torch wither_skeleton_skull'.split(
+    ' ',
+  )
 get(`${M}/players/{uuid}`, (c) => {
   const p = all(at(c)).list.find((x) => x.uuid === c.p.uuid)
   if (!p) throw new Fail(404, 'not_found')
   const k = p.name.length
+  const old = changed.get(p.uuid)
   const i = (slot: number, name: string, count = 1, enchantments?: object) => ({
     slot,
     id: `minecraft:${name}`,
     count,
     ...(enchantments ? { enchantments } : {}),
   })
-  return {
+  const now = {
+    live: players(at(c)).includes(p.name),
+    selected: 0,
     health: 20 - (k % 4),
     food: 20 - (k % 6),
     level: k * 4,
@@ -408,6 +514,59 @@ get(`${M}/players/{uuid}`, (c) => {
     ],
     enderChest: [i(0, 'emerald', 64), i(1, 'nether_star', 2)],
   }
+  if (!old) changed.set(p.uuid, now)
+  return { ...(old ?? now), live: now.live }
+})
+get('/minecraft/items/names', () => names)
+on(`POST ${M}/players/{uuid}/edit`, (c) => {
+  const d = changed.get(c.p.uuid!)
+  if (!d) throw new Fail(404, 'not_found')
+  const e = c.b
+  const list = (x: any) =>
+    x.place === 'ender' ? d.enderChest : x.slot < 0 || x.slot > 35 ? d.equipment : d.inventory
+  const take = (x: any) => {
+    const l = list(x)
+    const n = l.findIndex((y: any) => y.slot === x.slot)
+    return n < 0 ? undefined : l.splice(n, 1)[0]
+  }
+  const put = (x: any, item: any) => void (item && list(x).push({ ...item, slot: x.slot }))
+  if (e.do === 'move') {
+    const [a, b] = [take(e.at), take(e.to)]
+    put(e.to, a)
+    put(e.at, b)
+  }
+  if (e.do === 'set') {
+    take(e.at)
+    if (e.id) put(e.at, { id: `minecraft:${e.id.replace('minecraft:', '')}`, count: e.count })
+  }
+  if (e.do === 'count') put(e.at, { ...take(e.at), count: e.count })
+  if (e.do === 'give') {
+    let left = e.count
+    for (let n = 0; n < 36 && left > 0; n++)
+      if (!d.inventory.some((y: any) => y.slot === n)) {
+        d.inventory.push({
+          slot: n,
+          id: `minecraft:${e.id.replace('minecraft:', '')}`,
+          count: Math.min(64, left),
+        })
+        left -= 64
+      }
+  }
+  if (e.do === 'empty') {
+    if (e.place === 'ender') d.enderChest = []
+    else {
+      d.inventory = []
+      d.equipment = []
+    }
+  }
+  if (e.do === 'gamemode') d.gamemode = e.value
+  if (e.do === 'heal') {
+    d.health = 20
+    d.food = 20
+  }
+  if (e.do === 'level') d.level = e.value
+  if (e.do === 'teleport') d.position = [e.x, e.y, e.z]
+  return {}
 })
 on(`POST ${M}/players/action`, (c) => {
   const s = at(c)
@@ -694,3 +853,52 @@ on(`POST ${M}/performance/preset`, (c) => {
 on(`POST ${M}/performance/spark`, () => {
   throw unavailable()
 })
+
+// ── Map and rules ─────────────────────────────────────────────────────────────
+const around = (n: number) =>
+  Array.from({ length: (2 * n) ** 2 }, (_, i) => ({
+    x: (i % (2 * n)) - n,
+    z: Math.floor(i / (2 * n)) - n,
+    v: 1,
+  }))
+get(`${M}/map`, (c) => ({
+  world: c.q.get('world') || 'world',
+  spawn: { x: 40, z: -30 },
+  dimensions: [
+    { id: 'overworld', regions: around(3) },
+    { id: 'the_nether', regions: around(1) },
+    { id: 'the_end', regions: around(1) },
+  ],
+}))
+get(`${M}/map/players`, (c) =>
+  players(at(c)).map((name, i) => {
+    const p = all(at(c)).list.find((x) => x.name === name)
+    const w = Date.now() / 9000 + i * 2
+    return {
+      uuid: p?.uuid ?? id(),
+      name,
+      dimension: 'overworld',
+      x: Math.round(Math.sin(w) * 60 + i * 90 - 180),
+      y: 70,
+      z: Math.round(Math.cos(w) * 60 + (i % 3) * 80 - 90),
+    }
+  }),
+)
+const rules = per(() => ({
+  keepInventory: false,
+  doDaylightCycle: true,
+  doWeatherCycle: true,
+  doMobSpawning: true,
+  mobGriefing: true,
+  announceAdvancements: true,
+  playersSleepingPercentage: 50,
+  randomTickSpeed: 3,
+  doTileDrops: true,
+}))
+get(`${M}/worlds/{name}/rules`, (c) => rules(at(c)))
+on(`PATCH ${M}/worlds/{name}/rules`, (c) => {
+  Object.assign(rules(at(c)), c.b)
+})
+on(`POST ${M}/resourcepacks/store`, (c) => ({
+  jobId: job('mc.pack', at(c), { phases: ['downloading'], seconds: 2, lines: [] }),
+}))

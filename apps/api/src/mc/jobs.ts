@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto'
 import { unzipSync } from 'fflate'
 import { sql } from 'kysely'
+import { z } from 'zod'
 import { audit } from '../core/audit.ts'
+import { config } from '../core/config.ts'
 import { randomToken, uuidv7 } from '../core/crypto.ts'
 import { type ServerFiles, serverFiles } from '../core/files.ts'
 import { command } from '../core/gateway.ts'
@@ -12,10 +14,10 @@ import { db } from '../db/index.ts'
 import { createBackup } from '../modules/backups.ts'
 import { child } from '../modules/infra.ts'
 import { applyNow, takePorts, touchServer } from '../modules/servers.ts'
-import { editConfig, type Format, type Value } from './configs.ts'
-import { best, type ContentKind, type Planned } from './content.ts'
-import { ask, forget, info, javaImage, running, type Srv, tail } from './server.ts'
-import { getJson, javaOf, software } from './software.ts'
+import { editConfig, type Format, parseConfig, type Value } from './configs.ts'
+import { best, type ContentKind, logos, type Planned } from './content.ts'
+import { ask, forget, info, javaImage, running, type Srv, say, tail } from './server.ts'
+import { compare, getJson, javaOf, software } from './software.ts'
 
 defineJob('files.fetchMany', {
   where: 'node',
@@ -390,10 +392,26 @@ export async function install(
 defineJob('mc.content', {
   where: 'panel',
   async run({ job, signal, progress }) {
-    const i = job.input as unknown as { kind: ContentKind; items: Planned[]; folder: string }
+    const i = job.input as unknown as {
+      kind: ContentKind
+      items: Planned[]
+      folder: string
+      restart?: string
+    }
     const s = await load(job.server_id!)
     await progress({ phase: 'downloading', done: 0, total: i.items.length, unit: 'files' })
     const paths = await install(job, s, i.kind, i.items, i.folder, signal)
+    // Automatic updates may restart a server that nobody plays on.
+    if (i.restart === 'empty' && (await load(s.id)).state === 'running') {
+      const { onlinePlayers } = await import('../modules/minecraft-live.ts')
+      const { online, max } = await onlinePlayers(s)
+      if (max !== null && !online.length) {
+        await progress({ phase: 'restarting' })
+        await stop(s, signal)
+        await startAndCheck(s, signal)
+        return { paths, restart: false }
+      }
+    }
     return { paths, restart: running((await load(s.id)).state) && i.kind !== 'datapack' }
   },
 })
@@ -502,8 +520,367 @@ defineJob('mc.modpack', {
   },
 })
 
+// ── Resource packs from a store ─────────────────────────────────────────────
+defineJob('mc.pack', {
+  where: 'panel',
+  async run({ job, progress }) {
+    const i = job.input as { url: string; checksum: string; name: string; apply: boolean }
+    const s = await load(job.server_id!)
+    await progress({ phase: 'downloading' })
+    const r = await safeFetch(i.url, { maxBytes: 250 * 1024 * 1024, timeout: 120_000 })
+    if (r.status !== 200) throw new JobError('download_failed', `HTTP ${r.status}`)
+    const [algo, want] = i.checksum.split(':') as [string, string]
+    if (want && createHash(algo).update(r.body).digest('hex') !== want)
+      throw new JobError('checksum_mismatch')
+    const row = {
+      id: uuidv7(),
+      server_id: s.id,
+      kind: 'resourcepack',
+      name: i.name.slice(0, 100),
+      sha1: createHash('sha1').update(r.body).digest('hex'),
+      size: r.body.length,
+      token: randomToken(24),
+      data: r.body,
+    }
+    await db.insertInto('hosted_files').values(row).execute()
+    if (i.apply) await offerPack(s, row, false, '')
+    return { id: row.id, restart: i.apply && running(s.state) }
+  },
+})
+/** Tells the server which pack its players should load, or none. */
+export async function offerPack(
+  s: Srv,
+  p: { id: string; token: string; sha1: string } | null,
+  required: boolean,
+  prompt: string,
+) {
+  const f = serverFiles(s)
+  const i = await info(s)
+  const set: Record<string, Value> = {
+    'resource-pack': p ? new URL(`/packs/${p.token}.zip`, config.url).href : '',
+    'resource-pack-sha1': p?.sha1 ?? '',
+    'require-resource-pack': !!p && required,
+    'resource-pack-prompt': p && prompt ? JSON.stringify({ text: prompt }) : '',
+    ...(i && compare(i.version, '1.20.3') >= 0 ? { 'resource-pack-id': p?.id ?? '' } : {}),
+  }
+  await f.write(
+    'server.properties',
+    editConfig(
+      (await f.text('server.properties')) ?? '',
+      'properties',
+      Object.entries(set).map(([k, value]) => ({ path: [k], value })),
+    ),
+  )
+}
+
 // ── Guided setups ───────────────────────────────────────────────────────────
-type SetupInput = { kind: string; backends?: { id: string; name: string }[]; javaPort?: number }
+type SetupInput = {
+  kind: string
+  backends?: { id: string; name: string }[]
+  settings: Record<string, any>
+}
+const oneLine = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .regex(/^[^\r\n\0]*$/)
+/** `same` is the port players of the Java Edition use, `new` takes a free one, a number is a port the server already has. */
+const portChoice = z.union([z.enum(['same', 'new', 'keep']), z.number().int().min(1).max(65535)])
+const perm = z.string().regex(/^[\w.*:-]{1,100}$/)
+/** What each guided setup lets people choose. */
+export const setupSettings: Record<string, z.ZodType> = {
+  via: z.object({ older: z.boolean().default(true), oldest: z.boolean().default(false) }),
+  luckperms: z.object({
+    ranks: z
+      .array(
+        z.object({
+          name: z.string().regex(/^[a-z0-9_-]{1,30}$/),
+          prefix: z
+            .string()
+            .max(60)
+            .regex(/^[^\r\n"\0]*$/)
+            .default(''),
+          weight: z.number().int().min(0).max(10_000).default(0),
+          permissions: z.array(perm).max(100).default([]),
+        }),
+      )
+      .max(20)
+      .default([]),
+  }),
+  voicechat: z.object({
+    port: portChoice,
+    distance: z.number().int().min(1).max(1000).default(48),
+    groups: z.boolean().default(true),
+  }),
+  geyser: z.object({
+    port: portChoice,
+    prefix: z
+      .string()
+      .regex(/^[^\s"\\@]{0,8}$/)
+      .default('.'),
+    motd: oneLine(100).default(''),
+    motd2: oneLine(100).default(''),
+  }),
+  velocity: z.object({}),
+  server: z.object({
+    preset: z.string().max(40),
+    name: oneLine(60).default(''),
+    /** A new main world. The old one stays next to it. */
+    world: z
+      .object({
+        type: z.enum(['normal', 'flat', 'void']),
+        seed: z
+          .string()
+          .max(100)
+          .regex(/^[\w-]*$/),
+      })
+      .nullable()
+      .default(null),
+    ranks: z.boolean().default(true),
+    plugins: z.array(z.string().max(60)).max(20),
+    properties: z.record(z.string().max(60), z.union([z.string().max(200), z.number(), z.boolean()])),
+  }),
+  world: z.object({
+    name: z.string().regex(/^[\w-]{1,40}$/),
+    environment: z.enum(['normal', 'nether', 'the_end']),
+    type: z.enum(['normal', 'flat', 'large_biomes', 'amplified', 'void']).default('normal'),
+    seed: z
+      .string()
+      .max(100)
+      .regex(/^[\w-]*$/)
+      .default(''),
+    structures: z.boolean().default(true),
+  }),
+}
+type Rank = { name: string; prefix: string; weight: number; permissions: string[] }
+const home = [
+  'home',
+  'sethome',
+  'delhome',
+  'spawn',
+  'tpa',
+  'tpaccept',
+  'tpdeny',
+  'tpacancel',
+  'msg',
+  'back',
+  'help',
+]
+const ranks = (...extra: Rank[]): Rank[] => [
+  { name: 'default', prefix: '&7', weight: 0, permissions: home.map((x) => `essentials.${x}`) },
+  ...extra,
+  {
+    name: 'mod',
+    prefix: '&9[Mod] ',
+    weight: 50,
+    permissions: [
+      'minecraft.command.kick',
+      'minecraft.command.ban',
+      'minecraft.command.pardon',
+      'essentials.kick',
+      'essentials.mute',
+      'essentials.ban',
+      'essentials.unban',
+      'coreprotect.inspect',
+      'coreprotect.lookup',
+    ],
+  },
+  { name: 'admin', prefix: '&c[Admin] ', weight: 100, permissions: ['*'] },
+]
+const vip: Rank = {
+  name: 'vip',
+  prefix: '&a[VIP] ',
+  weight: 10,
+  permissions: ['essentials.fly', 'essentials.hat'],
+}
+const builder: Rank = {
+  name: 'builder',
+  prefix: '&e[Builder] ',
+  weight: 20,
+  permissions: ['worldedit.*', 'essentials.speed'],
+}
+/** Rules have two names: before and since 1.21.11. */
+type Rules = [old: string, now: string, value: boolean | number][]
+export interface Preset {
+  properties: Record<string, Value>
+  plugins: string[]
+  ranks: Rank[]
+  rules: Rules
+  world: 'normal' | 'flat' | 'void'
+  tagline: string
+  border?: number
+}
+const base = { 'force-gamemode': false, hardcore: false, pvp: true, 'white-list': false, 'max-players': 20 }
+const chat = ['luckperms', 'lpc-chat']
+/** Complete servers, ready to play. Everything can be changed before and after. */
+export const presets: Record<string, Preset> = {
+  survival: {
+    properties: { ...base, gamemode: 'survival', difficulty: 'normal', 'spawn-protection': 16 },
+    plugins: [...chat, 'essentialsx', 'coreprotect', 'chunky'],
+    ranks: ranks(vip),
+    rules: [['playersSleepingPercentage', 'players_sleeping_percentage', 50]],
+    world: 'normal',
+    tagline: 'Survival',
+    border: 20_000,
+  },
+  friends: {
+    properties: { ...base, gamemode: 'survival', difficulty: 'hard', 'spawn-protection': 0 },
+    plugins: ['coreprotect', 'simple-voice-chat'],
+    ranks: [],
+    rules: [['playersSleepingPercentage', 'players_sleeping_percentage', 1]],
+    world: 'normal',
+    tagline: 'Survival with friends',
+  },
+  community: {
+    properties: {
+      ...base,
+      gamemode: 'survival',
+      difficulty: 'normal',
+      'spawn-protection': 32,
+      'allow-flight': true,
+      'max-players': 50,
+    },
+    plugins: [...chat, 'essentialsx', 'coreprotect', 'worldguard', 'worldedit', 'chunky', 'decentholograms'],
+    ranks: ranks(vip, builder),
+    rules: [
+      ['playersSleepingPercentage', 'players_sleeping_percentage', 30],
+      ['keepInventory', 'keep_inventory', true],
+      ['mobGriefing', 'mob_griefing', false],
+    ],
+    world: 'normal',
+    tagline: 'Survival for everyone',
+    border: 30_000,
+  },
+  creative: {
+    properties: {
+      ...base,
+      gamemode: 'creative',
+      'force-gamemode': true,
+      difficulty: 'peaceful',
+      pvp: false,
+      'spawn-protection': 0,
+      'allow-flight': true,
+    },
+    plugins: [...chat, 'essentialsx', 'worldedit', 'coreprotect'],
+    ranks: ranks(builder),
+    rules: [
+      ['doDaylightCycle', 'advance_time', false],
+      ['doWeatherCycle', 'advance_weather', false],
+      ['doMobSpawning', 'spawn_mobs', false],
+    ],
+    world: 'flat',
+    tagline: 'Creative building',
+  },
+  hardcore: {
+    properties: { ...base, gamemode: 'survival', difficulty: 'hard', hardcore: true, 'spawn-protection': 0 },
+    plugins: ['coreprotect'],
+    ranks: [],
+    rules: [['playersSleepingPercentage', 'players_sleeping_percentage', 100]],
+    world: 'normal',
+    tagline: 'One life',
+  },
+  lobby: {
+    properties: {
+      ...base,
+      gamemode: 'adventure',
+      'force-gamemode': true,
+      difficulty: 'peaceful',
+      pvp: false,
+      'spawn-protection': 100,
+      'view-distance': 6,
+      'max-players': 100,
+    },
+    plugins: [...chat, 'worldedit', 'worldguard', 'decentholograms'],
+    ranks: ranks(vip, builder).map((r) => (r.name === 'default' ? { ...r, permissions: [] } : r)),
+    rules: [
+      ['doDaylightCycle', 'advance_time', false],
+      ['doWeatherCycle', 'advance_weather', false],
+      ['doMobSpawning', 'spawn_mobs', false],
+      ['fallDamage', 'fall_damage', false],
+      ['announceAdvancements', 'show_advancement_messages', false],
+    ],
+    world: 'void',
+    tagline: 'Welcome',
+  },
+}
+/** A small round place to arrive on, for worlds that are empty. */
+const platform = [
+  'fill -9 63 -9 9 63 9 minecraft:smooth_quartz',
+  'fill -9 63 -9 9 63 9 minecraft:deepslate_tiles outline',
+  'fill -4 63 -4 4 63 4 minecraft:polished_deepslate',
+  'fill -1 63 -1 1 63 1 minecraft:sea_lantern',
+  'fill -9 64 -9 9 64 9 minecraft:air',
+  ...[-9, 9].flatMap((n) => [
+    `fill ${n} 64 -9 ${n} 64 9 minecraft:quartz_slab`,
+    `fill -9 64 ${n} 9 64 ${n} minecraft:quartz_slab`,
+  ]),
+  ...[-8, 8].flatMap((x) =>
+    [-8, 8].flatMap((z) => [
+      `fill ${x} 64 ${z} ${x} 66 ${z} minecraft:quartz_pillar`,
+      `setblock ${x} 67 ${z} minecraft:sea_lantern`,
+    ]),
+  ),
+]
+/** What Airlink remembers about a finished setup, so it can be changed later. */
+const NOTE = '.airlink-setup.json'
+export const setupNote = (s: Srv) =>
+  serverFiles(s)
+    .json<{ preset?: string; name?: string; ranks?: Rank[] }>(NOTE)
+    .catch(() => null)
+const marks: Record<string, RegExp> = {
+  via: /^viaversion/i,
+  luckperms: /^luckperms/i,
+  voicechat: /^(voicechat|simple-?voice-?chat)/i,
+  geyser: /^geyser/i,
+}
+const geyserDir = (i: { kind: string }) =>
+  i.kind === 'mods'
+    ? 'config/Geyser-Fabric'
+    : i.kind === 'proxy'
+      ? 'plugins/Geyser-Velocity'
+      : 'plugins/Geyser-Spigot'
+const voiceFile = (i: { kind: string }) =>
+  `${i.kind === 'mods' ? 'config' : 'plugins'}/voicechat/voicechat-server.properties`
+const gateFile = (i: { kind: string }) => `${i.kind === 'mods' ? 'config' : 'plugins'}/floodgate/config.yml`
+/** What a setup left behind, so the form shows the settings of today. */
+export async function setupState(s: Srv, i: NonNullable<Awaited<ReturnType<typeof info>>>) {
+  const f = serverFiles(s)
+  const names = i.folder ? (await f.list(i.folder)).map((e) => e.name) : []
+  const has = (k: string) => names.some((n) => marks[k]?.test(n) && n.endsWith('.jar'))
+  const read = async (path: string, format: Format) => {
+    const t = await f.text(path).catch(() => null)
+    const l = t ? parseConfig(t, format) : []
+    return (...keys: string[]) =>
+      keys.map((k) => l.find((x) => x.path.join('.') === k)?.value).find((x) => x !== undefined)
+  }
+  const out: Record<string, { installed: boolean; values: Record<string, unknown> }> = {
+    via: {
+      installed: has('via'),
+      values: {
+        older: names.some((n) => /^viabackwards/i.test(n)),
+        oldest: names.some((n) => /^viarewind/i.test(n)),
+      },
+    },
+    luckperms: { installed: has('luckperms'), values: {} },
+    voicechat: { installed: has('voicechat'), values: {} },
+    geyser: { installed: has('geyser'), values: {} },
+  }
+  if (out.voicechat!.installed) {
+    const v = await read(voiceFile(i), 'properties')
+    out.voicechat!.values = { port: v('port'), distance: v('max_voice_distance'), groups: v('enable_groups') }
+  }
+  if (out.geyser!.installed) {
+    const v = await read(`${geyserDir(i)}/config.yml`, 'yaml')
+    const g = await read(gateFile(i), 'yaml')
+    out.geyser!.values = {
+      port: v('bedrock.port'),
+      prefix: g('username-prefix') ?? '.',
+      motd: v('motd.primary-motd', 'bedrock.motd1'),
+      motd2: v('motd.secondary-motd', 'bedrock.motd2'),
+    }
+  }
+  return out
+}
 const setText = async (
   j: Journal,
   s: Srv,
@@ -528,6 +905,25 @@ async function port(j: Journal, s: Srv): Promise<number> {
   })
   await applyNow(s.id)
   return a!.port
+}
+async function choosePort(j: Journal, s: Srv, want: 'same' | 'new' | 'keep' | number, now: unknown) {
+  const own = await db
+    .selectFrom('allocations')
+    .select('port')
+    .where('server_id', '=', s.id)
+    .orderBy('is_primary', 'desc')
+    .execute()
+  if (want === 'keep' && own.some((a) => a.port === Number(now))) return Number(now)
+  if (want === 'same') {
+    if (!own[0]) throw new JobError('no_address', s.name)
+    return own[0].port
+  }
+  if (typeof want === 'number') {
+    if (!own.some((a) => a.port === want))
+      throw new JobError('port_not_yours', `Port ${want} does not belong to this server.`)
+    return want
+  }
+  return port(j, s)
 }
 const failed = (lines: string[], plugin: string) =>
   lines.find((l) =>
@@ -566,11 +962,12 @@ async function add(ctx: JobContext, j: Journal, s: Srv, list: { source: string; 
     )
     if (!b?.version.file)
       throw new JobError('no_compatible_version', `${x.id} has no version for ${i.name} ${i.version}.`)
+    const known = x.source === 'modrinth' ? (await logos([x.id]).catch(() => null))?.[x.id] : null
     items.push({
       source: x.source,
       projectId: b.version.projectId,
-      name: x.id,
-      icon: null,
+      name: known?.name ?? x.id,
+      icon: known?.icon ?? null,
       version: b.version,
       exact: b.exact,
       requiredBy: null,
@@ -615,92 +1012,361 @@ async function geyser(j: Journal, ctx: JobContext, s: Srv, project: 'geyser' | '
   )
   return b.version as string
 }
+async function giveRanks(ctx: JobContext, s: Srv, i: { kind: string }, ranks: Rank[]) {
+  const cmd = i.kind === 'proxy' ? 'lpv' : 'lp'
+  const r = await ask(s, `${cmd} info`, /Running LuckPerms|LuckPerms v[\d.]+/i, 10_000)
+  if (!r.match) throw new JobError('verification_failed', 'LuckPerms did not answer to "lp info".')
+  let n = 0
+  for (const x of ranks) {
+    await ctx.progress({ phase: 'configuring', done: n++, total: ranks.length, unit: 'ranks' })
+    const g = `${cmd} group ${x.name}`
+    const run = (line: string) => ask(s, line, /\[LP\][^\n]*|\[LuckPerms\][^\n]*/i, 4000)
+    if (x.name !== 'default') await run(`${cmd} creategroup ${x.name}`)
+    await run(`${g} setweight ${x.weight}`)
+    if (x.prefix) await run(`${g} meta setprefix ${x.weight} "${x.prefix}"`)
+    for (const p of x.permissions) await run(`${g} permission set ${p} true`)
+    const check = await ask(
+      s,
+      `${g} info`,
+      new RegExp(`Group Info: ?${x.name}|${x.name}.*does not exist`, 'i'),
+      5000,
+    )
+    if (!check.match || /not exist/i.test(check.match[0]))
+      throw new JobError('verification_failed', `The rank ${x.name} was not created.`)
+    await ctx.log(`Rank ${x.name} is ready.`)
+  }
+}
+/** Starts the server. It gets a newer Java if the game or a plugin needs that. */
+async function startFit(ctx: JobContext, j: Journal, s: Srv): Promise<string[]> {
+  const old = s.docker_image
+  const has = Number(/java[_-]?(\d+)/i.exec(old)?.[1] ?? 0)
+  const use = async (docker_image: string) => {
+    await db.updateTable('servers').set({ docker_image }).where('id', '=', s.id).execute()
+    await touchServer(s.id)
+    await applyNow(s.id)
+  }
+  const change = async (java: number) => {
+    const image = await javaImage(s, java)
+    if (image === old) return false
+    await ctx.log(`Java ${java} is needed. The server now uses ${image}.`)
+    j.add(() => use(old))
+    await use(image)
+    return true
+  }
+  const i = await info(s)
+  const min = i ? await javaOf(i.software, i.version).catch(() => 0) : 0
+  if (has && min > has) await change(min)
+  const lines = await startAndCheck(s, ctx.signal)
+  const needs = lines.flatMap((l) => {
+    const m = /UnsupportedClassVersionError.*class file version (\d+)/.exec(l)
+    return m ? [Number(m[1]) - 44] : []
+  })
+  const java = Math.max(0, ...needs)
+  if (java < 8 || java > 40) return lines
+  await stop(s, ctx.signal)
+  await change(java)
+  return startAndCheck(s, ctx.signal)
+}
 const setups: Record<string, (ctx: JobContext, j: Journal, s: Srv, input: SetupInput) => Promise<object>> = {
-  async via(ctx, j, s) {
+  async via(ctx, j, s, { settings }) {
+    const want = [
+      'ViaVersion',
+      ...(settings.older || settings.oldest ? ['ViaBackwards'] : []),
+      ...(settings.oldest ? ['ViaRewind'] : []),
+    ]
+    const f = serverFiles(s)
+    const i = (await info(s))!
+    // Parts that are not wanted any more go to the recycle bin.
+    for (const e of await f.list(i.folder!))
+      if (
+        /^via(backwards|rewind)/i.test(e.name) &&
+        !want.some((w) => e.name.toLowerCase().startsWith(w.toLowerCase()))
+      ) {
+        const p = `${i.folder}/${e.name}`
+        const old = await f.read(p, 50_000_000)
+        j.add(() => f.write(p, old!))
+        await f.remove([p])
+      }
     await add(
       ctx,
       j,
       s,
-      ['ViaVersion', 'ViaBackwards', 'ViaRewind'].map((id) => ({ source: 'hangar', id })),
+      want.map((id) => ({ source: 'hangar', id })),
     )
     await ctx.progress({ phase: 'restarting' })
     await stop(s, ctx.signal)
-    const lines = await startAndCheck(s, ctx.signal)
+    const lines = await startFit(ctx, j, s)
     await ctx.progress({ phase: 'verifying' })
-    for (const p of ['ViaVersion', 'ViaBackwards', 'ViaRewind']) {
+    for (const p of want) {
       const bad = failed(lines, p)
       if (bad || !enabled(lines, p)) throw new JobError('verification_failed', bad ?? `${p} did not load.`)
     }
-    return { plugins: 3 }
+    return { plugins: want.length }
   },
-  async luckperms(ctx, j, s) {
-    const i = await info(s)
-    if (i?.kind === 'mods') await add(ctx, j, s, [{ source: 'modrinth', id: 'luckperms' }])
-    else await add(ctx, j, s, [{ source: 'modrinth', id: 'luckperms' }])
-    await ctx.progress({ phase: 'restarting' })
-    await stop(s, ctx.signal)
-    const lines = await startAndCheck(s, ctx.signal)
-    await ctx.progress({ phase: 'verifying' })
-    const bad = failed(lines, 'LuckPerms')
-    if (bad) throw new JobError('verification_failed', bad)
-    const r = await ask(s, 'lp info', /Running LuckPerms|LuckPerms v[\d.]+/i, 10_000)
-    if (!r.match) throw new JobError('verification_failed', 'LuckPerms did not answer to "lp info".')
-    return { answer: r.match[0] }
-  },
-  async voicechat(ctx, j, s) {
+  async luckperms(ctx, j, s, { settings }) {
     const i = (await info(s))!
-    await add(ctx, j, s, [{ source: 'modrinth', id: 'simple-voice-chat' }])
-    const p = await port(j, s)
-    const path = `${i.kind === 'mods' ? 'config' : 'plugins'}/voicechat/voicechat-server.properties`
-    await setText(j, s, path, 'properties', [{ path: ['port'], value: p }])
+    if (!(await setupState(s, i)).luckperms!.installed) {
+      await add(ctx, j, s, [{ source: 'modrinth', id: 'luckperms' }])
+      await ctx.progress({ phase: 'restarting' })
+      await stop(s, ctx.signal)
+    }
+    if ((await load(s.id)).state !== 'running') {
+      const lines = await startFit(ctx, j, s)
+      const bad = failed(lines, 'LuckPerms')
+      if (bad) throw new JobError('verification_failed', bad)
+    }
+    await ctx.progress({ phase: 'verifying' })
+    await giveRanks(ctx, s, i, settings.ranks)
+    const f = serverFiles(s)
+    if (settings.ranks.length)
+      await f.write(NOTE, JSON.stringify({ ...((await setupNote(s)) ?? {}), ranks: settings.ranks }, null, 2))
+    return { ranks: settings.ranks.length }
+  },
+  async voicechat(ctx, j, s, { settings }) {
+    const i = (await info(s))!
+    const now = (await setupState(s, i)).voicechat!
+    if (!now.installed) await add(ctx, j, s, [{ source: 'modrinth', id: 'simple-voice-chat' }])
+    const p = await choosePort(j, s, settings.port, now.values.port)
+    await setText(j, s, voiceFile(i), 'properties', [
+      { path: ['port'], value: p },
+      { path: ['max_voice_distance'], value: settings.distance },
+      { path: ['enable_groups'], value: settings.groups },
+    ])
     await ctx.progress({ phase: 'restarting' })
     await stop(s, ctx.signal)
-    const lines = await startAndCheck(s, ctx.signal)
+    const lines = await startFit(ctx, j, s)
     await ctx.progress({ phase: 'verifying' })
-    if (!(await seenLine(s, lines, new RegExp(`voice chat server started at port ${p}\\b`, 'i'))))
+    if (!(await seenLine(s, lines, new RegExp(`voice chat server started at (?:port |\\S*:)${p}\\b`, 'i'))))
       throw new JobError(
         'verification_failed',
         failed(lines, 'voicechat') ?? `The voice server did not open port ${p}.`,
       )
     return { port: p, protocol: 'udp' }
   },
-  async geyser(ctx, j, s) {
+  async geyser(ctx, j, s, { settings }) {
     const i = (await info(s))!
     const f = serverFiles(s)
-    const version = await geyser(j, ctx, s, 'geyser')
-    await geyser(j, ctx, s, 'floodgate')
-    const p = await port(j, s)
-    const dir =
-      i.kind === 'mods'
-        ? 'config/Geyser-Fabric'
-        : i.kind === 'proxy'
-          ? 'plugins/Geyser-Velocity'
-          : 'plugins/Geyser-Spigot'
+    const now = (await setupState(s, i)).geyser!
+    if (!now.installed) await geyser(j, ctx, s, 'geyser')
+    if (!(await f.list(i.folder!)).some((e) => /^floodgate.*\.jar$/i.test(e.name)))
+      await geyser(j, ctx, s, 'floodgate')
+    // Bedrock players find the server over TCP, and the Java Edition already uses that on the main port.
+    const main = await db
+      .selectFrom('allocations')
+      .select('port')
+      .where('server_id', '=', s.id)
+      .where('is_primary', '=', true)
+      .executeTakeFirst()
+    const old = now.values.port
+    const want =
+      settings.port === 'same' ||
+      settings.port === main?.port ||
+      (settings.port === 'keep' && old === main?.port)
+        ? 'new'
+        : settings.port
+    const p = await choosePort(j, s, want, old)
+    const dir = geyserDir(i)
     const path = `${dir}/config.yml`
+    const gate = gateFile(i)
     // The first start writes the complete config with its explanations. Only then the values are changed.
-    if (!(await f.exists(path))) {
+    if (!(await f.exists(path)) || !(await f.exists(gate))) {
       await ctx.progress({ phase: 'starting' })
       await stop(s, ctx.signal)
-      await startAndCheck(s, ctx.signal)
-      j.add(() => f.remove([dir], true))
+      await startFit(ctx, j, s)
+      if (!now.installed) j.add(() => f.remove([dir], true))
     }
     const text = await f.text(path)
     if (!text) throw new JobError('verification_failed', 'Geyser did not create its config.')
     const auth = /^java:/m.test(text) ? ['java', 'auth-type'] : ['remote', 'auth-type']
+    const [m1, m2] = /^\s+primary-motd:/m.test(text)
+      ? [
+          ['motd', 'primary-motd'],
+          ['motd', 'secondary-motd'],
+        ]
+      : [
+          ['bedrock', 'motd1'],
+          ['bedrock', 'motd2'],
+        ]
     await setText(j, s, path, 'yaml', [
       { path: ['bedrock', 'port'], value: p },
       { path: auth, value: 'floodgate' },
+      ...(settings.motd ? [{ path: m1!, value: settings.motd }] : []),
+      ...(settings.motd2 ? [{ path: m2!, value: settings.motd2 }] : []),
       ...(/^\s+clone-remote-port:/m.test(text)
         ? [{ path: ['bedrock', 'clone-remote-port'], value: false }]
         : []),
     ])
+    if (await f.exists(gate))
+      await setText(j, s, gate, 'yaml', [{ path: ['username-prefix'], value: settings.prefix }])
     await ctx.progress({ phase: 'restarting' })
     await stop(s, ctx.signal)
-    const lines = await startAndCheck(s, ctx.signal)
+    let lines = await startFit(ctx, j, s)
+    if (i.kind === 'plugins' && (await seenLine(s, lines, /Geyser requires.*install ViaVersion/i, 3000))) {
+      await ctx.log('Geyser needs ViaVersion on this version of Minecraft.')
+      await add(ctx, j, s, [{ source: 'hangar', id: 'ViaVersion' }])
+      await stop(s, ctx.signal)
+      lines = await startFit(ctx, j, s)
+    }
     await ctx.progress({ phase: 'verifying' })
-    if (!(await seenLine(s, lines, new RegExp(`geyser.*started.* on .*:${p}\\b`, 'i'))))
+    const up = new RegExp(`(geyser.*started.* on|signaling started on) .*:${p}\\b`, 'i')
+    if (!(await seenLine(s, lines, up)))
       throw new JobError('verification_failed', failed(lines, 'Geyser') ?? `Geyser did not open port ${p}.`)
-    return { port: p, protocol: 'udp', version }
+    return { port: p, protocol: 'both' }
+  },
+  async server(ctx, j, s, { settings }) {
+    const p = presets[settings.preset]
+    if (!p) throw new JobError('not_found')
+    const i = (await info(s))!
+    if (i.folder && settings.plugins.length) {
+      const have = new Set(
+        (await db.selectFrom('server_content').select('name').where('server_id', '=', s.id).execute()).map(
+          (x) => x.name.toLowerCase(),
+        ),
+      )
+      const names = await logos(settings.plugins).catch(() => ({}) as Awaited<ReturnType<typeof logos>>)
+      let n = 0
+      for (const id of settings.plugins as string[]) {
+        await ctx.progress({ phase: 'downloading', done: n++, total: settings.plugins.length, unit: 'files' })
+        if (have.has(id) || have.has(names[id]?.name.toLowerCase() ?? '')) continue
+        try {
+          await add(ctx, j, s, [{ source: 'modrinth', id }])
+          await ctx.log(`${id} is installed.`)
+        } catch (e) {
+          if ((e as JobError).code !== 'no_compatible_version') throw e
+          await ctx.log(`${id} was left out: it has no version for ${i.name} ${i.version}.`)
+        }
+      }
+    }
+    await ctx.progress({ phase: 'configuring' })
+    await stop(s, ctx.signal)
+    const f = serverFiles(s)
+    const props = parseConfig((await f.text('server.properties')) ?? '', 'properties')
+    const type = settings.world?.type as Preset['world'] | undefined
+    let level = String(props.find((x) => x.path[0] === 'level-name')?.value || 'world')
+    if (type) {
+      let n = 1
+      level = settings.preset
+      while (await f.exists(level)) level = `${settings.preset}-${++n}`
+      for (const x of [level, `${level}_nether`, `${level}_the_end`])
+        j.add(async () => void ((await f.exists(x)) && (await f.remove([x]))))
+      await ctx.log(`The new world is called ${level}.`)
+    }
+    const newer = compare(i.version, '1.19') >= 0
+    const flat = type === 'flat' || type === 'void'
+    const values: Record<string, Value> = {
+      ...settings.properties,
+      ...(settings.name ? { motd: `\u00a7f\u00a7l${settings.name}\u00a7r\n\u00a77${p.tagline}` } : {}),
+      ...(type
+        ? {
+            'level-name': level,
+            'level-seed': settings.world.seed,
+            'level-type': newer ? `minecraft:${flat ? 'flat' : 'normal'}` : flat ? 'flat' : 'default',
+            'generate-structures': type === 'normal',
+            'generator-settings':
+              type === 'void'
+                ? '{"layers":[{"block":"minecraft:air","height":1}],"biome":"minecraft:the_void"}'
+                : '{}',
+          }
+        : {}),
+    }
+    await setText(
+      j,
+      s,
+      'server.properties',
+      'properties',
+      Object.entries(values).map(([k, value]) => ({ path: [k], value })),
+    )
+    await ctx.progress({ phase: 'restarting' })
+    const lines = await startFit(ctx, j, s)
+    for (const l of lines) {
+      const m = /Could not load plugin '([^']+)'|Error occurred while enabling (\S+)/.exec(l)
+      if (m) await ctx.log(`Warning: ${m[1] ?? m[2]} does not work on this server. The game log says why.`)
+    }
+    await ctx.progress({ phase: 'configuring' })
+    const run = (line: string) => say(s, line, 'Successfully filled|No blocks were filled|Changed the block')
+    if (type) {
+      if (type === 'void') {
+        // Without players the middle of the world is not in memory.
+        await ask(s, 'forceload add -9 -9 9 9', /force ?loaded/i, 5000)
+        await wait(1500)
+        for (const line of platform) await run(line)
+        const r = await ask(s, 'execute if block 0 63 0 minecraft:sea_lantern', /Test (passed|failed)/i, 5000)
+        if (!/passed/i.test(r.match?.[0] ?? '')) await ctx.log('Warning: the platform could not be built.')
+        await run('forceload remove all')
+      }
+      if (type !== 'normal') await run(type === 'void' ? 'setworldspawn 0 64 0' : 'setworldspawn 0 -60 0')
+      if (p.border) await run(`worldborder set ${p.border}`)
+    }
+    for (const [was, now, value] of p.rules) {
+      const rule = compare(i.version, '1.21.11') >= 0 ? now : was
+      const r = await ask(s, `gamerule ${rule} ${value}`, /now set to|Incorrect|Unknown/i, 4000)
+      if (!/now set/i.test(r.match?.[0] ?? '')) await ctx.log(`The rule ${rule} could not be set.`)
+    }
+    const list = settings.ranks && settings.plugins.includes('luckperms') ? p.ranks : []
+    const note = await setupNote(s)
+    // Ranks that somebody changed later are not overwritten.
+    let given = false
+    if (list.length && !note?.ranks)
+      try {
+        await giveRanks(ctx, s, i, list)
+        given = true
+      } catch (e) {
+        // The rest of the server is fine, so it stays.
+        if (!(e instanceof JobError) || ctx.signal.aborted) throw e
+        await ctx.log('Warning: the ranks were not created. Try again under “Ranks and permissions”.')
+      }
+    await f.write(
+      NOTE,
+      JSON.stringify(
+        {
+          preset: settings.preset,
+          name: settings.name || note?.name,
+          ranks: note?.ranks ?? (given ? list : undefined),
+        },
+        null,
+        2,
+      ),
+    )
+    return { preset: settings.preset, world: level }
+  },
+  async world(ctx, j, s, { settings: w }) {
+    const i = (await info(s))!
+    if (i.kind !== 'plugins')
+      throw new JobError('unsupported_software', 'More than one world at a time needs a plugin server.')
+    const f = serverFiles(s)
+    if (await f.exists(w.name)) throw new JobError('name_taken')
+    if (!(await f.list(i.folder!)).some((e) => /^multiverse-core.*\.jar$/i.test(e.name))) {
+      await ctx.progress({ phase: 'downloading' })
+      await add(ctx, j, s, [{ source: 'modrinth', id: 'multiverse-core' }])
+      await stop(s, ctx.signal)
+    }
+    if ((await load(s.id)).state !== 'running') {
+      await ctx.progress({ phase: 'starting' })
+      const bad = failed(await startFit(ctx, j, s), 'Multiverse-Core')
+      if (bad) throw new JobError('verification_failed', bad)
+    }
+    await ctx.progress({ phase: 'creating_world' })
+    const type = w.type === 'void' ? 'flat' : w.type
+    const line = [
+      `mv create ${w.name} ${w.environment}`,
+      w.seed && `--seed ${w.seed}`,
+      type !== 'normal' && w.environment === 'normal' && `--world-type ${type}`,
+      w.type === 'void' &&
+        '--generator-settings {"layers":[{"block":"minecraft:air","height":1}],"biome":"minecraft:the_void"}',
+      !w.structures && '--no-structures',
+    ]
+      .filter(Boolean)
+      .join(' ')
+    const r = await ask(
+      s,
+      line,
+      /world[^\n]*(created|complete)|created[^\n]*world|(?:fail|error|invalid|unknown|incorrect|cannot)[^\n]*/i,
+      180_000,
+    )
+    for (let n = 0; n < 60 && !(await f.exists(w.name)); n++) await wait(500)
+    if (!(await f.exists(w.name)))
+      throw new JobError('verification_failed', r.lines.slice(-8).join('\n') || 'The world was not created.')
+    return { world: w.name }
   },
   async velocity(ctx, j, proxy, input) {
     const pf = serverFiles(proxy)
@@ -747,7 +1413,7 @@ const setups: Record<string, (ctx: JobContext, j: Journal, s: Srv, input: SetupI
       if (i.kind === 'plugins') {
         if (!(await serverFiles(s).exists('config/paper-global.yml'))) {
           await stop(s, ctx.signal)
-          await startAndCheck(s, ctx.signal)
+          await startFit(ctx, j, s)
         }
         await stop(s, ctx.signal)
         await setText(j, s, 'config/paper-global.yml', 'yaml', [
@@ -766,7 +1432,7 @@ const setups: Record<string, (ctx: JobContext, j: Journal, s: Srv, input: SetupI
         await stop(await load(s.id), new AbortController().signal)
         if (wasUp) await command(s.node_id, { case: 'power', value: { serverId: s.id, action: 'start' } })
       })
-      await startAndCheck(s, ctx.signal)
+      await startFit(ctx, j, s)
     }
     await stop(proxy, ctx.signal)
     const own = await db

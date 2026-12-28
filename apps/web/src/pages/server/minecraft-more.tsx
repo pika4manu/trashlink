@@ -1,12 +1,16 @@
+import { useNavigate } from '@tanstack/react-router'
 import { ArrowDown, ArrowUp, ChevronRight, ExternalLink, Trash2 } from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
+import { ImagePick } from '../../app/image-pick.tsx'
 import { NumberInput } from '../../app/inputs.tsx'
-import { isOn, power } from '../../app/servers.tsx'
-import { dropped, pickFiles, upload } from '../../app/uploads.tsx'
+import { showJob } from '../../app/jobs.tsx'
+import { power } from '../../app/servers.tsx'
+import { pickFiles, upload } from '../../app/uploads.tsx'
+import { popEditor } from '../../app/windows.tsx'
 import { ApiError, api, type Result, refresh, useApi } from '../../lib/api.ts'
-import { files, type Listing, useFiles } from '../../lib/files.ts'
 import { ago, bytes, number } from '../../lib/format.ts'
 import { t } from '../../lib/i18n.ts'
+import { image } from '../../lib/image.ts'
 import { colors, legacy, mini, type Part } from '../../lib/motd.ts'
 import { choices, common, properties } from '../../lib/properties.ts'
 import {
@@ -14,7 +18,6 @@ import {
   Button,
   Checkbox,
   Code,
-  CopyButton,
   clsx,
   confirm,
   Dialog,
@@ -29,7 +32,6 @@ import {
   Note,
   PageHeader,
   Panel,
-  Segmented,
   Select,
   Tag,
   Textarea,
@@ -49,369 +51,19 @@ const word = (s: string) =>
     .replace(/^./, (c) => c.toUpperCase())
 
 // ── Worlds, datapacks, resource packs ─────────────────────────────────────────
-interface World {
-  name: string
-  damaged: boolean
-  active: boolean
-  partOf: string | null
-  seed: string | null
-  version: string | null
-  lastPlayed: string | null
-  hardcore?: boolean
-  size: number | null
-}
-export function Worlds() {
-  const [tab, setTab] = useState<'worlds' | 'datapacks' | 'packs'>('worlds')
-  const m = useMc().data?.tools ?? {}
-  return (
-    <Tool name="worlds" title={t('Worlds')}>
-      {() => (
-        <>
-          <div className="mb-5">
-            <Segmented
-              label={t('View')}
-              value={tab}
-              onChange={setTab}
-              options={[
-                { value: 'worlds' as const, label: t('Worlds') },
-                ...(m.datapacks ? [{ value: 'datapacks' as const, label: t('Datapacks') }] : []),
-                ...(m.resourcepacks ? [{ value: 'packs' as const, label: t('Resource packs') }] : []),
-              ]}
-            />
-          </div>
-          {tab === 'worlds' ? <WorldList /> : tab === 'datapacks' ? <Datapacks /> : <ResourcePacks />}
-        </>
-      )}
-    </Tool>
-  )
-}
-function WorldList() {
+/** Opens a file in the editor: in its own window where that is possible. */
+function OpenText({ path }: { path: string }) {
   const s = useServer()
-  const q = useApi('/servers/{serverId}/minecraft/worlds', at(s))
-  const [make, setMake] = useState(false)
-  const [bring, setBring] = useState(false)
-  const [reset, setReset] = useState<World | null>(null)
-  const l = (q.data ?? []) as unknown as World[]
-  const write = s.can('server.files.write')
-  const running = isOn(s.status)
-  const done = () => refresh(`${mc}/worlds`, `files:${s.id}`)
-  const act = useAction(async (fn: () => Promise<unknown>) => {
-    await fn()
-    await done()
-  })
+  const go = useNavigate()
   return (
-    <>
-      <PageHeader
-        title={t('Worlds')}
-        actions={
-          write && (
-            <>
-              <Button onClick={() => setBring(true)}>{t('Use an uploaded world')}</Button>
-              <Button variant="primary" onClick={() => setMake(true)}>
-                {t('New world')}
-              </Button>
-            </>
-          )
-        }
-      />
-      {running && write && (
-        <div className="mb-4">
-          <Note
-            actions={
-              s.can('server.power.stop') && (
-                <Button size="sm" onClick={() => power(s.id, 'stop')}>
-                  {t('Stop server')}
-                </Button>
-              )
-            }
-          >
-            {t('Worlds can only be changed while the server is stopped.')}
-          </Note>
-        </div>
-      )}
-      <div className="panel">
-        <Load
-          q={q}
-          empty={
-            q.data &&
-            !l.length && (
-              <EmptyState title={t('No world yet')} hint={t('The server creates one at its first start.')} />
-            )
-          }
-        >
-          <ul className="rows">
-            {l
-              .filter((w) => !w.partOf)
-              .map((w) => {
-                const parts = l.filter((x) => x.partOf === w.name)
-                return (
-                  <li key={w.name} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
-                    <span className="min-w-0 flex-1 basis-56">
-                      <span className="flex items-center gap-2 font-medium">
-                        {w.name}
-                        {w.active && <Badge tone="ok">{t('In use')}</Badge>}
-                        {w.hardcore && <Tag>{t('hardcore')}</Tag>}
-                        {w.damaged && <Badge tone="bad">{t('Damaged')}</Badge>}
-                      </span>
-                      <span className="text-sm text-dim">
-                        {[
-                          w.version,
-                          w.size !== null && bytes(w.size + parts.reduce((a, x) => a + (x.size ?? 0), 0)),
-                          w.lastPlayed && t('last played {time}', { time: ago(w.lastPlayed) }),
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                    </span>
-                    {w.seed && (
-                      <span className="flex items-center gap-1 text-sm text-dim">
-                        {t('Seed')} <span className="font-mono">{w.seed}</span>
-                        <CopyButton text={w.seed} />
-                      </span>
-                    )}
-                    <Menu
-                      label={t('Actions for {name}', { name: w.name })}
-                      items={[
-                        { label: t('Open folder'), to: `/servers/${s.shortId}/files/${w.name}` },
-                        s.can('server.files.read') && {
-                          label: t('Download'),
-                          onClick: () =>
-                            void files.download(s.id, {
-                              paths: [w.name, ...parts.map((x) => x.name)],
-                              root: '',
-                            }),
-                        },
-                        write &&
-                          !w.active && {
-                            label: t('Use this world'),
-                            disabled: running,
-                            onClick: () =>
-                              void act.run(() =>
-                                api.post('/servers/{serverId}/minecraft/worlds/switch', {
-                                  ...at(s),
-                                  body: { name: w.name },
-                                }),
-                              ),
-                          },
-                        write && {
-                          label: t('Start from the beginning'),
-                          disabled: running,
-                          onClick: () => setReset(w),
-                        },
-                        s.can('server.files.delete') &&
-                          !w.active && {
-                            label: t('Delete'),
-                            icon: <Trash2 />,
-                            danger: true,
-                            onClick: async () => {
-                              if (
-                                await confirm({
-                                  title: t('Delete {name}?', { name: w.name }),
-                                  body: t('It goes to the recycle bin.'),
-                                  action: t('Delete'),
-                                  danger: true,
-                                })
-                              )
-                                void act.run(() =>
-                                  api.delete('/servers/{serverId}/minecraft/worlds/{name}', {
-                                    path: { serverId: s.id, name: w.name },
-                                  }),
-                                )
-                            },
-                          },
-                      ]}
-                    />
-                  </li>
-                )
-              })}
-          </ul>
-        </Load>
-      </div>
-      {make && <NewWorld onClose={() => setMake(false)} done={done} />}
-      {bring && <ImportWorld onClose={() => setBring(false)} done={done} />}
-      {reset && <ResetWorld w={reset} onClose={() => setReset(null)} done={done} />}
-    </>
-  )
-}
-function NewWorld({ onClose, done }: { onClose: () => void; done: () => Promise<unknown> }) {
-  const s = useServer()
-  const [f, setF] = useState({
-    name: '',
-    seed: '',
-    type: 'normal' as 'normal' | 'flat' | 'large_biomes' | 'amplified' | 'single_biome_surface',
-    structures: true,
-    hardcore: false,
-  })
-  const set = (p: Partial<typeof f>) => setF({ ...f, ...p })
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={t('New world')}
-      description={t('It is created at the next start and used from then on. The current world stays.')}
+    <Button
+      onClick={() => {
+        if (!popEditor(s.shortId, path))
+          void go({ to: `/servers/${s.shortId}/files`, search: { file: path } as any })
+      }}
     >
-      <Form
-        submit={t('Create')}
-        cancel={onClose}
-        onSubmit={async () => {
-          await api.post('/servers/{serverId}/minecraft/worlds', {
-            ...at(s),
-            body: { ...f, ...(f.seed ? {} : { seed: undefined as never }) },
-          })
-          await done()
-          onClose()
-        }}
-      >
-        <Field label={t('Name')} name="name">
-          <Input
-            autoFocus
-            required
-            pattern="[A-Za-z0-9_\-]{1,50}"
-            value={f.name}
-            placeholder="world2"
-            onChange={(e) => set({ name: e.target.value })}
-          />
-        </Field>
-        <Field label={t('Seed')} name="seed" optional>
-          <Input value={f.seed} onChange={(e) => set({ seed: e.target.value })} />
-        </Field>
-        <Field label={t('Type')}>
-          <Select
-            value={f.type}
-            onChange={(e) => set({ type: e.target.value as 'flat' })}
-            options={[
-              { value: 'normal', label: t('Normal') },
-              { value: 'flat', label: t('Flat') },
-              { value: 'large_biomes', label: t('Large biomes') },
-              { value: 'amplified', label: t('Amplified') },
-              { value: 'single_biome_surface', label: t('One biome') },
-            ]}
-          />
-        </Field>
-        <Checkbox
-          label={t('Create villages and other structures')}
-          checked={f.structures}
-          onChange={(e) => set({ structures: e.target.checked })}
-        />
-        <Checkbox
-          label={t('Hardcore')}
-          checked={f.hardcore}
-          onChange={(e) => set({ hardcore: e.target.checked })}
-        />
-      </Form>
-    </Dialog>
-  )
-}
-function ImportWorld({ onClose, done }: { onClose: () => void; done: () => Promise<unknown> }) {
-  const s = useServer()
-  const q = useFiles<Listing>(s.id, '', { path: '' })
-  const [from, setFrom] = useState('')
-  const [name, setName] = useState('')
-  const [use, setUse] = useState(true)
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={t('Use an uploaded world')}
-      description={t('Upload the world folder or an archive in the file manager and extract it there first.')}
-    >
-      <Form
-        submit={t('Import')}
-        cancel={onClose}
-        disabled={!from}
-        onSubmit={async () => {
-          await api.post('/servers/{serverId}/minecraft/worlds/import', {
-            ...at(s),
-            body: { from, name: name || from, activate: use },
-          })
-          await done()
-          onClose()
-        }}
-      >
-        <Field label={t('Folder')} name="from">
-          <Select
-            required
-            value={from}
-            onChange={(e) => {
-              setFrom(e.target.value)
-              if (!name) setName(e.target.value.replaceAll(/[^\w-]/g, '_'))
-            }}
-          >
-            <option value="" disabled>
-              {t('Choose one')}
-            </option>
-            {q.data?.entries
-              .filter((e) => e.kind === 'dir')
-              .map((e) => (
-                <option key={e.name}>{e.name}</option>
-              ))}
-          </Select>
-        </Field>
-        <Field label={t('Name')} name="name">
-          <Input
-            required
-            pattern="[A-Za-z0-9_\-]{1,50}"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </Field>
-        <Checkbox label={t('Use it from now on')} checked={use} onChange={(e) => setUse(e.target.checked)} />
-        <LinkButton className="justify-self-start" to={`/servers/${s.shortId}/files`}>
-          {t('Open file manager')}
-        </LinkButton>
-      </Form>
-    </Dialog>
-  )
-}
-function ResetWorld({ w, onClose, done }: { w: World; onClose: () => void; done: () => Promise<unknown> }) {
-  const s = useServer()
-  const [seed, setSeed] = useState(true)
-  const [dims, setDims] = useState<('overworld' | 'the_nether' | 'the_end')[]>([
-    'overworld',
-    'the_nether',
-    'the_end',
-  ])
-  const names = { overworld: t('Overworld'), the_nether: t('Nether'), the_end: t('End') }
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={t('Start {name} from the beginning?', { name: w.name })}
-      description={t('What was built there goes to the recycle bin.')}
-    >
-      <Form
-        danger
-        submit={t('Reset')}
-        cancel={onClose}
-        disabled={!dims.length}
-        onSubmit={async () => {
-          await api.post('/servers/{serverId}/minecraft/worlds/reset', {
-            ...at(s),
-            body: { name: w.name, keepSeed: seed, ...(dims.length < 3 ? { dimensions: dims } : {}) },
-          })
-          await done()
-          onClose()
-        }}
-      >
-        <fieldset className="grid gap-1">
-          <legend className="mb-1 font-medium">{t('Which parts')}</legend>
-          {(['overworld', 'the_nether', 'the_end'] as const).map((d) => (
-            <Checkbox
-              key={d}
-              label={names[d]}
-              checked={dims.includes(d)}
-              onChange={(e) => setDims(e.target.checked ? [...dims, d] : dims.filter((x) => x !== d))}
-            />
-          ))}
-        </fieldset>
-        <Checkbox
-          label={t('Keep the seed')}
-          hint={t('The landscape will look the same.')}
-          checked={seed}
-          onChange={(e) => setSeed(e.target.checked)}
-        />
-      </Form>
-    </Dialog>
+      {t('Open as text')}
+    </Button>
   )
 }
 interface Pack {
@@ -421,7 +73,7 @@ interface Pack {
   problem: string | null
   size: number
 }
-function Datapacks() {
+export function Datapacks() {
   const s = useServer()
   const q = useApi('/servers/{serverId}/minecraft/datapacks', at(s))
   const content = useApi('/servers/{serverId}/minecraft/content', at(s))
@@ -465,7 +117,7 @@ function Datapacks() {
             setPlan({
               kind: 'datapack',
               world: q.data?.world,
-              items: [{ source: p.source, projectId: p.id, ...(v ? { versionId: v } : {}) }],
+              items: [{ source: p.source as 'modrinth', projectId: p.id, ...(v ? { versionId: v } : {}) }],
             })
           }
         />
@@ -574,10 +226,11 @@ function Datapacks() {
     </>
   )
 }
-function ResourcePacks() {
+export function ResourcePacks() {
   const s = useServer()
   const q = useApi('/servers/{serverId}/minecraft/resourcepacks', at(s))
   const [merge, setMerge] = useState(false)
+  const [store, setStore] = useState(false)
   const [offer, setOffer] = useState<{ id: string; name: string } | null>(null)
   const manage = s.can('server.content.manage')
   const d = q.data as any
@@ -602,18 +255,34 @@ function ResourcePacks() {
           manage && (
             <>
               <Button onClick={send}>{t('Upload')}</Button>
-              <Button
-                variant="primary"
-                disabled={!d || !(d.found.length + d.hosted.length)}
-                onClick={() => setMerge(true)}
-              >
+              <Button variant={store ? 'default' : 'primary'} onClick={() => setStore(!store)}>
+                {store ? t('Back to my packs') : t('Find new')}
+              </Button>
+              <Button disabled={!d || !(d.found.length + d.hosted.length)} onClick={() => setMerge(true)}>
                 {t('Add or merge')}
               </Button>
             </>
           )
         }
       />
-      <div className="panel">
+      {store && (
+        <Finder
+          sources={[{ id: 'modrinth', name: 'Modrinth', kinds: ['resourcepack'] }]}
+          kinds={['resourcepack']}
+          installed={[]}
+          onInstall={(p, v) =>
+            void act.run(async () => {
+              const r = await api.post('/servers/{serverId}/minecraft/resourcepacks/store', {
+                ...at(s),
+                body: { source: p.source as 'modrinth', projectId: p.id, ...(v ? { versionId: v } : {}) },
+              })
+              setStore(false)
+              showJob(r.jobId)
+            })
+          }
+        />
+      )}
+      <div className={clsx('panel', store && 'hidden')}>
         <Load
           q={q}
           empty={
@@ -908,11 +577,7 @@ function Settings({ proxy }: { proxy: boolean }) {
   const p = path || list.data?.[0]?.path
   return (
     <>
-      <PageHeader
-        title={t('Game settings')}
-        actions={p && <LinkButton to={`/servers/${s.shortId}/edit/${p}`}>{t('Open as text')}</LinkButton>}
-      />
-      {m.motd && <Motd />}
+      <PageHeader title={t('Game settings')} actions={p && <OpenText path={p} />} />
       <Load
         q={list}
         empty={
@@ -941,6 +606,11 @@ function Settings({ proxy }: { proxy: boolean }) {
         )}
         {p && <Config key={p} path={p} proxy={proxy} />}
       </Load>
+      {m.motd && (
+        <div className="mt-5">
+          <Motd />
+        </div>
+      )}
     </>
   )
 }
@@ -1138,17 +808,9 @@ function One({
     </Field>
   )
 }
-const Preview = ({ parts, icon, name }: { parts: Part[]; icon: string | null; name: string }) => (
-  <div
-    className="flex gap-3 rounded-md bg-[#1d1812] p-3 font-mono text-[15px] text-[#aaa]"
-    aria-label={t('Preview')}
-    role="img"
-  >
-    {icon ? (
-      <img src={icon} alt="" className="size-16 [image-rendering:pixelated]" />
-    ) : (
-      <span className="size-16 bg-white/10" />
-    )}
+const Preview = ({ parts, icon, name }: { parts: Part[]; icon: ReactNode; name: string }) => (
+  <div className="flex gap-3 rounded-md bg-[#1d1812] p-3 font-mono text-[15px] text-[#aaa]">
+    {icon}
     <div className="min-w-0 flex-1">
       <div className="flex justify-between text-white">
         <span className="truncate">{name}</span>
@@ -1200,22 +862,6 @@ function MotdForm({ d }: { d: { motd: string; format: 'legacy' | 'minimessage'; 
     })
   }
   const old = d.format === 'legacy'
-  const image = async (f: File | undefined) => {
-    if (!f) return
-    try {
-      const b = await createImageBitmap(f)
-      const c = document.createElement('canvas')
-      c.width = 64
-      c.height = 64
-      const g = c.getContext('2d')!
-      const k = Math.max(64 / b.width, 64 / b.height)
-      g.imageSmoothingQuality = 'high'
-      g.drawImage(b, (64 - b.width * k) / 2, (64 - b.height * k) / 2, b.width * k, b.height * k)
-      setIcon(c.toDataURL('image/png'))
-    } catch {
-      toast(t('This is not an image.'), { bad: true })
-    }
-  }
   return (
     <Form
       submit={write ? t('Save') : undefined}
@@ -1229,7 +875,29 @@ function MotdForm({ d }: { d: { motd: string; format: 'legacy' | 'minimessage'; 
         toast(r.restart ? t('Saved. It applies after a restart.') : t('Saved.'))
       }}
     >
-      <Preview parts={old ? legacy(motd) : mini(motd)} icon={icon} name={s.name} />
+      <Preview
+        parts={old ? legacy(motd) : mini(motd)}
+        name={s.name}
+        icon={
+          <ImagePick
+            label={t('Change icon')}
+            value={icon}
+            store="none"
+            type="image/png"
+            size={[64, 64]}
+            disabled={!write}
+            onChange={(x) => setIcon(x || null)}
+            className="size-16 rounded-none! border-0!"
+            imageClass="[image-rendering:pixelated]"
+          >
+            <img
+              src={image.url('/minecraft/default-icon')}
+              alt=""
+              className="size-16 [image-rendering:pixelated]"
+            />
+          </ImagePick>
+        }
+      />
       {write && (
         <>
           <div className="flex flex-wrap items-center gap-1" role="toolbar" aria-label={t('Colors')}>
@@ -1277,20 +945,7 @@ function MotdForm({ d }: { d: { motd: string; format: 'legacy' | 'minimessage'; 
             value={motd}
             onChange={(e) => setMotd(e.target.value.split('\n').slice(0, 2).join('\n'))}
           />
-          <div
-            className="flex flex-wrap items-center gap-2"
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={async (e) => {
-              e.preventDefault()
-              void image((await dropped(e.dataTransfer))[0]?.file)
-            }}
-          >
-            <Button onClick={async () => void image((await pickFiles(false))[0]?.file)}>
-              {icon ? t('Change icon') : t('Choose icon')}
-            </Button>
-            {icon && <Button onClick={() => setIcon(null)}>{t('Remove icon')}</Button>}
-            <span className="text-sm text-dim">{t('Any image. It is cut to 64 × 64 pixels.')}</span>
-          </div>
+          <p className="text-sm text-dim">{t('Click the picture to change it.')}</p>
         </>
       )}
     </Form>
@@ -1340,7 +995,7 @@ function Perf({ proxy }: { proxy: boolean }) {
             'The server is too slow. Record a profile to see what takes the time, and lower the simulation distance.',
           )
   return (
-    <div className="grid max-w-4xl gap-5">
+    <div className="grid gap-5">
       <PageHeader
         title={t('Performance')}
         actions={!proxy && <LinkButton to={`/servers/${s.shortId}`}>{t('CPU and memory')}</LinkButton>}

@@ -1,10 +1,12 @@
 import { Link } from '@tanstack/react-router'
 import { FolderPlus, LayoutGrid, List, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { ImagePick } from '../app/image-pick.tsx'
 import { Slot } from '../app/plugins.tsx'
 import {
   addressOf,
   always,
+  isOn,
   PowerButtons,
   type Prefs,
   type Server,
@@ -48,14 +50,16 @@ export default function Dashboard() {
   const look = useLook()
   const can = useCan()
   const [search, setSearch] = useState('')
-  const [status, setStatus] = useState('')
   const [tag, setTag] = useState('')
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [tagging, setTagging] = useState<Server | null>(null)
   const [folder, setFolder] = useState<{ id?: string; name: string } | null>(null)
   const view = me.preferences.dashboardView ?? 'grid'
   const sort = me.preferences.dashboardSort ?? 'name'
-  const q = usePages('/servers', { query: { search: useDebounced(search), status, limit: 100 } as any })
+  const wide = can('admin.servers.read') || can('admin.tickets.read')
+  const scope = wide ? (me.preferences.dashboardScope ?? 'mine') : 'mine'
+  const others = scope === 'others'
+  const q = usePages('/servers', { query: { search: useDebounced(search), scope, limit: 100 } as any })
   const folders = useApi('/account/folders', {}).data ?? []
   const gone = useApi('/deleted-servers', {}).data ?? []
   useServersLive(q.items.map((s) => s.id))
@@ -66,6 +70,9 @@ export default function Dashboard() {
       status: (a, b) =>
         Number(b.status === 'crashed') - Number(a.status === 'crashed') || b.status.localeCompare(a.status),
       memory: (a, b) => (b.usage?.memory ?? 0) - (a.usage?.memory ?? 0),
+      viewed: (a, b) =>
+        ((b.prefs as Prefs)?.viewedAt ?? '').localeCompare((a.prefs as Prefs)?.viewedAt ?? '') ||
+        a.name.localeCompare(b.name),
       cpu: (a, b) => (b.usage?.cpu ?? 0) - (a.usage?.cpu ?? 0),
     }
     return [...l].sort(
@@ -144,15 +151,16 @@ export default function Dashboard() {
       empty={
         !q.items.length &&
         !search &&
-        !status &&
         !gone.length && (
           <div className="panel">
             <EmptyState
-              title={t('No servers yet')}
+              title={others ? t('No servers of others') : t('No servers yet')}
               hint={
-                look.selfService
-                  ? t('Create your first server. It takes about a minute.')
-                  : t('Servers appear here once someone gives you access.')
+                others
+                  ? t('Servers of other people that you may open appear here.')
+                  : look.selfService
+                    ? t('Create your first server. It takes about a minute.')
+                    : t('Servers appear here once someone gives you access.')
               }
               action={
                 create ||
@@ -256,14 +264,13 @@ export default function Dashboard() {
             )}
           </section>
         ))}
-      {!items.length && (search || status || tag) && (
+      {!items.length && (search || tag) && (
         <EmptyState
           title={t('No server matches')}
           action={
             <Button
               onClick={() => {
                 setSearch('')
-                setStatus('')
                 setTag('')
               }}
             >
@@ -278,74 +285,85 @@ export default function Dashboard() {
   return (
     <>
       <PageHeader
-        title={t('Servers')}
-        actions={
-          <>
-            <Input
-              type="search"
-              aria-label={t('Search servers')}
-              placeholder={t('Search')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-52! max-sm:w-full!"
-            />
-            <Select
-              aria-label={t('Status')}
-              className="w-36"
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              options={[
-                { value: '', label: t('All states') },
-                { value: 'running', label: t('Running') },
-                { value: 'offline', label: t('Offline') },
-                { value: 'crashed', label: t('Crashed') },
-                { value: 'suspended', label: t('Suspended') },
-              ]}
-            />
-            {tags.length > 0 && (
-              <Select
-                aria-label={t('Tag')}
-                className="w-32"
-                value={tag}
-                onChange={(e) => setTag(e.target.value)}
-                options={[{ value: '', label: t('All tags') }, ...tags.map((x) => ({ value: x, label: x }))]}
-              />
-            )}
-            <Select
-              aria-label={t('Sort by')}
-              className="w-36"
-              value={sort}
-              onChange={(e) => void savePrefs({ dashboardSort: e.target.value })}
-              options={[
-                { value: 'name', label: t('By name') },
-                { value: 'status', label: t('By status') },
-                { value: 'memory', label: t('By memory') },
-                { value: 'cpu', label: t('By CPU') },
-              ]}
-            />
-            <Segmented
-              label={t('View')}
-              value={view}
-              onChange={(v) => void savePrefs({ dashboardView: v })}
-              options={[
-                { value: 'grid', label: <LayoutGrid className="size-4" aria-label={t('Cards')} /> },
-                { value: 'list', label: <List className="size-4" aria-label={t('List')} /> },
-              ]}
-            />
-            <IconButton
-              label={t('New folder')}
-              icon={<FolderPlus className="size-4" />}
-              onClick={() => setFolder({ name: '' })}
-            />
-            {q.items.length > 1 && (
-              <Button onClick={() => setPicked(picked.size ? new Set() : new Set(items.map((s) => s.id)))}>
-                {picked.size ? t('Clear selection') : t('Select')}
-              </Button>
-            )}
-            {create}
-          </>
+        title={t('Hello, {name}', { name: me.username })}
+        description={
+          q.items.length
+            ? t('{on} of {n, plural, one {# server} other {# servers}} online', {
+                on: q.items.filter((s) => isOn(s.status)).length,
+                n: q.items.length,
+              })
+            : undefined
         }
+        actions={create}
       />
+      {(wide || q.items.length + search.length > 0) && (
+        <div className="mb-5 flex flex-wrap items-center gap-2">
+          <Input
+            type="search"
+            aria-label={t('Search servers')}
+            placeholder={t('Search')}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-52! max-sm:w-full!"
+          />
+          {wide && (
+            <Segmented
+              label={t('Servers')}
+              value={scope}
+              onChange={(v) => {
+                setPicked(new Set())
+                void savePrefs({ dashboardScope: v })
+              }}
+              options={[
+                { value: 'mine', label: t('My servers') },
+                { value: 'others', label: t('Servers of others') },
+              ]}
+            />
+          )}
+          {tags.length > 0 && (
+            <Select
+              aria-label={t('Tag')}
+              className="w-32"
+              value={tag}
+              onChange={(e) => setTag(e.target.value)}
+              options={[{ value: '', label: t('All tags') }, ...tags.map((x) => ({ value: x, label: x }))]}
+            />
+          )}
+          <Select
+            aria-label={t('Sort by')}
+            className="w-36"
+            value={sort}
+            onChange={(e) => void savePrefs({ dashboardSort: e.target.value })}
+            options={[
+              { value: 'name', label: t('By name') },
+              { value: 'viewed', label: t('Last viewed') },
+              { value: 'status', label: t('By status') },
+              { value: 'memory', label: t('By memory') },
+              { value: 'cpu', label: t('By CPU') },
+            ]}
+          />
+          <span className="ms-auto max-sm:hidden" />
+          <Segmented
+            label={t('View')}
+            value={view}
+            onChange={(v) => void savePrefs({ dashboardView: v })}
+            options={[
+              { value: 'grid', label: <LayoutGrid className="size-4" aria-label={t('Cards')} /> },
+              { value: 'list', label: <List className="size-4" aria-label={t('List')} /> },
+            ]}
+          />
+          <IconButton
+            label={t('New folder')}
+            icon={<FolderPlus className="size-4" />}
+            onClick={() => setFolder({ name: '' })}
+          />
+          {q.items.length > 1 && (
+            <Button onClick={() => setPicked(picked.size ? new Set() : new Set(items.map((s) => s.id)))}>
+              {picked.size ? t('Clear selection') : t('Select')}
+            </Button>
+          )}
+        </div>
+      )}
       <Slot name="dashboard.top" />
       {gone.map((s) => (
         <div key={s.id} className="mb-3">
@@ -446,9 +464,27 @@ function TagDialog({ server, onClose }: { server: Server; onClose: () => void })
     <Dialog
       open
       onClose={onClose}
-      title={server.name}
-      description={t('Tags and pictures are only visible to you.')}
+      title={t('Look of {name}', { name: server.name })}
+      description={t('Click the background or the icon to change it. Only you see this.')}
     >
+      <div className="relative mb-5">
+        <ImagePick
+          label={t('Change background')}
+          value={background || null}
+          link
+          size={[960, 360]}
+          onChange={setBackground}
+          className="h-32 w-full"
+        />
+        <ImagePick
+          label={t('Change icon')}
+          value={icon || null}
+          link
+          size={[128, 128]}
+          onChange={setIcon}
+          className="absolute! start-4 -bottom-4 size-16 border-2! border-panel! shadow-float"
+        />
+      </div>
       <Form
         submit={t('Save')}
         cancel={onClose}
@@ -467,17 +503,6 @@ function TagDialog({ server, onClose }: { server: Server; onClose: () => void })
       >
         <Field label={t('Tags')} hint={t('Separate them with commas.')}>
           <Input autoFocus value={tags} onChange={(e) => setTags(e.target.value)} />
-        </Field>
-        <Field label={t('Icon address')} optional>
-          <Input type="url" value={icon} onChange={(e) => setIcon(e.target.value)} placeholder="https://" />
-        </Field>
-        <Field label={t('Background address')} optional>
-          <Input
-            type="url"
-            value={background}
-            onChange={(e) => setBackground(e.target.value)}
-            placeholder="https://"
-          />
         </Field>
       </Form>
     </Dialog>

@@ -1,23 +1,13 @@
 import { Link } from '@tanstack/react-router'
-import { ChevronDown, ChevronUp, RotateCcw, X } from 'lucide-react'
+import { ChevronDown, ListTodo, RotateCcw, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { api, type Item, type Result, refresh, useApi } from '../lib/api.ts'
+import { api, freshen, type Item, type Result, useApi } from '../lib/api.ts'
 import { codeText } from '../lib/errors.ts'
 import { bytes, number } from '../lib/format.ts'
 import { msg, t } from '../lib/i18n.ts'
 import { refreshSoon, useLive, watch } from '../lib/live.ts'
 import { usePrefs } from '../lib/prefs.ts'
-import {
-  Badge,
-  Button,
-  Dialog,
-  IconButton,
-  Load,
-  Progress,
-  type Tone,
-  toast,
-  useAction,
-} from '../ui/core.tsx'
+import { Badge, Button, clsx, IconButton, Progress, store, type Tone, toast, useAction } from '../ui/core.tsx'
 import { useMe } from './session.tsx'
 import { UploadRows, useKeptUploads, useUploads } from './uploads.tsx'
 
@@ -46,12 +36,14 @@ const names: Record<string, string> = {
   'mc.software': msg('Change software'),
   'mc.content': msg('Change content'),
   'mc.modpack': msg('Install modpack'),
+  'mc.pack': msg('Install resource pack'),
   'mc.setup': msg('Guided setup'),
   'plugin.job': msg('Plugin'),
   'files.archive': msg('Create archive'),
   'files.extract': msg('Extract archive'),
   'files.copy': msg('Copy files'),
   'files.fetch': msg('Download file'),
+  'files.fetchMany': msg('Download files'),
   'files.delete': msg('Delete files'),
   'database.export': msg('Export database'),
   'database.import': msg('Import database'),
@@ -61,6 +53,7 @@ const phases: Record<string, string> = {
   backup: msg('Saving'),
   backups: msg('Backups'),
   configuring: msg('Configuring'),
+  creating_world: msg('Creating world'),
   connecting: msg('Connecting'),
   copying: msg('Copying'),
   copying_settings: msg('Copying settings'),
@@ -93,8 +86,24 @@ const phases: Record<string, string> = {
   wiping: msg('Deleting old files'),
 }
 export const jobName = (type: string) => t(names[type] ?? type)
+/** The guided setups by name instead of by id */
+const setups: Record<string, string> = {
+  geyser: msg('Bedrock players'),
+  voicechat: msg('Voice chat'),
+  luckperms: msg('Ranks and permissions'),
+  via: msg('Other game versions'),
+  velocity: msg('Connect servers with Velocity'),
+  world: msg('New world'),
+  server: msg('Set up server'),
+}
 export const jobTitle = (j: Pick<Job, 'type' | 'label'>) =>
-  j.type === 'plugin.job' && j.label ? j.label : j.label ? `${jobName(j.type)}: ${j.label}` : jobName(j.type)
+  j.type === 'plugin.job' && j.label
+    ? j.label
+    : j.type === 'mc.setup' && setups[j.label ?? '']
+      ? t(setups[j.label!]!)
+      : j.label
+        ? `${jobName(j.type)}: ${j.label}`
+        : jobName(j.type)
 export const active = (j: Pick<Job, 'status'>) => j.status === 'queued' || j.status === 'running'
 const tones: Record<string, [Tone, string]> = {
   queued: ['off', msg('Waiting')],
@@ -165,70 +174,182 @@ export function JobLog({ id }: { id: string }) {
     }
   }, [id])
   return lines.length ? (
-    <pre className="max-h-80 overflow-auto rounded-md border bg-term p-3 font-mono text-xs whitespace-pre-wrap">
+    <pre className="max-h-60 overflow-auto rounded-md border bg-term p-3 font-mono text-xs whitespace-pre-wrap">
       {lines.map((l) => l.line).join('\n')}
     </pre>
   ) : (
     <p className="text-dim">{t('No log entries.')}</p>
   )
 }
-const detail = { set: (_id: string | null) => {} }
-/** Opens progress, log and result of a task. */
-export const showJob = (id: string) => detail.set(id)
-export function JobDialog() {
-  const [id, setId] = useState<string | null>(null)
-  detail.set = setId
-  const j = useJob(id)
-  const cancel = useAction(async () => {
-    await api.post('/jobs/{jobId}/cancel', { path: { jobId: id! } })
-    await refresh('/jobs')
-  })
-  const retry = useAction(async () => {
-    await api.post('/jobs/{jobId}/retry', { path: { jobId: id! } })
-    await refresh('/jobs')
-  })
+const tray = store<{ open: boolean; id: string | null }>({ open: false, id: null })
+/** Opens the task manager and unfolds this task there. */
+export const showJob = (id: string) => tray.set({ open: true, id })
+/** Steps of a larger task. The larger one shows the progress. */
+const step = (j: Pick<Job, 'type' | 'label'>) => j.type === 'files.fetchMany' && !j.label
+
+function Row({ j: listed, open, onFlip }: { j: Job; open: boolean; onFlip: () => void }) {
+  const j = useJob(open ? listed.id : null) ?? listed
+  const cancel = useAction(() => api.post('/jobs/{jobId}/cancel', { path: { jobId: j.id } }))
+  const retry = useAction(() => api.post('/jobs/{jobId}/retry', { path: { jobId: j.id } }))
   return (
-    <Dialog open={!!id} onClose={() => setId(null)} title={j ? jobTitle(j) : t('Task')} wide>
-      <Load q={{ isLoading: !j }}>
-        {j && (
-          <div className="grid gap-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <JobStatus job={j} />
-              <span className="text-sm text-dim">{amount(j)}</span>
-              <span className="ms-auto flex gap-2">
-                {active(j) && (
-                  <Button size="sm" busy={cancel.busy} onClick={() => cancel.run()}>
-                    {t('Cancel')}
-                  </Button>
-                )}
-                {j.status === 'failed' && (
-                  <Button
-                    size="sm"
-                    busy={retry.busy}
-                    icon={<RotateCcw className="size-4" />}
-                    onClick={() => retry.run()}
-                  >
-                    {t('Repeat')}
-                  </Button>
-                )}
-              </span>
+    <li>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onFlip}
+        className="grid w-full gap-1.5 px-4 py-2.5 text-start hover:bg-raise/60"
+      >
+        <span className="flex items-center gap-2">
+          <span className="min-w-0 flex-1 truncate font-medium">{jobTitle(j)}</span>
+          <JobStatus job={j} />
+        </span>
+        {active(j) && <Progress value={j.done} max={j.total} label={jobTitle(j)} />}
+        {active(j) && amount(j) && <span className="text-xs text-dim">{amount(j)}</span>}
+      </button>
+      {open && (
+        <div className="grid gap-2 px-4 pb-3">
+          {j.errorCode && (
+            <p className="text-sm text-bad">
+              {codeText(j.errorCode, { message: j.errorMessage ?? '', reason: j.errorMessage ?? '' })}
+              {j.errorMessage && (
+                <span className="block font-mono text-xs whitespace-pre-wrap text-dim">{j.errorMessage}</span>
+              )}
+            </p>
+          )}
+          <JobLog id={j.id} />
+          {(active(j) || j.status === 'failed') && (
+            <div className="flex justify-end">
+              {active(j) ? (
+                <Button size="sm" busy={cancel.busy} onClick={() => cancel.run()}>
+                  {t('Cancel')}
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  busy={retry.busy}
+                  icon={<RotateCcw className="size-4" />}
+                  onClick={() => retry.run()}
+                >
+                  {t('Repeat')}
+                </Button>
+              )}
             </div>
-            {j.status === 'running' && <Progress value={j.done} max={j.total} label={jobTitle(j)} />}
-            {j.errorCode && (
-              <p className="text-bad">
-                {codeText(j.errorCode, { message: j.errorMessage ?? '', reason: j.errorMessage ?? '' })}
-                {j.errorMessage && (
-                  <span className="block font-mono text-sm whitespace-pre-wrap text-dim">
-                    {j.errorMessage}
-                  </span>
-                )}
-              </p>
-            )}
-            <JobLog id={j.id} />
-          </div>
+          )}
+        </div>
+      )}
+    </li>
+  )
+}
+const useJobs = () => {
+  const q = useApi('/jobs', { query: { limit: 30 } as any })
+  return ((q.data?.items ?? []) as Job[]).filter((j) => !step(j))
+}
+export function TaskButton() {
+  const n = useJobs().filter(active).length
+  const { open } = tray.use()
+  return (
+    <IconButton
+      label={n ? t('{n, plural, one {# task} other {# tasks}} running', { n }) : t('Tasks')}
+      aria-expanded={open}
+      onClick={() => tray.set({ open: !open, id: null })}
+      icon={
+        <span className="relative">
+          <ListTodo className="size-4" />
+          {n > 0 && (
+            <span aria-hidden className="absolute -end-1 -top-1 size-2 animate-pulse rounded-full bg-info" />
+          )}
+        </span>
+      }
+    />
+  )
+}
+/** The task manager in the corner. It comes by itself while something runs and goes when everything is done. */
+export function TaskTray() {
+  const me = useMe()
+  const { tray: auto } = usePrefs()
+  const { open, id } = tray.use()
+  const [hidden, setHidden] = useState<Set<string>>(new Set())
+  const [fresh, setFresh] = useState<Set<string>>(new Set())
+  const [old, setOld] = useState(false)
+  const all = useJobs()
+  const extra = useJob(id && !all.some((j) => j.id === id) ? id : null)
+  useLive(`user:${me.id}`, (e) => {
+    if (e.type !== 'job' || step(e.data)) return
+    refreshSoon('/jobs')
+    if (active(e.data)) return
+    freshen()
+    const { id: done, status } = e.data as Job
+    // A finished task stays for a moment, a failed one until somebody closes it.
+    setFresh((s) => new Set([...s, done]))
+    if (status !== 'failed')
+      setTimeout(() => setFresh((s) => new Set([...s].filter((x) => x !== done))), 6000)
+    if (status === 'failed' && !auto)
+      toast(t('{task} failed.', { task: jobTitle(e.data) }), {
+        bad: true,
+        action: { label: t('Details'), run: () => showJob(done) },
+      })
+  })
+  useKeptUploads()
+  const ups = useUploads()
+  const running = all.filter((j) => active(j) && (open || !hidden.has(j.id)))
+  const recent = all.filter((j) => !active(j) && fresh.has(j.id) && !hidden.has(j.id))
+  const focus = extra ?? all.find((j) => j.id === id && !active(j) && !fresh.has(j.id))
+  const past = all.filter((j) => !active(j) && !fresh.has(j.id) && j.id !== focus?.id)
+  const waiting = ups.some((u) => ['exists', 'failed', 'asleep'].includes(u.state))
+  if (!open && !(auto ? running.length || recent.length || ups.length : waiting)) return null
+  const flip = (j: string) => tray.set({ open: true, id: id === j ? null : j })
+  const row = (j: Job) => <Row key={j.id} j={j} open={id === j.id} onFlip={() => flip(j.id)} />
+  return (
+    <section
+      ref={makeRoom}
+      aria-label={t('Tasks')}
+      className="fixed end-5 bottom-5 z-30 flex max-h-[70dvh] w-96 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border bg-panel shadow-float max-md:end-4 max-md:bottom-[calc(4.75rem+env(safe-area-inset-bottom))]"
+    >
+      <div className="flex items-center gap-2 border-b py-2 ps-4 pe-2">
+        <h2 className="flex-1">{t('Tasks')}</h2>
+        <IconButton
+          size="sm"
+          label={t('Close')}
+          icon={<X className="size-4" />}
+          onClick={() => {
+            setHidden(new Set([...hidden, ...all.map((j) => j.id)]))
+            tray.set({ open: false, id: null })
+          }}
+        />
+      </div>
+      <div className="min-h-0 overflow-y-auto">
+        <ul className="rows">
+          <UploadRows />
+          {focus && row(focus)}
+          {running.map(row)}
+          {recent.map(row)}
+        </ul>
+        {!running.length && !recent.length && !focus && !ups.length && (
+          <p className="px-4 py-4 text-dim">{t('Nothing is running.')}</p>
         )}
-      </Load>
-    </Dialog>
+        {open && past.length > 0 && (
+          <>
+            <button
+              type="button"
+              aria-expanded={old}
+              onClick={() => setOld(!old)}
+              className="flex w-full items-center gap-2 border-t px-4 py-2.5 text-start text-dim hover:text-ink"
+            >
+              <span className="flex-1">
+                {t('Finished')} {past.length}
+              </span>
+              <ChevronDown className={clsx('size-4 transition-transform', !old && '-rotate-90')} />
+            </button>
+            {old && <ul className="rows border-t">{past.map(row)}</ul>}
+          </>
+        )}
+      </div>
+      {open && (
+        <Link to="/account/tasks" className="border-t px-4 py-2.5 text-sm text-dim hover:text-ink">
+          {t('All tasks')}
+        </Link>
+      )}
+    </section>
   )
 }
 /** Makes the page as much longer as the list is high, so buttons at the very end can be scrolled out from under it. */
@@ -241,84 +362,4 @@ const makeRoom = (el: HTMLElement) => {
     o.disconnect()
     document.body.style.paddingBlockEnd = ''
   }
-}
-/** Small progress list in the corner. Everything keeps running when it is closed. */
-export function TaskTray() {
-  const me = useMe()
-  const { tray } = usePrefs()
-  const [open, setOpen] = useState(true)
-  const [hidden, setHidden] = useState<Set<string>>(new Set())
-  const [since] = useState(() => Date.now())
-  const q = useApi('/jobs', { query: { limit: 12 } as any })
-  useLive(`user:${me.id}`, (e) => {
-    if (e.type !== 'job') return
-    refreshSoon('/jobs')
-    if (e.data?.status === 'failed' && !tray)
-      toast(t('{task} failed.', { task: jobTitle(e.data) }), {
-        bad: true,
-        action: { label: t('Details'), run: () => showJob(e.data.id) },
-      })
-  })
-  const list = (q.data?.items ?? [])
-    .filter(
-      (j) => !hidden.has(j.id) && (active(j) || (j.finishedAt && new Date(j.finishedAt).getTime() > since)),
-    )
-    .slice(0, 6)
-  useKeptUploads()
-  const ups = useUploads()
-  if (!(tray ? list.length || ups.length : ups.some((u) => ['exists', 'failed', 'asleep'].includes(u.state))))
-    return null
-  const running =
-    list.filter(active).length + ups.filter((u) => u.state === 'running' || u.state === 'waiting').length
-  return (
-    <section
-      ref={makeRoom}
-      aria-label={t('Tasks')}
-      className="fixed end-5 bottom-5 z-30 w-85 max-w-[calc(100vw-2rem)] rounded-lg border bg-panel shadow-float max-md:end-4 max-md:bottom-[calc(4.75rem+env(safe-area-inset-bottom))]"
-    >
-      <div className="flex items-center gap-2 px-3 py-1.5">
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-          className="flex min-h-8 flex-1 items-center gap-2 text-start font-medium"
-        >
-          {open ? <ChevronDown className="size-4" /> : <ChevronUp className="size-4" />}
-          {running ? t('{n, plural, one {# task} other {# tasks}} running', { n: running }) : t('Tasks done')}
-        </button>
-        {!running && (
-          <IconButton
-            size="sm"
-            label={t('Close')}
-            icon={<X className="size-4" />}
-            onClick={() => setHidden(new Set([...hidden, ...list.map((j) => j.id)]))}
-          />
-        )}
-      </div>
-      {open && (
-        <ul className="rows max-h-[50dvh] overflow-y-auto border-t">
-          <UploadRows />
-          {list.map((j) => (
-            <li key={j.id}>
-              <button
-                type="button"
-                onClick={() => showJob(j.id)}
-                className="grid w-full gap-1 px-3 py-2 text-start hover:bg-raise"
-              >
-                <span className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate">{jobTitle(j)}</span>
-                  <JobStatus job={j} />
-                </span>
-                {active(j) && <Progress value={j.done} max={j.total} label={jobTitle(j)} />}
-                {active(j) && amount(j) && <span className="text-xs text-dim">{amount(j)}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <Link to="/account/tasks" className="block border-t px-3 py-1.5 text-sm text-dim hover:text-ink">
-        {t('All tasks')}
-      </Link>
-    </section>
-  )
 }

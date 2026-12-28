@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { audit } from '../core/audit.ts'
 import { sha256, uuidv7 } from '../core/crypto.ts'
-import { exportPtdl, type ImportedEgg, importEgg } from '../core/egg.ts'
+import { exportEgg, type ImportedEgg, importEgg } from '../core/egg.ts'
 import { ApiError, conflict, invalid, isForeignKey, notFound } from '../core/errors.ts'
 import { command, nodeJson, nodeToken } from '../core/gateway.ts'
 import { iso, like, router } from '../core/http.ts'
@@ -504,25 +504,14 @@ export default function images(app: FastifyInstance) {
     summary: 'Export an image',
     policy: { admin: 'admin.images.read' },
     raw: true,
-    query: z.object({ format: z.enum(['airlink', 'ptdl', 'original']).default('original') }),
-    handler: async ({ params, query, reply }) => {
+    handler: async ({ params, reply }) => {
       const v = await latest((params as any).imageId)
-      const doc =
-        query.format === 'original'
-          ? v.source_doc
-          : JSON.stringify(
-              query.format === 'ptdl'
-                ? exportPtdl(v.normalized as any, v.update_url)
-                : { format: 'airlink/image@1', updateUrl: v.update_url, spec: v.normalized },
-              null,
-              4,
-            )
-      const ext = doc.trimStart().startsWith('{') ? 'json' : 'yaml'
+      const doc = JSON.stringify(exportEgg(v.normalized as any, v.update_url), null, 2)
       reply
         .type('application/octet-stream')
         .header(
           'content-disposition',
-          `attachment; filename="${v.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.${ext}"`,
+          `attachment; filename="${v.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.airlink.json"`,
         )
         .send(doc)
     },

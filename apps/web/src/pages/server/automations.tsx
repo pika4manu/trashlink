@@ -455,7 +455,7 @@ function Build({ r, start, others }: { r: Row | null; start: AutomationGraph; ot
         }
       />
       <Form
-        className="max-w-3xl"
+        className=""
         submit={manage ? t('Save') : undefined}
         disabled={!dirty}
         onSubmit={async () => {
@@ -1247,7 +1247,7 @@ function Runs({
     await refresh('/servers/{serverId}/automations/{automationId}/runs')
   })
   return (
-    <div className="mt-6 max-w-3xl">
+    <div className="mt-6">
       <Panel title={t('History')} flush>
         <Load q={q} empty={!q.items.length && <EmptyState title={t('It has not run yet')} />}>
           <ul className="rows">

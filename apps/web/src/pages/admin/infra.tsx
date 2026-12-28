@@ -61,7 +61,7 @@ export function BackupTargets() {
   })
   const p = (id: string) => ({ path: { targetId: id } })
   return (
-    <div className="max-w-4xl">
+    <div>
       <PageHeader
         title={t('Backup targets')}
         description={t('Where backups are kept. Files are encrypted on the node before they leave it.')}
@@ -292,7 +292,7 @@ export function DatabaseHosts() {
     await refresh('/admin/database-hosts')
   })
   return (
-    <div className="max-w-4xl">
+    <div>
       <PageHeader
         title={t('Database hosts')}
         description={t('Servers can create databases on them.')}
@@ -492,7 +492,7 @@ export function Domains() {
     await refresh('/admin/domains')
   })
   return (
-    <div className="max-w-4xl">
+    <div>
       <PageHeader
         title={t('Domains')}
         description={t('Servers can get names like survival.example.com. Airlink creates the DNS records.')}
@@ -635,7 +635,7 @@ export function Mounts() {
     await refresh('/admin/mounts')
   })
   return (
-    <div className="max-w-4xl">
+    <div>
       <PageHeader
         title={t('Mounts')}
         description={t('Folders of a node that several servers can use, for example shared maps.')}

@@ -14,11 +14,11 @@ import { notifyAdmins } from '../core/notify.ts'
 import { getSecret, getSetting } from '../core/settings.ts'
 import { db } from '../db/index.ts'
 
-const rules = readFileSync(
+export const rules = readFileSync(
   new URL(process.env.AIRLINK_BUNDLED ? './rules/radar.json' : '../../rules/radar.json', import.meta.url),
   'utf8',
 )
-const ranks = ['low', 'medium', 'high', 'critical']
+export const ranks = ['low', 'medium', 'high', 'critical']
 defineJob('server.scan', {
   where: 'node',
   build: async (job) =>
@@ -96,6 +96,25 @@ export const scan = (
     concurrencyKey: `scan:${nodeId}`,
   })
 
+/** What VirusTotal knows about a checksum. Null when it has too much to do. */
+export async function virustotalReport(key: string, sha256: string) {
+  const r = await fetch(`https://www.virustotal.com/api/v3/files/${sha256}`, {
+    headers: { 'x-apikey': key, 'user-agent': 'Airlink' },
+    signal: AbortSignal.timeout(20_000),
+  })
+  if (r.status === 429) return null
+  if (r.status === 404) return { known: false }
+  if (!r.ok) throw new Error(`VirusTotal answered ${r.status}`)
+  const a = ((await r.json()) as any).data?.attributes ?? {}
+  return {
+    known: true,
+    malicious: a.last_analysis_stats?.malicious ?? 0,
+    suspicious: a.last_analysis_stats?.suspicious ?? 0,
+    harmless: (a.last_analysis_stats?.harmless ?? 0) + (a.last_analysis_stats?.undetected ?? 0),
+    name: a.popular_threat_classification?.suggested_threat_label ?? null,
+    link: `https://www.virustotal.com/gui/file/${sha256}`,
+  }
+}
 /** VirusTotal's free plan allows four requests per minute. Hashes are looked up once and remembered. */
 async function virustotal() {
   const key = await getSecret('scanner.virustotalKey')
@@ -129,12 +148,9 @@ async function virustotal() {
         .values({ sha256: t.sha256, report: JSON.stringify(report) })
         .onConflict((c) => c.column('sha256').doUpdateSet({ report: JSON.stringify(report), at: new Date() }))
         .execute()
-    const r = await fetch(`https://www.virustotal.com/api/v3/files/${t.sha256}`, {
-      headers: { 'x-apikey': key, 'user-agent': 'Airlink' },
-      signal: AbortSignal.timeout(20_000),
-    })
-    if (r.status === 429) return
-    if (r.status === 404) {
+    const r = await virustotalReport(key, t.sha256)
+    if (!r) return
+    if (!r.known) {
       let uploaded = false
       if (virustotalUpload && !t.inner_path && t.size <= 32_000_000 && isOnline(t.node_id)) {
         const data = await serverFiles(t)
@@ -156,16 +172,7 @@ async function virustotal() {
       await save({ known: false, uploaded })
       continue
     }
-    if (!r.ok) throw new Error(`VirusTotal answered ${r.status}`)
-    const a = ((await r.json()) as any).data?.attributes ?? {}
-    await save({
-      known: true,
-      malicious: a.last_analysis_stats?.malicious ?? 0,
-      suspicious: a.last_analysis_stats?.suspicious ?? 0,
-      harmless: (a.last_analysis_stats?.harmless ?? 0) + (a.last_analysis_stats?.undetected ?? 0),
-      name: a.popular_threat_classification?.suggested_threat_label ?? null,
-      link: `https://www.virustotal.com/gui/file/${t.sha256}`,
-    })
+    await save(r)
   }
 }
 defineCron('virustotal', '* * * * *', () =>

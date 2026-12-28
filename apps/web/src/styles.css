@@ -5,10 +5,10 @@
 
 :root {
   --bg: #141414;
-  --side: #101010;
-  --panel: #1b1b1b;
+  --side: #141414;
+  --panel: #1a1a1a;
   --raise: #242424;
-  --line: #303030;
+  --line: #282828;
   --ctl: #6f6f6f;
   --ink: #f3f3f2;
   --dim: #a6a6a3;
@@ -19,13 +19,18 @@
   --term: #0c0c0c;
   --brand: var(--ink);
   --brand-ink: var(--bg);
-  --shadow: 0 12px 40px #000a;
-  --radius: 6px;
-  --radius-lg: 10px;
-  --sidebar: 224px;
-  --control: 32px;
+  --shadow: 0 16px 48px #0009;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --sidebar: 236px;
+  --topbar: 60px;
+  --field: #1f1f1f;
+  --edge: #353535;
+  --control: 36px;
   --font-sans: "Geist Variable", system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  /* Brand color of the sign-in service */
+  --discord: #5865f2;
   --series-1: #338ced;
   --series-2: #e76624;
   --series-3: #00a888;
@@ -33,7 +38,9 @@
 }
 [data-theme="light"] {
   --bg: #fafaf9;
-  --side: #f3f3f1;
+  --side: #fafaf9;
+  --field: #fff;
+  --edge: #cfcfcb;
   --panel: #fff;
   --raise: #eeeeec;
   --line: #dededb;
@@ -62,6 +69,8 @@
   --color-side: var(--side);
   --color-panel: var(--panel);
   --color-raise: var(--raise);
+  --color-field: var(--field);
+  --color-edge: var(--edge);
   --color-line: var(--line);
   --color-ctl: var(--ctl);
   --color-ink: var(--ink);
@@ -71,6 +80,7 @@
   --color-bad: var(--bad);
   --color-info: var(--info);
   --color-term: var(--term);
+  --color-discord: var(--discord);
   --color-brand: var(--brand);
   --color-brand-ink: var(--brand-ink);
   --color-transparent: transparent;
@@ -142,9 +152,13 @@
 @utility control {
   min-height: var(--control);
   border-radius: var(--radius);
-  border: 1px solid var(--ctl);
-  background: var(--panel);
-  padding-inline: 10px;
+  border: 1px solid var(--edge);
+  background: var(--field);
+  padding-inline: 12px;
+  transition: border-color 120ms ease-out;
+  &:hover:not(:disabled) {
+    border-color: var(--ctl);
+  }
   width: 100%;
   min-width: 0;
   &[aria-invalid="true"] {
@@ -287,7 +301,7 @@
 }
 @layer components {
   [data-density="compact"] {
-    --control: 28px;
+    --control: 30px;
   }
   [data-density="compact"] .table-list :is(th, td) {
     padding-block: 4px;
@@ -300,6 +314,17 @@
     &[data-ending-style] {
       opacity: 0;
       transform: translateY(4px) scale(0.99);
+    }
+  }
+  /* Large dialogs slide in from the side and leave the page visible. */
+  .sheet {
+    transition:
+      opacity 180ms ease-out,
+      transform 220ms ease-out;
+    &[data-starting-style],
+    &[data-ending-style] {
+      opacity: 0;
+      transform: translateX(24px);
     }
   }
   .late {
@@ -331,5 +356,42 @@
   }
   .uplot {
     font-family: var(--font-sans);
+  }
+}
+
+/* Slots like in the game */
+:root {
+  --slot: #2c2c2c;
+  --slot-dark: #161616;
+  --slot-light: #484848;
+}
+[data-theme="light"] {
+  --slot: #a8a8a8;
+  --slot-dark: #4a4a4a;
+  --slot-light: #f4f4f4;
+}
+@layer components {
+  .mc-slot {
+    background: var(--slot);
+    box-shadow:
+      inset 2px 2px 0 var(--slot-dark),
+      inset -2px -2px 0 var(--slot-light);
+  }
+  .mc-slot[data-active] {
+    outline: 3px solid var(--ink);
+    outline-offset: -1px;
+    z-index: 1;
+  }
+  .mc-slot[data-over],
+  button.mc-slot:hover {
+    background: color-mix(in srgb, var(--slot) 75%, var(--ink));
+  }
+  .mc-magic {
+    filter: drop-shadow(0 0 3px #b56bff) saturate(1.2);
+  }
+  .mc-count {
+    font: 700 13px / 1 var(--font-mono);
+    color: #fff;
+    text-shadow: 1.5px 1.5px 0 #3f3f3f;
   }
 }

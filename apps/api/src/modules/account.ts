@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { allPermissions, expandPermissions } from '@airlink/schemas'
 import {
   generateAuthenticationOptions,
@@ -7,6 +7,7 @@ import {
   verifyRegistrationResponse,
 } from '@simplewebauthn/server'
 import type { FastifyInstance } from 'fastify'
+import { sql } from 'kysely'
 import { Secret, TOTP } from 'otpauth'
 import { z } from 'zod'
 import { audit } from '../core/audit.ts'
@@ -30,7 +31,7 @@ import { canAdmin } from '../core/policy.ts'
 import { getSetting } from '../core/settings.ts'
 import { db } from '../db/index.ts'
 import { auditView, listAudit } from './audit.ts'
-import { checkSecondFactor, completeLogin, email, password, username } from './auth.ts'
+import { checkSecondFactor, completeLogin, email, imageType, password, username } from './auth.ts'
 
 const newCodes = () =>
   Array.from({ length: 10 }, () => {
@@ -73,6 +74,7 @@ const prefs = z.object({
   privacyBlur: z.boolean().optional(),
   dashboardView: z.enum(['grid', 'list']).optional(),
   dashboardSort: z.string().max(40).optional(),
+  dashboardScope: z.enum(['mine', 'others']).optional(),
   units: z.enum(['binary', 'decimal']).optional(),
   console: z.record(z.string(), z.any()).optional(),
 })
@@ -796,6 +798,132 @@ export default function account(app: FastifyInstance) {
       ),
   })
 
+  route('PUT /avatar', {
+    summary: 'Set the profile picture',
+    policy: { user: true },
+    rate: 10,
+    bodyLimit: 400_000,
+    body: z.object({
+      image: z
+        .string()
+        .max(350_000)
+        .regex(/^data:image\/webp;base64,|^data:image\/png;base64,/),
+    }),
+    handler: async ({ actor, body }) => {
+      const data = Buffer.from(body.image.slice(body.image.indexOf(',') + 1), 'base64')
+      if (!imageType(data)) throw invalid('invalid_image')
+      const row = {
+        data,
+        sha1: createHash('sha1').update(data).digest('hex'),
+        own: true,
+        updated_at: new Date(),
+      }
+      await db
+        .insertInto('avatars')
+        .values({ user_id: actor.userId, ...row })
+        .onConflict((c) => c.column('user_id').doUpdateSet(row))
+        .execute()
+    },
+  })
+  route('DELETE /avatar', {
+    summary: 'Remove the profile picture',
+    policy: { user: true },
+    handler: async ({ actor }) => {
+      await db.deleteFrom('avatars').where('user_id', '=', actor.userId).execute()
+    },
+  })
+  route('POST /pictures', {
+    summary: 'Upload a picture for a server card or the look of the panel',
+    policy: { user: true },
+    rate: 20,
+    bodyLimit: 1_600_000,
+    status: 201,
+    body: z.object({
+      image: z
+        .string()
+        .max(1_500_000)
+        .regex(/^data:image\/webp;base64,|^data:image\/png;base64,/),
+    }),
+    response: z.object({ url: z.string() }),
+    handler: async ({ actor, body }) => {
+      const data = Buffer.from(body.image.slice(body.image.indexOf(',') + 1), 'base64')
+      if (!imageType(data)) throw invalid('invalid_image')
+      // Pictures that nothing shows anymore make room for new ones.
+      await sql`delete from pictures p where user_id = ${actor.userId} and created_at < now() - interval '1 day'
+        and not exists (select 1 from server_prefs s where s.icon like '%' || p.id or s.background like '%' || p.id)
+        and not exists (select 1 from settings s where s.value::text like '%' || p.id || '%')`.execute(db)
+      const { n } = await db
+        .selectFrom('pictures')
+        .select((e) => e.fn.countAll<string>().as('n'))
+        .where('user_id', '=', actor.userId!)
+        .executeTakeFirstOrThrow()
+      if (Number(n) >= 300) throw conflict('too_many_pictures')
+      const { id } = await db
+        .insertInto('pictures')
+        .values({ user_id: actor.userId!, data })
+        .returning('id')
+        .executeTakeFirstOrThrow()
+      return { url: `/api/v1/pictures/${id}` }
+    },
+  })
+  router(
+    app,
+    '/pictures',
+    'Account',
+  )('GET /:pictureId', {
+    summary: 'An uploaded picture',
+    policy: { public: 'The login page shows pictures too. The random id is the secret.' },
+    raw: true,
+    params: z.object({ pictureId: z.uuid() }),
+    handler: async ({ params, reply }) => {
+      const p = await db
+        .selectFrom('pictures')
+        .select('data')
+        .where('id', '=', params.pictureId)
+        .executeTakeFirst()
+      if (!p) throw notFound()
+      reply
+        .headers({
+          'cache-control': 'public, max-age=31536000, immutable',
+          'content-security-policy': "default-src 'none'; sandbox",
+        })
+        .type(imageType(p.data) ?? 'application/octet-stream')
+        .send(p.data)
+    },
+  })
+  router(
+    app,
+    '/avatars',
+    'Account',
+  )('GET /:userId', {
+    summary: 'Profile picture of an account, or its first letters',
+    policy: { user: true },
+    raw: true,
+    params: z.object({ userId: z.uuid() }),
+    handler: async ({ req, params, reply }) => {
+      const a = await db
+        .selectFrom('users')
+        .leftJoin('avatars', 'avatars.user_id', 'users.id')
+        .select(['username', 'data', 'sha1'])
+        .where('users.id', '=', params.userId)
+        .executeTakeFirst()
+      const letters = (a?.username ?? '?')
+        .slice(0, 2)
+        .toUpperCase()
+        .replaceAll(/[^\p{L}\p{N}_.-]/gu, '')
+      const body =
+        a?.data ??
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#3a3a3a"/><text x="32" y="41" font-family="system-ui,sans-serif" font-size="25" font-weight="600" fill="#eee" text-anchor="middle">${letters}</text></svg>`
+      const tag = `"${a?.sha1 ?? letters}"`
+      reply.headers({
+        'cache-control': 'private, no-cache',
+        etag: tag,
+        'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+      })
+      if (req.headers['if-none-match'] === tag) return void reply.code(304).send()
+      reply.type((a?.data && imageType(a.data)) || 'image/svg+xml').send(body)
+    },
+  })
   route('GET /export', {
     summary: 'Download all data stored about this account',
     policy: { user: true, elevated: true },

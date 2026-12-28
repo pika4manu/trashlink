@@ -19,7 +19,7 @@ Node 26, pnpm 10, Rust from `daemon/rust-toolchain.toml`, PostgreSQL and Docker 
 - `pnpm build`: panel and web app
 - `pnpm --filter @airlink/web i18n`: collect texts after changing one, then translate the new ones in `apps/web/locales/de.json`
 - `tests/stack.sh [e2e/file.spec.ts]`: starts a panel with two nodes and runs the browser tests
-- `tests/eggs.sh`: imports and exports eight public egg collections
+- `tests/eggs.sh`: imports eight public egg collections
 - `cd daemon && cargo test && cargo clippy --all-targets -- -D warnings`
 
 ## Conventions

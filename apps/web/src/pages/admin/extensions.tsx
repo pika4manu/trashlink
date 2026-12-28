@@ -176,7 +176,7 @@ function InstalledList({
     void loadLook()
   }
   return (
-    <div className="grid max-w-5xl gap-5">
+    <div className="grid gap-5">
       {q.data?.safeMode && (
         <Note kind="warn" title={t('Safe mode')}>
           {t('No plugin or theme is loaded. Run “airlink safe-mode off” on the machine to end it.')}

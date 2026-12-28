@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { sql } from 'kysely'
 import * as oidc from 'openid-client'
@@ -28,6 +29,7 @@ import {
 import { ApiError, conflict, invalid, isUnique } from '../core/errors.ts'
 import { router } from '../core/http.ts'
 import { locales } from '../core/i18n.ts'
+import { log } from '../core/log.ts'
 import { sendMail } from '../core/mail.ts'
 import { safeFetch } from '../core/net.ts'
 import { getSecret, getSetting } from '../core/settings.ts'
@@ -249,20 +251,34 @@ async function profile(
   kind: string,
   conf: oidc.Configuration,
   tokens: oidc.TokenEndpointResponse & oidc.TokenEndpointResponseHelpers,
-): Promise<{ sub: string; email?: string; verified: boolean; name: string }> {
+): Promise<{ sub: string; email?: string; verified: boolean; name: string; picture?: string }> {
   const claims = tokens.claims()
   if (kind === 'discord' || kind === 'github') {
     const h = { authorization: `Bearer ${tokens.access_token}`, accept: 'application/json' }
     const me = (await safeFetch(conf.serverMetadata().userinfo_endpoint!, { headers: h })).json()
     if (kind === 'discord')
-      return { sub: me.id, email: me.email, verified: !!me.verified, name: me.global_name ?? me.username }
+      return {
+        sub: me.id,
+        email: me.email,
+        verified: !!me.verified,
+        name: me.global_name ?? me.username,
+        ...(me.avatar
+          ? { picture: `https://cdn.discordapp.com/avatars/${me.id}/${me.avatar}.png?size=256` }
+          : {}),
+      }
     const mails = (await safeFetch('https://api.github.com/user/emails', { headers: h })).json() as {
       email: string
       primary: boolean
       verified: boolean
     }[]
     const m = Array.isArray(mails) ? mails.find((x) => x.primary) : undefined
-    return { sub: String(me.id), email: m?.email, verified: !!m?.verified, name: me.login }
+    return {
+      sub: String(me.id),
+      email: m?.email,
+      verified: !!m?.verified,
+      name: me.login,
+      picture: me.avatar_url,
+    }
   }
   const i = await oidc.fetchUserInfo(conf, tokens.access_token, claims!.sub)
   return {
@@ -270,8 +286,45 @@ async function profile(
     email: i.email,
     verified: !!i.email_verified,
     name: i.preferred_username ?? i.name ?? i.email ?? i.sub,
+    ...(i.picture ? { picture: i.picture } : {}),
   }
 }
+/** Takes the picture of the outside account, unless the person chose one here. A login never waits for it or fails because of it. */
+async function takePicture(userId: string, url: string | undefined) {
+  if (!url?.startsWith('https://')) return
+  try {
+    const own = await db.selectFrom('avatars').select('own').where('user_id', '=', userId).executeTakeFirst()
+    if (own?.own) return
+    const r = await safeFetch(url, { maxBytes: 1_000_000, timeout: 5000 })
+    if (r.status !== 200 || !imageType(r.body)) return
+    const row = {
+      data: r.body,
+      sha1: createHash('sha1').update(r.body).digest('hex'),
+      own: false,
+      updated_at: new Date(),
+    }
+    await db
+      .insertInto('avatars')
+      .values({ user_id: userId, ...row })
+      .onConflict((c) => c.column('user_id').doUpdateSet(row).where('avatars.own', '=', false))
+      .execute()
+  } catch (err) {
+    log.debug({ err: (err as Error).message }, 'profile picture was not loaded')
+  }
+}
+/** Only formats that cannot contain scripts. */
+export const imageType = (b: Buffer) =>
+  b.length < 24
+    ? null
+    : b.readUInt32BE(0) === 0x89504e47
+      ? 'image/png'
+      : b.readUInt16BE(0) === 0xffd8
+        ? 'image/jpeg'
+        : b.toString('latin1', 0, 4) === 'GIF8'
+          ? 'image/gif'
+          : b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP'
+            ? 'image/webp'
+            : null
 
 export default function auth(app: FastifyInstance) {
   const route = router(app, '/auth', 'Authentication')
@@ -708,6 +761,7 @@ export default function auth(app: FastifyInstance) {
             .execute()
           await securityNotice(t.subject_id, 'identity_linked', { name: p.name }, req.ip)
         }
+        void takePicture(t.subject_id, who.picture)
         return void reply.redirect('/account/security')
       }
       let userId = known?.user_id
@@ -738,6 +792,7 @@ export default function auth(app: FastifyInstance) {
           .values({ id: uuidv7(), user_id: userId, provider_id: p.id, subject: who.sub, label: who.name })
           .execute()
       }
+      void takePicture(userId, who.picture)
       try {
         const r = await completeLogin(req, reply, userId, `oidc:${p.slug}`)
         reply.redirect(r.status === 'ok' ? '/' : `/login?challenge=${r.challenge ?? ''}`)

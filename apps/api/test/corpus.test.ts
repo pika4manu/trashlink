@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { imageSpec, lintImage } from '@airlink/schemas'
 import { expect, test } from 'vitest'
-import { exportPtdl, importEgg } from '../src/core/egg.ts'
+import { exportEgg, importEgg } from '../src/core/egg.ts'
 
 /** Real eggs are not part of this repository. tests/eggs.sh downloads public collections and runs this. */
 const dir = process.env.AIRLINK_EGG_CORPUS
@@ -26,7 +26,7 @@ test.skipIf(!dir)('imports and exports every public egg', () => {
     try {
       const egg = importEgg(readFileSync(f, 'utf8'))
       for (const w of egg.warnings) codes[w.code] = (codes[w.code] ?? 0) + 1
-      const again = importEgg(JSON.stringify(exportPtdl(egg.spec, null)))
+      const again = importEgg(JSON.stringify(exportEgg(egg.spec, null)))
       for (const k of ['startup', 'variables', 'install', 'stop', 'done', 'configs'] as const)
         expect(again.spec[k], `${f} ${k}`).toEqual(egg.spec[k])
       for (const i of lintImage(imageSpec.parse(egg.spec)))

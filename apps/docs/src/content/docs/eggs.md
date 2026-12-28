@@ -30,7 +30,7 @@ You can write eggs in the panel. The parts are:
 
 These names work everywhere: `{{SERVER_MEMORY}}`, `{{SERVER_IP}}`, `{{SERVER_PORT}}`, and `{{server.build.default.port}}` in config files.
 
-**Export** writes the egg again in the format of Pterodactyl or Pelican.
+**Export** writes the egg in Airlink's own format, so you can use it in another Airlink panel.
 
 ## Which eggs work
 

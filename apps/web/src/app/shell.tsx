@@ -6,6 +6,7 @@ import {
   Bot,
   Boxes,
   CalendarClock,
+  ChevronDown,
   ChevronLeft,
   CircleHelp,
   CloudUpload,
@@ -15,18 +16,17 @@ import {
   FileCog,
   Files,
   Gauge,
-  GitBranch,
   Globe,
   HardDrive,
   History,
   House,
   LayoutGrid,
-  LifeBuoy,
   ListTodo,
   LogOut,
   type LucideIcon,
   Megaphone,
   Menu as MenuIcon,
+  MessageSquareText,
   Monitor,
   Moon,
   Network,
@@ -70,10 +70,12 @@ import {
   Segmented,
   Skeleton,
   store,
+  Tabs,
   useAction,
 } from '../ui/core.tsx'
+import { Avatar } from './avatar.tsx'
 import { Elevate } from './elevate.tsx'
-import { JobDialog, TaskTray } from './jobs.tsx'
+import { TaskButton, TaskTray } from './jobs.tsx'
 import { notificationText } from './notifications.ts'
 import { useTabs } from './plugins.tsx'
 import { label, loadLook, previewTheme, savePrefs, signOut, useCan, useLook, useMe } from './session.tsx'
@@ -91,6 +93,10 @@ export interface Entry {
 export interface Group {
   label: string | null
   items: Entry[]
+  /** The group can be folded. Its state is kept in this browser. */
+  fold?: string
+  /** Pages that are needed less often. */
+  more?: Entry[]
 }
 /** The server whose pages the sidebar shows. Set by the server layout. */
 export const currentServer = store<{
@@ -100,36 +106,27 @@ export const currentServer = store<{
   tools: Record<string, boolean>
   minecraft: boolean
   proxy: boolean
+  mods: boolean
   relation: string
 } | null>(null)
 
 export function useGlobalNav(): Group[] {
-  const can = useCan()
-  const me = useMe()
   const look = useLook()
   const locale = useLocale()
   return [
     {
-      label: null,
+      label: t('Panel'),
       items: [
-        { to: '/', label: t('Servers'), icon: LayoutGrid, exact: true },
+        { to: '/', label: t('Dashboard'), icon: LayoutGrid, exact: true },
         ...(look.features?.tickets === false
           ? []
-          : [{ to: '/tickets', label: t('Support'), icon: LifeBuoy }]),
+          : [{ to: '/tickets', label: t('Support'), icon: MessageSquareText }]),
+        { to: '/account', label: t('Account'), icon: User },
         ...look.plugins.flatMap((p) =>
           p.pages
             .filter((x) => x.scope === 'user')
             .map((x) => ({ to: `/x/${p.id}/${x.path}`, label: label(x.label, locale), icon: Puzzle })),
         ),
-        ...(me.adminPermissions.length
-          ? [
-              {
-                to: can('admin.overview.read') ? '/admin' : adminStart(can),
-                label: t('Administration'),
-                icon: Shield,
-              },
-            ]
-          : []),
       ],
     },
   ]
@@ -251,26 +248,28 @@ const adminAll = (): (Entry & { need: string; group: string })[] => [
   },
   { to: '/admin/migrations', label: t('Migration'), icon: FileClock, need: '*', group: t('System') },
 ]
-const adminStart = (can: (p: string) => boolean) => adminAll().find((e) => can(e.need))?.to ?? '/admin'
+const often = ['', 'servers', 'nodes', 'images', 'users', 'tickets', 'extensions', 'settings', 'system']
 export function useAdminNav(): Group[] {
   const can = useCan()
   const look = useLook()
   const locale = useLocale()
   const all = can('admin.settings.manage') && can('admin.users.manage') && can('admin.nodes.manage')
-  const groups: Group[] = []
-  for (const e of adminAll())
-    if (e.need === '*' ? all : can(e.need)) {
-      const g = groups.find((x) => x.label === (e.group || null))
-      if (g) g.items.push(e)
-      else groups.push({ label: e.group || null, items: [e] })
-    }
+  const mine = adminAll().filter((e) => (e.need === '*' ? all : can(e.need)))
+  const top = (e: Entry) => often.includes(e.to.replace(/^\/admin\/?/, ''))
   const extra = look.plugins.flatMap((p) =>
     p.pages
       .filter((x) => x.scope === 'admin' && (!x.permission || can(x.permission)))
       .map((x) => ({ to: `/admin/x/${p.id}/${x.path}`, label: label(x.label, locale), icon: Puzzle })),
   )
-  if (extra.length) groups.push({ label: t('Plugins'), items: extra })
-  return groups
+  if (!mine.length && !extra.length) return []
+  return [
+    {
+      label: t('Admin'),
+      fold: 'admin',
+      items: [...mine.filter(top), ...extra],
+      more: mine.filter((e) => !top(e)),
+    },
+  ]
 }
 export function useServerNav(): Group[] {
   const s = currentServer.use()
@@ -283,7 +282,7 @@ export function useServerNav(): Group[] {
   const f = (x: (Entry | false)[]) => x.filter((e): e is Entry => !!e)
   return [
     {
-      label: null,
+      label: s.name,
       items: f([
         s.can('server.console.read') && { to: b, label: t('Console'), icon: Terminal, exact: true },
         s.can('server.files.read') && { to: `${b}/files`, label: t('Files'), icon: Files },
@@ -307,14 +306,14 @@ export function useServerNav(): Group[] {
               on('content') &&
                 s.can('server.content.read') && {
                   to: `${b}/content`,
-                  label: t('Plugins and mods'),
+                  label: s.mods ? t('Mods') : t('Plugins'),
                   icon: Package,
                 },
               !s.proxy &&
                 on('worlds') &&
                 s.can('server.files.read') && {
                   to: `${b}/worlds`,
-                  label: t('Worlds and packs'),
+                  label: t('Worlds'),
                   icon: Globe,
                 },
               on('configs') &&
@@ -340,7 +339,6 @@ export function useServerNav(): Group[] {
       items: f([
         s.can('server.startup.read') && { to: `${b}/startup`, label: t('Startup'), icon: PlugZap },
         s.can('server.network.read') && { to: `${b}/network`, label: t('Network'), icon: Network },
-        s.can('server.git.read') && { to: `${b}/git`, label: 'Git', icon: GitBranch },
         s.can('server.users.read') && { to: `${b}/users`, label: t('People'), icon: Users },
         s.can('server.activity.read') && { to: `${b}/activity`, label: t('Activity'), icon: Activity },
         { to: `${b}/settings`, label: t('Settings'), icon: Settings },
@@ -371,50 +369,94 @@ export function useNav() {
   const path = useRouterState({ select: (s) => s.location.pathname })
   const [global, admin, server] = [useGlobalNav(), useAdminNav(), useServerNav()]
   const s = currentServer.use()
-  if (path.startsWith('/admin'))
-    return { back: { to: '/', label: t('Servers') }, title: t('Administration'), groups: admin, path }
-  if (/^\/servers\/(?!new)/.test(path) && s)
-    return {
-      back: { to: s.relation === 'admin' ? '/admin/servers' : '/', label: t('Servers') },
-      title: s.name,
-      groups: server,
-      path,
-    }
-  if (path.startsWith('/account'))
-    return { back: { to: '/', label: t('Servers') }, title: t('Account'), groups: accountNav(), path }
-  return { back: null, title: null, groups: global, path }
+  const on = /^\/servers\/(?!new)/.test(path) && s
+  return {
+    back: on && s.relation === 'admin' ? { to: '/admin/servers', label: t('Servers') } : null,
+    title: on ? s.name : null,
+    groups: [...global, ...(on ? server : []), ...admin],
+    path,
+  }
 }
 const isActive = (e: Entry, path: string) =>
   e.exact ? path === e.to : path === e.to || path.startsWith(`${e.to}/`)
-function NavList({ groups, path, onPick }: { groups: Group[]; path: string; onPick?: () => void }) {
-  return groups.map((g, n) => (
-    <div key={g.label ?? n} className="grid gap-px">
-      {g.label && <p className="px-2 pt-4 pb-1 text-xs text-dim">{g.label}</p>}
-      {g.items.map((e) => (
-        <Link
-          key={e.to}
-          to={e.to}
-          activeOptions={{ exact: true }}
-          {...(onPick ? { onClick: onPick } : {})}
-          aria-current={isActive(e, path) ? 'page' : undefined}
-          className="flex min-h-8 items-center gap-2.5 rounded-md px-2 text-dim transition-colors duration-100 hover:bg-raise hover:text-ink aria-[current=page]:bg-raise aria-[current=page]:font-medium aria-[current=page]:text-ink pointer-coarse:min-h-11"
-        >
-          <e.icon aria-hidden className="size-4 flex-none" />
-          <span className="min-w-0 flex-1 truncate">{e.label}</span>
-          {!!e.badge && <span className="text-xs">{e.badge}</span>}
-        </Link>
-      ))}
-    </div>
-  ))
+const linkClass =
+  'flex min-h-9 items-center gap-3 rounded-lg px-3 text-dim transition-colors duration-100 hover:bg-raise/60 hover:text-ink aria-[current=page]:bg-raise aria-[current=page]:font-medium aria-[current=page]:text-ink pointer-coarse:min-h-11'
+function NavLink({ e, path, onPick }: { e: Entry; path: string; onPick?: (() => void) | undefined }) {
+  const settings = e.to.endsWith('/settings') && path === e.to.replace(/settings$/, 'git')
+  return (
+    <Link
+      to={e.to}
+      activeOptions={{ exact: true }}
+      {...(onPick ? { onClick: onPick } : {})}
+      aria-current={isActive(e, path) || settings ? 'page' : undefined}
+      className={linkClass}
+    >
+      <e.icon aria-hidden className="size-[18px] flex-none" strokeWidth={1.75} />
+      <span className="min-w-0 flex-1 truncate">{e.label}</span>
+      {!!e.badge && <span className="text-xs">{e.badge}</span>}
+    </Link>
+  )
 }
+/** Remembers in this browser whether a part of the sidebar is folded. */
+function useFold(name: string | undefined, start: boolean): [boolean, () => void] {
+  const k = `airlink.fold.${name}`
+  const [open, setOpen] = useState(() => (localStorage.getItem(k) ?? (start ? '1' : '0')) === '1')
+  return [
+    open,
+    () => {
+      localStorage.setItem(k, open ? '0' : '1')
+      setOpen(!open)
+    },
+  ]
+}
+function NavGroup({ g, path, onPick }: { g: Group; path: string; onPick?: (() => void) | undefined }) {
+  const [open, flip] = useFold(g.fold, true)
+  const [more, flipMore] = useFold(`${g.fold}.more`, false)
+  const inMore = !!g.more?.some((e) => isActive(e, path))
+  const title = 'px-3 pt-5 pb-1.5 text-xs font-semibold tracking-wide text-dim uppercase'
+  return (
+    <div className="grid gap-0.5">
+      {g.fold ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={flip}
+          className={clsx(title, 'flex items-center text-start hover:text-ink')}
+        >
+          <span className="flex-1">{g.label}</span>
+          <ChevronDown aria-hidden className={clsx('size-4 transition-transform', !open && '-rotate-90')} />
+        </button>
+      ) : (
+        g.label && <p className={clsx(title, 'truncate')}>{g.label}</p>
+      )}
+      {open && g.items.map((e) => <NavLink key={e.to} e={e} path={path} onPick={onPick} />)}
+      {open && !!g.more?.length && (
+        <>
+          {(more || inMore) && g.more.map((e) => <NavLink key={e.to} e={e} path={path} onPick={onPick} />)}
+          {!inMore && (
+            <button type="button" aria-expanded={more} onClick={flipMore} className={linkClass}>
+              <ChevronDown
+                aria-hidden
+                className={clsx('size-[18px] flex-none transition-transform', more && 'rotate-180')}
+              />
+              {more ? t('Show less') : t('Show all')}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+const NavList = ({ groups, path, onPick }: { groups: Group[]; path: string; onPick?: () => void }) =>
+  groups.map((g, n) => <NavGroup key={g.fold ?? g.label ?? n} g={g} path={path} onPick={onPick} />)
 export function Brand() {
   const look = useLook()
   return (
-    <Link to="/" className="flex min-w-0 items-center gap-2 px-2 text-lg font-semibold">
+    <Link to="/" className="flex min-w-0 items-center gap-3 px-3 text-lg font-semibold">
       {look.branding.logoUrl ? (
         <img src={look.branding.logoUrl} alt="" className="h-6 max-w-32 object-contain" />
       ) : (
-        <Logo />
+        <Logo className="h-5" />
       )}
       <span className="truncate">{look.name}</span>
     </Link>
@@ -513,15 +555,13 @@ function AccountMenu() {
       trigger={
         <button
           type="button"
-          className="flex min-h-9 w-full items-center gap-2 rounded-md px-2 text-start hover:bg-raise"
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-start hover:bg-raise"
         >
-          <span
-            aria-hidden
-            className="grid size-6 flex-none place-items-center rounded-full bg-raise text-xs font-medium uppercase"
-          >
-            {me.username.slice(0, 2)}
+          <Avatar id={me.id} className="size-9" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-medium">{me.username}</span>
+            {!prefs.blur && <span className="block truncate text-xs text-dim">{me.email}</span>}
           </span>
-          <span className="min-w-0 flex-1 truncate">{me.username}</span>
         </button>
       }
       items={[
@@ -540,11 +580,6 @@ function AccountMenu() {
           label: t('Privacy blur'),
           checked: prefs.blur,
           onClick: () => void savePrefs({ privacyBlur: !prefs.blur }),
-        },
-        {
-          label: t('Task list'),
-          checked: prefs.tray,
-          onClick: () => void savePrefs({ taskTray: !prefs.tray }),
         },
         { label: t('Keyboard shortcuts'), icon: <CircleHelp />, onClick: () => shortcutsOpen.set(true) },
         '-',
@@ -765,18 +800,19 @@ export function Shell() {
   const palette = paletteOpen.use()
   const [more, setMore] = useState(false)
   const layout = look.theme?.layout ?? {}
+  const here = nav.groups
+    .flatMap((g) => [...g.items, ...(g.more ?? [])])
+    .findLast((e) => isActive(e, nav.path))
+  const account = nav.path.startsWith('/account')
   const [TShell, TSide, TTop] = [part('Shell'), part('Sidebar'), part('Topbar')]
   const head = nav.back && (
-    <div className="mb-1 grid gap-0.5 border-b pb-2">
-      <Link
-        to={nav.back.to}
-        className="flex min-h-7 items-center gap-1 rounded-md px-1 text-sm text-dim hover:text-ink"
-      >
-        <ChevronLeft className="size-4 rtl:rotate-180" />
-        {nav.back.label}
-      </Link>
-      <p className="truncate px-2 font-medium">{nav.title}</p>
-    </div>
+    <Link
+      to={nav.back.to}
+      className="flex min-h-8 items-center gap-1 rounded-md px-2 text-sm text-dim hover:text-ink"
+    >
+      <ChevronLeft className="size-4 rtl:rotate-180" />
+      {nav.back.label}
+    </Link>
   )
   const tools = (
     <div className="flex items-center gap-1">
@@ -785,6 +821,7 @@ export function Shell() {
         icon={<Search className="size-4" />}
         onClick={() => paletteOpen.set(true)}
       />
+      <TaskButton />
       <Bell_ />
     </div>
   )
@@ -802,26 +839,15 @@ export function Shell() {
   ) : (
     <nav
       aria-label={t('Main navigation')}
-      className="sticky top-0 flex h-dvh flex-col gap-2 border-e bg-side p-3 max-md:hidden"
+      className="sticky top-0 flex h-dvh flex-col border-e bg-side max-md:hidden"
     >
-      <div className="flex items-center justify-between pb-1">
+      <div className="flex h-(--topbar) flex-none items-center px-2">
         <Brand />
-        <Bell_ />
       </div>
-      <button
-        type="button"
-        onClick={() => paletteOpen.set(true)}
-        className="flex min-h-8 items-center gap-2 rounded-md border px-2 text-dim hover:border-ctl"
-      >
-        <Search className="size-4" />
-        <span className="flex-1 text-start">{t('Search')}</span>
-        <kbd className="font-mono text-xs">{/Mac/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K'}</kbd>
-      </button>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        {head}
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4 [scrollbar-width:thin]">
         <NavList groups={nav.groups} path={nav.path} />
       </div>
-      <div className="border-t pt-2">
+      <div className="border-t p-2">
         <AccountMenu />
       </div>
     </nav>
@@ -858,7 +884,25 @@ export function Shell() {
         <AccountMenu />
       </div>
     </header>
-  ) : null
+  ) : (
+    <header className="sticky top-0 z-20 flex h-(--topbar) items-center gap-3 border-b bg-bg/85 px-8 backdrop-blur-md max-md:hidden">
+      <p className="min-w-0 flex-1 truncate font-medium">
+        {nav.title && <span className="text-dim">{nav.title} / </span>}
+        {here?.label ?? look.name}
+      </p>
+      <button
+        type="button"
+        onClick={() => paletteOpen.set(true)}
+        className="flex h-9 w-64 items-center gap-2 rounded-md border border-edge bg-field px-3 text-dim hover:border-ctl"
+      >
+        <Search className="size-4" />
+        <span className="flex-1 truncate text-start">{t('Search')}</span>
+        <kbd className="font-mono text-xs">{/Mac/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K'}</kbd>
+      </button>
+      <TaskButton />
+      <Bell_ />
+    </header>
+  )
   const page = (
     <Suspense fallback={<Skeleton rows={6} />}>
       <Outlet />
@@ -887,11 +931,16 @@ export function Shell() {
               id="main"
               tabIndex={-1}
               className={clsx(
-                'w-full px-8 pt-6 pb-24 outline-none max-md:px-4 max-md:pt-4 max-md:pb-32',
-                layout.width === 'centered' ? 'mx-auto max-w-5xl' : 'max-w-[1360px]',
+                'w-full px-8 pt-7 pb-24 outline-none max-md:px-4 max-md:pt-4 max-md:pb-32',
+                layout.width === 'centered' ? 'mx-auto max-w-5xl' : '',
               )}
             >
               <Banners />
+              {account && (
+                <Tabs
+                  items={accountNav()[0]!.items.map((e) => ({ to: e.to, label: e.label, exact: true }))}
+                />
+              )}
               {page}
             </main>
           </div>
@@ -923,11 +972,6 @@ export function Shell() {
           <div>
             <NavList groups={nav.groups} path={nav.path} onPick={() => setMore(false)} />
           </div>
-          {nav.back && (
-            <div className="border-t pt-2">
-              <GlobalList onPick={() => setMore(false)} path={nav.path} />
-            </div>
-          )}
           <div className="border-t pt-2">
             <AccountMenu />
           </div>
@@ -939,12 +983,8 @@ export function Shell() {
         </Suspense>
       )}
       <Shortcuts />
-      <JobDialog />
       <TaskTray />
       <Elevate />
     </>
   )
 }
-const GlobalList = ({ onPick, path }: { onPick: () => void; path: string }) => (
-  <NavList groups={useGlobalNav()} path={path} onPick={onPick} />
-)

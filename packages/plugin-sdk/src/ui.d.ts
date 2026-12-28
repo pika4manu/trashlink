@@ -42,9 +42,18 @@ export const Field: (p: {
 }) => ReactNode
 export const Input: (p: ComponentProps<'input'>) => ReactNode
 export const Textarea: (p: ComponentProps<'textarea'>) => ReactNode
-export const Select: (
-  p: ComponentProps<'select'> & { options?: { value: string; label: string }[] },
-) => ReactNode
+export const Select: (p: {
+  value: string | number | undefined
+  onChange?: (e: { target: { value: string } }) => void
+  options?: { value: string; label: string }[]
+  /** <option> elements work too */
+  children?: ReactNode
+  disabled?: boolean
+  required?: boolean
+  id?: string
+  className?: string
+  'aria-label'?: string
+}) => ReactNode
 export const Toggle: (p: {
   checked: boolean
   onChange: (v: boolean) => void

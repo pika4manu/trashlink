@@ -156,7 +156,7 @@ setup_database() {
   # Somebody else may use the name already. Their database stays untouched.
   while [[ -n $(sql -c "select 1 from pg_roles where rolname = '$name' union select 1 from pg_database where datname = '$name'") ]]; do n=$((n + 1)); name="airlink_$n"; done
   password=$(openssl rand -hex 24)
-  sql <<<"create role $name login password '$password'; create database $name owner $name encoding 'UTF8' template template0;"
+  sql <<<"create role $name login createrole password '$password'; create database $name owner $name encoding 'UTF8' template template0;"
   sql -d "$name" -c "revoke all on schema public from public; grant all on schema public to $name; grant create on database $name to $name;" >/dev/null
   env_set DATABASE_URL "postgres://$name:$password@127.0.0.1:$port/$name"
   ok "Database $name in PostgreSQL $v"
@@ -386,8 +386,17 @@ newer() { # newer A B: is A a later version than B? Prereleases come before thei
 prune() { # keeps the running and the previous release
   local c=$1 v; for v in "$ROOT/$c"/*/; do v=$(basename "$v"); [[ $v == current || $v == "$2" || $v == "$3" ]] || rm -rf "${ROOT:?}/$c/$v"; done
 }
+# Each plugin gets a database login of its own, so the panel needs the right to create them.
+allow_plugin_roles() {
+  local url name port
+  url=$(sed -n 's/^DATABASE_URL=//p' "$ETC/panel.env" 2>/dev/null | tr -d "\"'"); [[ $url == *@127.0.0.1:* || $url == *@localhost:* ]] || return 0
+  name=${url#*://}; name=${name%%:*}; port=${url##*@}; port=${port#*:}; port=${port%%/*}
+  [[ $name =~ ^[a-z_][a-z0-9_]*$ && $port =~ ^[0-9]+$ ]] || return 0
+  (cd / && runuser -u postgres -- psql -p "$port" -qX -c "alter role \"$name\" createrole") >/dev/null 2>&1 || warn "Plugins with a database need this command as the database administrator: alter role $name createrole;"
+}
 update_panel() {
   local to=$1 from backup; from=$(current panel)
+  allow_plugin_roles
   step "Downloading panel $to"
   fetch panel "$to"
   step "Saving a backup"

@@ -1,7 +1,7 @@
 import { strToU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { decrypt, encrypt, hashPassword, verifyPassword } from '../src/core/crypto.ts'
-import { exportPtdl, importEgg } from '../src/core/egg.ts'
+import { exportEgg, importEgg } from '../src/core/egg.ts'
 import { isPublicAddress } from '../src/core/net.ts'
 import { editConfig, parseConfig } from '../src/mc/configs.ts'
 import { plain, readNbt, writeNbt } from '../src/mc/nbt.ts'
@@ -119,7 +119,7 @@ describe('eggs', () => {
     const s = importEgg(
       JSON.stringify({ ...base, meta: { version: 'PTDL_v2' }, docker_images: { 'Java 21': 'i:1' } }),
     ).spec
-    expect(importEgg(JSON.stringify(exportPtdl(s, null))).spec).toEqual(s)
+    expect(importEgg(JSON.stringify(exportEgg(s, null))).spec).toEqual(s)
   })
   it('refuses other documents', () => {
     expect(() => importEgg('{"a":1}')).toThrow()

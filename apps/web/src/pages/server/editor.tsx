@@ -42,10 +42,12 @@ const textOf = (x: Tab, s = x.state) => {
   return x.crlf ? v.replaceAll('\n', '\r\n') : v
 }
 export default function Editor({
+  full,
   path,
   onOpen,
   onClose,
 }: {
+  full?: boolean
   path: string
   onOpen: (p: string) => void
   onClose: () => void
@@ -221,15 +223,22 @@ export default function Editor({
   return (
     <section
       aria-label={t('Editor')}
-      className="flex h-[calc(100dvh-150px)] min-h-96 flex-col overflow-hidden rounded-lg border max-md:h-[calc(100dvh-210px)]"
+      className={clsx(
+        'flex flex-col overflow-hidden',
+        full
+          ? 'min-h-0 flex-1'
+          : 'h-[calc(100dvh-210px)] min-h-96 rounded-lg border max-md:h-[calc(100dvh-210px)]',
+      )}
     >
       <div className="flex items-center border-b bg-panel ps-1 pe-2 max-sm:flex-wrap">
-        <IconButton
-          size="sm"
-          label={t('Back to the files')}
-          icon={<ArrowLeft className="size-4 rtl:rotate-180" />}
-          onClick={onClose}
-        />
+        {!full && (
+          <IconButton
+            size="sm"
+            label={t('Back to the files')}
+            icon={<ArrowLeft className="size-4 rtl:rotate-180" />}
+            onClick={onClose}
+          />
+        )}
         <div role="tablist" aria-label={t('Open files')} className="flex min-w-0 flex-1 overflow-x-auto">
           {mem.tabs.map((x) => (
             <span

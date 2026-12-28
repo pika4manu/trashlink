@@ -552,3 +552,12 @@ export const descriptors = [
   'META-INF/neoforge.mods.toml',
   'META-INF/mods.toml',
 ]
+
+/** Names and logos of the plugins that Airlink suggests. */
+export const logos = (ids: string[]) =>
+  cached(`logos:${ids.join()}`, async () => {
+    const l = await getJson(`${M}/projects?ids=${encodeURIComponent(JSON.stringify(ids))}`)
+    return Object.fromEntries(
+      (l as any[]).map((p) => [p.slug, { name: String(p.title), icon: (p.icon_url as string) ?? null }]),
+    )
+  })

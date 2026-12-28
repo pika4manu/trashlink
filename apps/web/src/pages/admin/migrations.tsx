@@ -68,7 +68,7 @@ export default function Migrations() {
     await refresh('/admin/migrations')
   })
   return (
-    <div className="max-w-4xl">
+    <div>
       <PageHeader
         title={t('Move from another panel')}
         description={t(
@@ -391,7 +391,7 @@ export function MigrationPage() {
       })
     | null
   return (
-    <div className="grid max-w-5xl gap-5">
+    <div className="grid gap-5">
       <PageHeader
         title={m.name}
         description={kinds[m.kind]}

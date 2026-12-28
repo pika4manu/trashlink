@@ -753,7 +753,8 @@ export default function servers(app: FastifyInstance) {
   const route = router(app, '/servers', 'Servers')
   const adm = router(app, '/admin/servers', 'Servers')
   const listQuery = pageQuery.extend({
-    scope: z.enum(['mine', 'all']).default('mine'),
+    /** `others`: servers of other people that you may open because of a role or a ticket. */
+    scope: z.enum(['mine', 'all', 'others']).default('mine'),
     status: z.string().optional(),
     nodeId: z.uuid().optional(),
     ownerId: z.uuid().optional(),
@@ -768,7 +769,27 @@ export default function servers(app: FastifyInstance) {
     query: listQuery,
     response: page(summary),
     handler: async ({ actor, query: q }) => {
-      let b = baseQuery().where(serverScope(actor, q.scope === 'mine') as any)
+      let b = baseQuery()
+      if (q.scope === 'others')
+        b = b
+          .where((e) => e.not(serverScope(actor, true)(e as any) as any))
+          .where((e) =>
+            e.or([
+              serverScope(actor, false)(e as any) as any,
+              ...(canAdmin(actor, 'admin.tickets.read')
+                ? [
+                    e.exists(
+                      e
+                        .selectFrom('support_grants as g')
+                        .select('g.id')
+                        .whereRef('g.server_id', '=', 'servers.id')
+                        .where('g.expires_at', '>', new Date()),
+                    ),
+                  ]
+                : []),
+            ]),
+          )
+      else b = b.where(serverScope(actor, q.scope === 'mine') as any)
       if (q.search)
         b = b.where((e) =>
           e.or([

@@ -50,6 +50,15 @@ export class ApiError extends Error {
 export const elevation = { ask: async (): Promise<boolean> => false }
 export const session = { expired: () => {} }
 
+/** Requests that only calculate something. Everything else changes data, so the open page is loaded again. */
+const quiet = /\/(preview|plan|check|read|typing|report|elevate|download-link|content|chunks?|resize|input)$/
+let later: ReturnType<typeof setTimeout> | undefined
+/** Loads everything visible again, at most once per moment. */
+export function freshen(ms = 250) {
+  clearTimeout(later)
+  later = setTimeout(() => void client.invalidateQueries(), ms)
+}
+
 export interface RawInit {
   method?: string
   query?: Record<string, unknown> | undefined
@@ -85,7 +94,8 @@ export async function raw<T = any>(path: string, init: RawInit = {}): Promise<T>
       if ((e as Error).name === 'AbortError') throw e
       throw new ApiError(0, 'offline')
     }
-    if (r.ok)
+    if (r.ok) {
+      if (init.method && init.method !== 'GET' && !quiet.test(path)) freshen()
       return (
         init.as === 'response'
           ? r
@@ -95,6 +105,7 @@ export async function raw<T = any>(path: string, init: RawInit = {}): Promise<T>
               ? undefined
               : await r.json()
       ) as T
+    }
     const p = await r.json().catch(() => null)
     const e = new ApiError(
       r.status,

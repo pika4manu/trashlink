@@ -82,11 +82,12 @@ export async function checkReleases() {
   const r = await Promise.allSettled([latestRelease('stable'), latestRelease('beta')])
   const v = (i: number) =>
     r[i]!.status === 'fulfilled' ? (r[i] as PromiseFulfilledResult<Channel | null>).value : null
+  const bad = r.find((x) => x.status === 'rejected')
   known = {
     at: new Date(),
     stable: v(0),
     beta: v(1),
-    error: r[0]!.status === 'rejected' ? String((r[0] as PromiseRejectedResult).reason?.message) : null,
+    error: bad ? String(bad.reason?.message) : null,
   }
   return known
 }

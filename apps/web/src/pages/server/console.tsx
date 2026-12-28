@@ -7,6 +7,7 @@ import {
   Download,
   Ellipsis,
   Pause,
+  PictureInPicture2,
   Play,
   Search,
   Send,
@@ -17,6 +18,7 @@ import {
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Slot } from '../../app/plugins.tsx'
 import { isOn } from '../../app/servers.tsx'
+import { canPop, popConsole } from '../../app/windows.tsx'
 import { api, type Result, raw, refresh, useApi } from '../../lib/api.ts'
 import { suggest, treeFor } from '../../lib/commands.ts'
 import { ConsoleSocket, type Line, type Link as State, type Stats } from '../../lib/console.ts'
@@ -57,7 +59,7 @@ const saved = (id: string): string[] => {
   }
 }
 
-export default function Console() {
+export default function Console({ full }: { full?: boolean }) {
   const s = useServer()
   const term = useRef<TerminalHandle | null>(null)
   const buffer = useRef<Line[]>([])
@@ -130,8 +132,8 @@ export default function Console() {
     ],
     [
       t('Network'),
-      on && stats ? `${bytes(stats.netRx + stats.netTx)}/s` : '–',
-      on && stats ? `↓ ${bytes(stats.netRx)} ↑ ${bytes(stats.netTx)}` : '',
+      on && stats ? `↓ ${bytes(stats.netRx)}` : '–',
+      on && stats ? `↑ ${bytes(stats.netTx)}` : '',
       past.map((p) => p.netRx + p.netTx),
     ],
     stats?.players !== null && stats?.players !== undefined && on
@@ -147,7 +149,7 @@ export default function Console() {
   if (!read) return <Note kind="warn">{codeText('forbidden')}</Note>
   const set = (p: Partial<View>) => setView({ ...view, ...p })
   return (
-    <div className="grid gap-4">
+    <div className={full ? 'flex min-h-0 flex-1 flex-col' : 'grid gap-4'}>
       {cause && (
         <Note
           kind="bad"
@@ -171,22 +173,29 @@ export default function Console() {
           {t(cause.help, cause.params)}
         </Note>
       )}
-      <div className="grid grid-cols-5 gap-x-6 border-y py-3 max-lg:grid-cols-3 max-sm:grid-cols-2 max-sm:gap-y-3">
-        {tiles.map(([label, value, sub, data, max]) => (
-          <div key={label} className="min-w-0">
-            <p className="text-sm text-dim">{label}</p>
-            <p className="truncate text-lg font-semibold">
-              {value} <span className="text-sm font-normal text-dim">{sub}</span>
-            </p>
-            <Suspense fallback={<div className="h-9" />}>
-              <Spark data={on ? data : []} {...(max ? { max } : {})} />
-            </Suspense>
-          </div>
-        ))}
-      </div>
+      {!full && (
+        <div className="grid grid-cols-5 gap-3 max-lg:grid-cols-3 max-sm:grid-cols-2">
+          {tiles.map(([label, value, sub, data, max]) => (
+            <div key={label} className="panel min-w-0 px-4 py-3">
+              <p className="text-sm text-dim">{label}</p>
+              <p className="truncate text-lg font-semibold">
+                {value} <span className="text-sm font-normal text-dim">{sub}</span>
+              </p>
+              <Suspense fallback={<div className="h-9" />}>
+                <Spark data={on ? data : []} {...(max ? { max } : {})} />
+              </Suspense>
+            </div>
+          ))}
+        </div>
+      )}
       <section
         aria-label={t('Console')}
-        className="flex h-[clamp(340px,calc(100dvh-330px),900px)] flex-col overflow-hidden rounded-lg border bg-term max-md:h-[calc(100dvh-250px)]"
+        className={clsx(
+          'flex flex-col overflow-hidden bg-term',
+          full
+            ? 'min-h-0 flex-1'
+            : 'h-[clamp(340px,calc(100dvh-380px),1000px)] rounded-lg border max-md:h-[calc(100dvh-250px)]',
+        )}
       >
         <div className="flex min-h-10 items-center gap-1 border-b bg-panel px-2">
           <span className="me-auto truncate px-1 text-sm text-dim">
@@ -262,6 +271,17 @@ export default function Console() {
             icon={view.paused ? <Play className="size-4" /> : <Pause className="size-4" />}
             onClick={() => set({ paused: !view.paused })}
           />
+          {canPop && !full && (
+            <IconButton
+              size="sm"
+              label={t('Open in its own window')}
+              icon={<PictureInPicture2 className="size-4" />}
+              onClick={() => {
+                if (!popConsole(s.shortId))
+                  toast(t('The browser blocked the window. Allow pop-ups for this page.'), { bad: true })
+              }}
+            />
+          )}
           <Menu
             trigger={
               <button
@@ -350,8 +370,8 @@ export default function Console() {
         </div>
         {s.can('server.console.send') && <Command on={on} send={(x) => socket.current?.send(x) ?? false} />}
       </section>
-      <History />
-      <Slot name="server.overview" server={s} />
+      {!full && <History />}
+      {!full && <Slot name="server.overview" server={s} />}
       {share && <Share onClose={() => setShare(false)} />}
     </div>
   )

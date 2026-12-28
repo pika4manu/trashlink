@@ -52,8 +52,12 @@ const per = <T>(make: (s: Server) => T) => {
 get('/servers', (c) => {
   const q = c.q
   const word = (q.get('q') ?? q.get('search') ?? '').toLowerCase()
-  const l = visible(['all', 'admin'].includes(q.get('scope') ?? '') || q.get('all') === 'true').filter(
+  const others = q.get('scope') === 'others'
+  const l = visible(
+    ['all', 'admin', 'others'].includes(q.get('scope') ?? '') || q.get('all') === 'true',
+  ).filter(
     (s) =>
+      (!others || s.relation === 'admin') &&
       (!word ||
         `${s.name} ${s.shortId} ${s.owner.username} ${s.address?.port}`.toLowerCase().includes(word)) &&
       (!q.get('status') || s.status === q.get('status')) &&
@@ -96,6 +100,10 @@ on(`PATCH ${S}/prefs`, (c) => {
   const s = at(c)
   s.prefs = { ...(s.prefs as object), ...c.b }
   return s.prefs
+})
+on(`POST ${S}/viewed`, (c) => {
+  const s = at(c)
+  s.prefs = { ...(s.prefs as object), viewedAt: ago(0) }
 })
 on(`POST ${S}/reinstall`, (c) => {
   const s = at(c)

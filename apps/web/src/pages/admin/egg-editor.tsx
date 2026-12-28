@@ -145,10 +145,6 @@ function Editor({ d }: { d: Doc }) {
             <Menu
               items={[
                 { label: t('Export'), href: `/api/v1/admin/images/${d.id}/export` },
-                {
-                  label: t('Export for Pterodactyl'),
-                  href: `/api/v1/admin/images/${d.id}/export?format=ptdl`,
-                },
                 d.servers.length > 0 && { label: t('Servers and versions'), onClick: () => setApply(true) },
               ]}
             />

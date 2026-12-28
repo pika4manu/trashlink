@@ -18,6 +18,8 @@ const prefs = z.object({
   icon: z.string().max(200),
   background: z.string().max(200),
   position: z.number().int(),
+  /** When you last opened this server. */
+  viewedAt: iso.nullable(),
 })
 const none: z.output<typeof prefs> = {
   favorite: false,
@@ -26,6 +28,7 @@ const none: z.output<typeof prefs> = {
   icon: '',
   background: '',
   position: 0,
+  viewedAt: null,
 }
 const toPrefs = (r: any) => ({
   favorite: r.favorite,
@@ -34,6 +37,7 @@ const toPrefs = (r: any) => ({
   icon: r.icon,
   background: r.background,
   position: r.position,
+  viewedAt: r.viewed_at,
 })
 setPrefsLoader(async (userId, ids) =>
   ids.length
@@ -140,7 +144,7 @@ export default function dashboard(app: FastifyInstance) {
   srv('PATCH /prefs', {
     summary: 'Your own view of a server: favourite, folder, tags, icon',
     policy: { server: true },
-    body: prefs.partial(),
+    body: prefs.omit({ viewedAt: true }).partial(),
     response: prefs,
     handler: async ({ actor, access, body }) => {
       if (
@@ -174,6 +178,18 @@ export default function dashboard(app: FastifyInstance) {
         .onConflict((c) => c.columns(['user_id', 'server_id']).doUpdateSet(v))
         .execute()
       return p
+    },
+  })
+  srv('POST /viewed', {
+    summary: 'Remember that you opened this server',
+    policy: { server: true },
+    handler: async ({ actor, access }) => {
+      const v = { viewed_at: new Date() }
+      await db
+        .insertInto('server_prefs')
+        .values({ user_id: actor.userId, server_id: access.server.id, ...v })
+        .onConflict((c) => c.columns(['user_id', 'server_id']).doUpdateSet(v))
+        .execute()
     },
   })
   // ── Saved commands and shared logs ──────────────────────────────────────

@@ -1,7 +1,9 @@
 import { Link, useNavigate } from '@tanstack/react-router'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { ContinueWith } from '../app/brands.tsx'
 import { passkeysPossible, signWithPasskey } from '../app/passkey.ts'
 import { signedIn, useConfig, useLook, useMaybeMe } from '../app/session.tsx'
+import picture from '../assets/login.webp'
 import { api, useApi } from '../lib/api.ts'
 import { getLocale, languages, setLocale, t } from '../lib/i18n.ts'
 import { place } from '../lib/place.ts'
@@ -39,13 +41,13 @@ function Frame({ title, hint, children }: { title: string; hint?: ReactNode; chi
     imprint: t('Legal notice'),
   }).filter(([k]) => look.legal[k])
   return (
-    <div className="grid min-h-dvh md:grid-cols-[minmax(340px,460px)_1fr]">
-      <main className="flex flex-col border-e bg-side px-10 py-8 max-sm:px-5">
+    <div className="grid min-h-dvh md:grid-cols-[minmax(360px,520px)_1fr]">
+      <main className="flex flex-col bg-side px-12 py-8 max-sm:px-5">
         <p className="flex items-center gap-2 text-lg font-semibold">
           {look.branding.logoUrl ? <img src={look.branding.logoUrl} alt="" className="h-7" /> : <Logo />}
           {look.name}
         </p>
-        <div className="my-auto grid gap-5 py-10">
+        <div className="mx-auto my-auto grid w-full max-w-sm gap-6 py-10">
           <div>
             <h1>{title}</h1>
             {hint && <p className="mt-1 text-dim">{hint}</p>}
@@ -77,34 +79,11 @@ function Frame({ title, hint, children }: { title: string; hint?: ReactNode; chi
       </main>
       <div
         aria-hidden
-        className="relative overflow-hidden max-md:hidden"
-        style={
-          look.branding.loginBackground
-            ? { background: `center / cover url(${JSON.stringify(look.branding.loginBackground)})` }
-            : undefined
-        }
-      >
-        {!look.branding.loginBackground && (
-          <svg
-            className="absolute inset-0 size-full text-line"
-            preserveAspectRatio="xMidYMid slice"
-            viewBox="0 0 800 800"
-          >
-            {/* The plane of the logo and its way through the air */}
-            {Array.from({ length: 13 }, (_, i) => (
-              <path
-                key={i}
-                transform={`translate(${66 - i * 24} ${190 + i * 9.4}) scale(4.9)`}
-                d="M47.6 7.8 57.8 2.5l45.4 20.1 18-7.1c6-2.2 11-.8 15 3.1 4.4 3.8 3.1 6.6-.5 7.9L83.1 46.9 48 51.1c-2.3 0-4-.6-6.2-2.1L23.1 35l14.4-6L54 38.8l22.9-8.2z"
-                fill="none"
-                stroke="currentColor"
-                vectorEffect="non-scaling-stroke"
-                opacity={1 - i * 0.075}
-              />
-            ))}
-          </svg>
-        )}
-      </div>
+        className="bg-cover bg-center max-md:hidden"
+        style={{
+          backgroundImage: `url(${JSON.stringify(look.branding.loginBackground || picture)})`,
+        }}
+      />
     </div>
   )
 }
@@ -281,9 +260,12 @@ export function Login() {
             </Button>
           )}
           {cfg.providers.map((p) => (
-            <a key={p.slug} href={`/api/v1/auth/oidc/${p.slug}/start`} className={buttonClass()}>
-              {t('Continue with {name}', { name: p.name })}
-            </a>
+            <ContinueWith
+              key={p.slug}
+              kind={p.kind}
+              name={p.name}
+              href={`/api/v1/auth/oidc/${p.slug}/start`}
+            />
           ))}
         </div>
       )}

@@ -208,17 +208,18 @@ const brief = (v: unknown): string =>
         : String(v)
 export function Changes({ value }: { value: unknown }) {
   const l = Object.entries((value ?? {}) as Record<string, unknown>).filter(
-    ([, v]) => v !== null && v !== '' && !(Array.isArray(v) && !v.length),
+    ([k, v]) => k !== 'log' && !/Id$/.test(k) && v !== null && v !== '' && !(Array.isArray(v) && !v.length),
   )
-  if (!l.length) return null
+  const log = (value as { log?: unknown } | null)?.log
+  if (!l.length && !log) return null
   return (
-    <dl className="grid min-w-0 grid-cols-1 gap-0.5 font-mono text-xs text-dim">
+    <dl className="grid min-w-0 grid-cols-1 gap-0.5 text-sm text-dim">
       {l.slice(0, 12).map(([k, v]) => {
         const d = v as { from?: unknown; to?: unknown } | null
         const diff = d && typeof d === 'object' && 'to' in d
         return (
           <div key={k} className="flex gap-2">
-            <dt>{k}</dt>
+            <dt className="flex-none">{keyName(k)}</dt>
             <dd className="min-w-0 truncate text-ink" title={brief(v).slice(0, 2000)}>
               {diff ? (
                 <>
@@ -236,9 +237,36 @@ export function Changes({ value }: { value: unknown }) {
           </div>
         )
       })}
+      {Array.isArray(log) && log.length > 0 && (
+        <details>
+          <summary>{t('Last lines of the console')}</summary>
+          <pre className="mt-1 max-h-48 overflow-auto rounded-md border bg-term p-2 font-mono text-xs whitespace-pre-wrap">
+            {log.join('\n')}
+          </pre>
+        </details>
+      )}
     </dl>
   )
 }
+const keys: Record<string, string> = {
+  exitCode: msg('Exit code'),
+  reason: msg('Reason'),
+  oom: msg('Out of memory'),
+  seconds: msg('Ran for (seconds)'),
+  path: msg('File'),
+  size: msg('Size'),
+  name: msg('Name'),
+  image: msg('Egg'),
+  files: msg('Files'),
+  player: msg('Player'),
+}
+const keyName = (k: string) =>
+  keys[k]
+    ? t(keys[k]!)
+    : k
+        .replaceAll(/([a-z])([A-Z])/g, '$1 $2')
+        .toLowerCase()
+        .replace(/^./, (c) => c.toUpperCase())
 const filters: [string, string][] = [
   ['server.power', msg('Power')],
   ['server.console', msg('Console')],

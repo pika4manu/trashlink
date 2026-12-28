@@ -2,6 +2,20 @@
 
 This project follows [semantic versioning](https://semver.org). The newest release is on top.
 
+## [1.0.0-beta.3]
+
+- **New look:** cleaner sidebar, header, dialogs and sign-in page, profile pictures, pictures change with a click
+- **Tasks:** only in the task manager, and results appear without a reload
+- **Dashboard:** sorting by last viewed, servers of others for administrators and support
+- **Players:** cards with heads, items as in the game, live inventory that can be changed, all actions in one place
+- **Worlds:** cards with a picture, download, creation with a visual choice, world settings and a live map
+- **Setups:** complete servers with world, plugins, ranks and settings. Bedrock, voice chat, ranks and other versions with a form
+- **Plugins and mods:** logos, automatic updates, a store for resource packs
+- **Console and editor:** in windows of their own
+- **Support:** tickets list the rights that were given and open the server, and attached files are checked for malware
+- **Eggs:** exported in the Airlink format only
+- **Fixed:** check for updates, plugins that need a newer Java, Geyser with the new connection method of Bedrock
+
 ## [1.0.0-beta.2]
 
 First version of Airlink V2, written from scratch: a panel in TypeScript and a daemon in Rust.

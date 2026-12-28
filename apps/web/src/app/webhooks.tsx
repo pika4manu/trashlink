@@ -112,7 +112,7 @@ export function Webhooks({ server }: { server?: string }) {
     </Load>
   )
   return (
-    <div className={server ? undefined : 'max-w-5xl'}>
+    <div>
       {server ? (
         <Panel flush title={t('Webhooks')} description={text} actions={add}>
           {list}

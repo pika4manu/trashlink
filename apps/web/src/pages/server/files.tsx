@@ -31,6 +31,7 @@ import { showJob } from '../../app/jobs.tsx'
 import { Slot } from '../../app/plugins.tsx'
 import { SftpInfo } from '../../app/sftp.tsx'
 import { dropped, pickFiles, upload } from '../../app/uploads.tsx'
+import { popEditor } from '../../app/windows.tsx'
 import { ApiError, api } from '../../lib/api.ts'
 import {
   canExtract,
@@ -182,7 +183,12 @@ export default function Files() {
     const p = join(path, e.name)
     if (e.kind === 'dir') return open(p)
     if (e.protected) return toast(t('This file is protected by an administrator.'), { bad: true })
-    open(path, p)
+    show(p)
+  }
+  /** Text opens in a window of its own where the device has windows. */
+  const show = (p: string) => {
+    const text = kindOf(p) === 'text' || p.endsWith('?text')
+    if (!text || !popEditor(s.shortId, p.replace(/\?text$/, ''))) open(parent(p.replace(/\?text$/, '')), p)
   }
   const remove = (l: string[]) =>
     act(async () => {
@@ -296,7 +302,7 @@ export default function Files() {
         one.kind !== 'dir' &&
         kindOf(one.name) !== 'text' && {
           label: t('Open as text'),
-          onClick: () => open(path, `${join(path, one.name)}?text`),
+          onClick: () => show(`${join(path, one.name)}?text`),
         },
       {
         label: t('Download'),
@@ -519,11 +525,6 @@ export default function Files() {
             items={[
               { label: t('File'), icon: <FilePlus />, onClick: () => setAsk({ kind: 'file' }) },
               { label: t('Folder'), icon: <FolderPlus />, onClick: () => setAsk({ kind: 'folder' }) },
-              {
-                label: t('Download from an address'),
-                icon: <Globe />,
-                onClick: () => setAsk({ kind: 'fetch' }),
-              },
             ]}
           />
         )}
@@ -537,6 +538,11 @@ export default function Files() {
             items={[
               { label: t('Files'), icon: <File />, onClick: () => void add(false).catch(toastError) },
               { label: t('Folder'), icon: <Folder />, onClick: () => void add(true).catch(toastError) },
+              {
+                label: t('Download from an address'),
+                icon: <Globe />,
+                onClick: () => setAsk({ kind: 'fetch' }),
+              },
             ]}
           />
         )}
@@ -646,7 +652,7 @@ export default function Files() {
                   <button
                     type="button"
                     className="flex w-full items-center gap-3 px-4 py-2 text-start hover:bg-raise"
-                    onClick={() => (m.kind === 'dir' ? open(m.path) : open(parent(m.path), m.path))}
+                    onClick={() => (m.kind === 'dir' ? open(m.path) : show(m.path))}
                   >
                     <Icon e={m} />
                     <span className="min-w-0 flex-1">

@@ -1,19 +1,16 @@
-import { ExternalLink, Package, Pin, Search, Trash2 } from 'lucide-react'
+import { ExternalLink, Pin, Search, Trash2 } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
-import { ServerPicker } from '../../app/inputs.tsx'
 import { showJob } from '../../app/jobs.tsx'
 import { Markdown } from '../../app/markdown.tsx'
 import { api, refresh, useApi } from '../../lib/api.ts'
-import { ago, bytes, duration, number } from '../../lib/format.ts'
+import { ago, bytes, number } from '../../lib/format.ts'
 import { msg, t } from '../../lib/i18n.ts'
-import { refreshSoon, useLive } from '../../lib/live.ts'
 import {
   Badge,
   Button,
   Checkbox,
   clsx,
   confirm,
-  Definition,
   Dialog,
   EmptyState,
   Field,
@@ -23,10 +20,8 @@ import {
   Menu,
   Note,
   PageHeader,
-  Panel,
   Segmented,
   Select,
-  Sensitive,
   Skeleton,
   Tag,
   Toggle,
@@ -35,6 +30,8 @@ import {
   useDebounced,
 } from '../../ui/core.tsx'
 import { at, useServer } from './context.tsx'
+import { Framed } from './items.tsx'
+import { Setups } from './setups.tsx'
 
 const mc = '/servers/{serverId}/minecraft'
 export const useMc = () => {
@@ -79,424 +76,7 @@ export function Tool({
     )
   return <Load q={q}>{d && children(d.info)}</Load>
 }
-const Icon = ({ src, className }: { src?: string | null | undefined; className?: string }) =>
-  src ? (
-    <img
-      src={src}
-      alt=""
-      loading="lazy"
-      referrerPolicy="no-referrer"
-      className={clsx('flex-none rounded-md bg-raise object-cover', className ?? 'size-10')}
-    />
-  ) : (
-    <span
-      className={clsx(
-        'grid flex-none place-items-center rounded-md bg-raise text-dim',
-        className ?? 'size-10',
-      )}
-    >
-      <Package className="size-5" />
-    </span>
-  )
-
-// ── Players ───────────────────────────────────────────────────────────────────
-interface Player {
-  uuid: string
-  name: string
-  online: boolean
-  whitelisted?: boolean
-  op?: number
-  banned?: { reason?: string; expires?: string }
-}
-export function Players() {
-  return (
-    <Tool name="players" title={t('Players')}>
-      {() => <PlayerList />}
-    </Tool>
-  )
-}
-function PlayerList() {
-  const s = useServer()
-  const q = useApi('/servers/{serverId}/minecraft/players', at(s), { refetchInterval: 30_000 })
-  const [tab, setTab] = useState<'all' | 'online' | 'whitelist' | 'ops' | 'bans'>('all')
-  const [find, setFind] = useState('')
-  const [open, setOpen] = useState<Player | null>(null)
-  const [ask, setAsk] = useState<{ action: 'ban' | 'kick' | 'message' | 'ban-ip'; player?: string } | null>(
-    null,
-  )
-  const [add, setAdd] = useState(false)
-  useLive(`server:${s.id}`, (e) => {
-    if (e.type === 'player' || e.type === 'state') refreshSoon(`${mc}/players`)
-  })
-  const act = useAction(async (action: string, player?: string, more: object = {}) => {
-    const r = await api.post('/servers/{serverId}/minecraft/players/action', {
-      ...at(s),
-      body: { action, ...(player ? { player } : {}), ...more } as any,
-    })
-    toast(r.message || t('Done.'))
-    await refresh(`${mc}/players`)
-  })
-  const d = q.data
-  const all = (d?.players ?? []) as unknown as Player[]
-  const lists = {
-    all,
-    online: all.filter((p) => p.online),
-    whitelist: all.filter((p) => p.whitelisted),
-    ops: all.filter((p) => p.op),
-    bans: all.filter((p) => p.banned),
-  }
-  const l = lists[tab].filter((p) => p.name.toLowerCase().includes(find.toLowerCase()))
-  const manage = s.can('server.players.manage')
-  return (
-    <>
-      <PageHeader
-        title={t('Players')}
-        description={
-          d && s.status === 'running'
-            ? t('{online} of {max} online', { online: d.online.length, max: d.max ?? '?' })
-            : t('The server is not running. Changes apply when it starts.')
-        }
-        actions={
-          manage && (
-            <Button variant="primary" onClick={() => setAdd(true)}>
-              {t('Add player')}
-            </Button>
-          )
-        }
-      />
-      <div className="mb-3 flex flex-wrap items-center gap-3">
-        <Segmented
-          label={t('List')}
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: 'all', label: t('All') },
-            { value: 'online', label: `${t('Online')} ${lists.online.length}` },
-            { value: 'whitelist', label: `${t('Whitelist')} ${lists.whitelist.length}` },
-            { value: 'ops', label: `${t('Operators')} ${lists.ops.length}` },
-            { value: 'bans', label: `${t('Bans')} ${lists.bans.length + (d?.bannedIps.length ?? 0)}` },
-          ]}
-        />
-        <Input
-          type="search"
-          className="w-56! max-sm:w-full!"
-          aria-label={t('Search players')}
-          placeholder={t('Search players')}
-          value={find}
-          onChange={(e) => setFind(e.target.value)}
-        />
-      </div>
-      {tab === 'whitelist' && d && (
-        <div className="mb-3">
-          <Toggle
-            label={t('Only these players may join')}
-            checked={d.whitelistEnabled}
-            disabled={!manage || act.busy}
-            onChange={(v) => void act.run(v ? 'whitelist.on' : 'whitelist.off')}
-          />
-        </div>
-      )}
-      <div className="panel">
-        <Load
-          q={q}
-          empty={
-            d &&
-            !l.length &&
-            !(tab === 'bans' && d.bannedIps.length) && (
-              <EmptyState
-                title={
-                  find
-                    ? t('No player found')
-                    : tab === 'online'
-                      ? t('Nobody is online')
-                      : t('Nobody here yet')
-                }
-                hint={tab === 'all' && !find ? t('Everyone who joins the server appears here.') : undefined}
-              />
-            )
-          }
-        >
-          <ul className="rows">
-            {l.map((p) => (
-              <li key={p.uuid} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
-                <button
-                  type="button"
-                  className="flex min-w-0 flex-1 items-center gap-3 text-start"
-                  onClick={() => setOpen(p)}
-                >
-                  <Face p={p} />
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">{p.name || p.uuid}</span>
-                    {p.banned && <span className="block truncate text-sm text-dim">{p.banned.reason}</span>}
-                  </span>
-                </button>
-                {p.online && <Badge tone="ok">{t('Online')}</Badge>}
-                {!!p.op && <Tag>{t('operator')}</Tag>}
-                {p.whitelisted && <Tag>{t('whitelisted')}</Tag>}
-                {p.banned && <Badge tone="bad">{t('Banned')}</Badge>}
-                {manage && (
-                  <Menu
-                    label={t('Actions for {name}', { name: p.name })}
-                    items={[
-                      p.online && {
-                        label: t('Send message'),
-                        onClick: () => setAsk({ action: 'message', player: p.name }),
-                      },
-                      p.online && {
-                        label: t('Kick'),
-                        onClick: () => setAsk({ action: 'kick', player: p.name }),
-                      },
-                      {
-                        label: p.op ? t('Take operator rights') : t('Make operator'),
-                        onClick: async () => {
-                          if (
-                            p.op ||
-                            (await confirm({
-                              title: t('Make {name} an operator?', { name: p.name }),
-                              body: t('Operators can use every command in the game.'),
-                              action: t('Make operator'),
-                            }))
-                          )
-                            void act.run(p.op ? 'deop' : 'op', p.name)
-                        },
-                      },
-                      {
-                        label: p.whitelisted ? t('Remove from whitelist') : t('Add to whitelist'),
-                        onClick: () =>
-                          void act.run(p.whitelisted ? 'whitelist.remove' : 'whitelist.add', p.name),
-                      },
-                      '-',
-                      p.banned
-                        ? { label: t('Lift ban'), onClick: () => void act.run('pardon', p.name) }
-                        : {
-                            label: t('Ban'),
-                            danger: true,
-                            onClick: () => setAsk({ action: 'ban', player: p.name }),
-                          },
-                    ]}
-                  />
-                )}
-              </li>
-            ))}
-            {tab === 'bans' &&
-              (d?.bannedIps as any[] | undefined)?.map((b) => (
-                <li key={b.ip} className="flex items-center gap-3 px-4 py-2">
-                  <span className="flex-1">
-                    <Sensitive>{b.ip}</Sensitive> <span className="text-sm text-dim">{b.reason}</span>
-                  </span>
-                  {manage && (
-                    <Button size="sm" onClick={() => act.run('pardon-ip', undefined, { ip: b.ip })}>
-                      {t('Lift ban')}
-                    </Button>
-                  )}
-                </li>
-              ))}
-          </ul>
-        </Load>
-      </div>
-      {tab === 'bans' && manage && (
-        <Button className="mt-3" onClick={() => setAsk({ action: 'ban-ip' })}>
-          {t('Ban an IP address')}
-        </Button>
-      )}
-      {open && <Detail p={open} onClose={() => setOpen(null)} />}
-      {ask && <Reason {...ask} run={act.run} onClose={() => setAsk(null)} />}
-      {add && <AddPlayer run={act.run} onClose={() => setAdd(false)} />}
-    </>
-  )
-}
-function Reason({
-  action,
-  player,
-  run,
-  onClose,
-}: {
-  action: string
-  player?: string
-  run: (a: string, p?: string, m?: object) => Promise<unknown>
-  onClose: () => void
-}) {
-  const [text, setText] = useState('')
-  const [ip, setIp] = useState('')
-  const title = {
-    ban: t('Ban {name}', { name: player ?? '' }),
-    kick: t('Kick {name}', { name: player ?? '' }),
-    message: t('Message to {name}', { name: player ?? '' }),
-    'ban-ip': t('Ban an IP address'),
-  }[action]!
-  return (
-    <Dialog open onClose={onClose} title={title}>
-      <Form
-        submit={action === 'message' ? t('Send') : title}
-        danger={action !== 'message'}
-        cancel={onClose}
-        onSubmit={async () => {
-          await run(action, player, { reason: text, ...(ip ? { ip } : {}) })
-          onClose()
-        }}
-      >
-        {action === 'ban-ip' && (
-          <Field label={t('IP address')}>
-            <Input autoFocus required value={ip} onChange={(e) => setIp(e.target.value)} />
-          </Field>
-        )}
-        <Field label={action === 'message' ? t('Message') : t('Reason')} optional={action !== 'message'}>
-          <Input
-            autoFocus={action !== 'ban-ip'}
-            required={action === 'message'}
-            maxLength={200}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
-        </Field>
-      </Form>
-    </Dialog>
-  )
-}
-function AddPlayer({
-  run,
-  onClose,
-}: {
-  run: (a: string, p?: string) => Promise<unknown>
-  onClose: () => void
-}) {
-  const [name, setName] = useState('')
-  const [to, setTo] = useState('whitelist.add')
-  return (
-    <Dialog open onClose={onClose} title={t('Add player')}>
-      <Form
-        submit={t('Add')}
-        cancel={onClose}
-        onSubmit={async () => {
-          await run(to, name)
-          onClose()
-        }}
-      >
-        <Field label={t('Minecraft name')}>
-          <Input
-            autoFocus
-            required
-            pattern="[.*\w\-]{1,32}"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </Field>
-        <Segmented
-          label={t('List')}
-          value={to}
-          onChange={setTo}
-          options={[
-            { value: 'whitelist.add', label: t('Whitelist') },
-            { value: 'op', label: t('Operators') },
-            { value: 'ban', label: t('Bans') },
-          ]}
-        />
-      </Form>
-    </Dialog>
-  )
-}
-const pretty = (id: string) =>
-  String(id)
-    .replace(/^minecraft:/, '')
-    .replaceAll('_', ' ')
-    .replace(/^./, (c) => c.toUpperCase())
-const Item = ({ i }: { i: any }) => (
-  <span
-    title={[
-      i.name && String(i.name),
-      i.id,
-      i.enchantments && JSON.stringify(i.enchantments.levels ?? i.enchantments),
-    ]
-      .filter(Boolean)
-      .join('\n')}
-    className="relative grid aspect-square place-items-center overflow-hidden rounded border bg-raise p-0.5 text-center text-[10px] leading-tight"
-  >
-    {pretty(i.id)}
-    {i.count > 1 && <span className="absolute end-0.5 bottom-0 font-semibold">{i.count}</span>}
-    {i.enchantments && (
-      <span role="img" aria-label={t('Enchanted')} className="absolute start-0.5 top-0 text-accent">
-        ✦
-      </span>
-    )}
-  </span>
-)
-const Grid = ({ items, slots }: { items: any[]; slots: number[] }) => (
-  <div className="grid grid-cols-9 gap-1">
-    {slots.map((n) => {
-      const i = items.find((x) => x.slot === n)
-      return i ? <Item key={n} i={i} /> : <span key={n} className="aspect-square rounded border" />
-    })}
-  </div>
-)
-function Detail({ p, onClose }: { p: Player; onClose: () => void }) {
-  const s = useServer()
-  const q = useApi('/servers/{serverId}/minecraft/players/{uuid}', { path: { serverId: s.id, uuid: p.uuid } })
-  const d = q.data as any
-  const range = (a: number, b: number) => Array.from({ length: b - a }, (_, i) => a + i)
-  return (
-    <Dialog
-      open
-      wide
-      onClose={onClose}
-      title={p.name}
-      description={<code className="font-mono text-xs">{p.uuid}</code>}
-    >
-      <Load q={q}>
-        {d && (
-          <div className="grid gap-5">
-            <div className="grid gap-x-8 sm:grid-cols-2">
-              <Definition
-                items={[
-                  [t('Health'), `${Math.round((d.health ?? 0) * 10) / 10} / 20`],
-                  [t('Food'), `${d.food ?? '–'} / 20`],
-                  [t('Level'), number(d.level)],
-                  [t('Game mode'), pretty(d.gamemode ?? '')],
-                  [t('World'), pretty(d.dimension ?? '')],
-                  !!d.position && [
-                    t('Position'),
-                    <Sensitive key="p" copyable>
-                      {d.position.map((x: number) => Math.round(x)).join(' ')}
-                    </Sensitive>,
-                  ],
-                ]}
-              />
-              <Definition
-                items={[
-                  [t('Time played'), duration((d.stats.playTicks ?? 0) / 20)],
-                  [t('Deaths'), number(d.stats.deaths)],
-                  [t('Mobs killed'), number(d.stats.mobKills)],
-                  [t('Players killed'), number(d.stats.playerKills)],
-                  [t('Walked'), t('{n} km', { n: number(d.stats.walkedCm / 100_000, 1) })],
-                  [t('Blocks mined'), number(d.stats.mined ?? 0)],
-                ]}
-              />
-            </div>
-            <section>
-              <h3 className="mb-2">{t('Inventory')}</h3>
-              {d.equipment.length > 0 && (
-                <div className="mb-2 grid grid-cols-9 gap-1">
-                  {d.equipment.map((i: any) => (
-                    <Item key={i.slot} i={i} />
-                  ))}
-                </div>
-              )}
-              <Grid items={d.inventory} slots={range(9, 36)} />
-              <div className="mt-2">
-                <Grid items={d.inventory} slots={range(0, 9)} />
-              </div>
-            </section>
-            <details>
-              <summary className="text-dim">{t('Ender chest')}</summary>
-              <div className="mt-2">
-                <Grid items={d.enderChest} slots={range(0, 27)} />
-              </div>
-            </details>
-          </div>
-        )}
-      </Load>
-    </Dialog>
-  )
-}
+export const Icon = Framed
 
 // ── Plugins and mods ──────────────────────────────────────────────────────────
 interface Installed {
@@ -537,7 +117,7 @@ interface Version {
 }
 type Kind = 'plugin' | 'mod' | 'datapack' | 'resourcepack' | 'modpack'
 export const Content = () => (
-  <Tool name="content" title={t('Plugins and mods')}>
+  <Tool name="content" title={t('Plugins')}>
     {(info) => <ContentPage info={info} />}
   </Tool>
 )
@@ -564,6 +144,11 @@ function ContentPage({ info }: { info: any }) {
     changelog: string
   }[]
   const l = list.filter((x) => `${x.name} ${x.file}`.toLowerCase().includes(find.toLowerCase()))
+  const auto = d?.auto ?? 'off'
+  const setAuto = useAction(async (mode: 'off' | 'install' | 'restart') => {
+    await api.put('/servers/{serverId}/minecraft/content/auto', { ...at(s), body: { mode } })
+    await refresh(`${mc}/content`)
+  })
   const act = useAction(async (action: string, paths: string[]) => {
     if (
       action === 'remove' &&
@@ -634,7 +219,7 @@ function ContentPage({ info }: { info: any }) {
               ? [
                   { value: 'search' as const, label: t('Find new') },
                   ...(info.kind === 'mods' ? [{ value: 'packs' as const, label: t('Modpacks') }] : []),
-                  { value: 'setups' as const, label: t('Guided setups') },
+                  { value: 'setups' as const, label: t('Setups') },
                 ]
               : []),
           ]}
@@ -664,6 +249,30 @@ function ContentPage({ info }: { info: any }) {
           </>
         )}
       </div>
+      {tab === 'installed' && d && list.length > 0 && (
+        <div className="panel mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+          <span className="min-w-0 flex-1 basis-60">
+            <span className="block font-medium">{t('Automatic updates')}</span>
+            <span className="text-sm text-dim">
+              {auto === 'off'
+                ? t('You only get a message about updates.')
+                : auto === 'install'
+                  ? t('Updates are installed every night and apply at the next start.')
+                  : t('Updates are installed every night. The server restarts if nobody plays.')}
+            </span>
+          </span>
+          <Segmented
+            label={t('Automatic updates')}
+            value={auto}
+            onChange={(mode) => manage && void setAuto.run(mode)}
+            options={[
+              { value: 'off' as const, label: t('Off') },
+              { value: 'install' as const, label: t('Install') },
+              { value: 'restart' as const, label: t('Install and restart') },
+            ]}
+          />
+        </div>
+      )}
       {tab === 'installed' && (
         <div className="panel">
           <Load
@@ -700,7 +309,7 @@ function ContentPage({ info }: { info: any }) {
                         }
                       />
                     )}
-                    <Icon src={x.icon} className="size-9" />
+                    <Icon src={x.icon} className="size-11" />
                     <span className={clsx('min-w-0 flex-1 basis-40', !x.enabled && 'opacity-60')}>
                       <span className="block truncate font-medium">{x.name}</span>
                       <span className="block truncate text-sm text-dim">
@@ -1164,144 +773,6 @@ export function Plan({
     </Dialog>
   )
 }
-const setupText: Record<string, [string, string]> = {
-  via: [msg('Let other game versions join'), msg('Installs ViaVersion, ViaBackwards and ViaRewind.')],
-  luckperms: [msg('Ranks and permissions'), msg('Installs LuckPerms and checks that it works.')],
-  voicechat: [msg('Voice chat'), msg('Installs Simple Voice Chat and gives it its own port.')],
-  geyser: [
-    msg('Bedrock players'),
-    msg('Installs Geyser and Floodgate, so people on phones and consoles can join.'),
-  ],
-  velocity: [
-    msg('Connect servers with Velocity'),
-    msg('Puts servers behind this proxy and sets the shared secret everywhere.'),
-  ],
-}
-function Setups() {
-  const s = useServer()
-  const q = useApi('/servers/{serverId}/minecraft/setups', at(s))
-  const [velocity, setVelocity] = useState(false)
-  const run = useAction(async (setup: string, backends: { id: string; name: string }[] = []) => {
-    showJob(
-      (
-        await api.post('/servers/{serverId}/minecraft/setups/{setup}', {
-          path: { serverId: s.id, setup: setup as 'via' },
-          body: { backends },
-        })
-      ).jobId,
-    )
-  })
-  return (
-    <Panel
-      flush
-      description={t(
-        'Each setup restarts the server, tests the result, and undoes its changes if something does not work.',
-      )}
-      title={t('Guided setups')}
-    >
-      <Load q={q}>
-        <ul className="rows">
-          {q.data
-            ?.filter((x) => x.available)
-            .map((x) => (
-              <li key={x.id} className="flex flex-wrap items-center gap-4 px-4 py-3">
-                <span className="min-w-0 flex-1 basis-60">
-                  <span className="block font-medium">{t(setupText[x.id]?.[0] ?? x.id)}</span>
-                  <span className="text-dim">{t(setupText[x.id]?.[1] ?? '')}</span>
-                </span>
-                <Button
-                  disabled={!s.can('server.content.manage')}
-                  busy={run.busy}
-                  onClick={async () => {
-                    if (x.id === 'velocity') return setVelocity(true)
-                    if (
-                      await confirm({
-                        title: t(setupText[x.id]?.[0] ?? x.id),
-                        body: t('The server restarts once or twice.'),
-                        action: t('Set up'),
-                      })
-                    )
-                      void run.run(x.id)
-                  }}
-                >
-                  {t('Set up')}
-                </Button>
-              </li>
-            ))}
-        </ul>
-      </Load>
-      {velocity && <Velocity run={(b) => run.run('velocity', b)} onClose={() => setVelocity(false)} />}
-    </Panel>
-  )
-}
-function Velocity({
-  run,
-  onClose,
-}: {
-  run: (b: { id: string; name: string }[]) => Promise<unknown>
-  onClose: () => void
-}) {
-  const s = useServer()
-  const [l, setL] = useState<{ id: string; name: string }[]>([])
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={t('Connect servers with Velocity')}
-      description={t('Players join the first server in the list.')}
-    >
-      <Form
-        submit={t('Connect')}
-        cancel={onClose}
-        disabled={!l.length}
-        onSubmit={async () => {
-          await run(l)
-          onClose()
-        }}
-      >
-        {l.map((x, i) => (
-          <div key={x.id} className="flex items-end gap-2">
-            <Field label={t('Name on the proxy')} className="flex-1">
-              <Input
-                required
-                pattern="[a-z][a-z0-9_\-]*"
-                value={x.name}
-                onChange={(e) => setL(l.map((y, k) => (k === i ? { ...y, name: e.target.value } : y)))}
-              />
-            </Field>
-            <Button onClick={() => setL(l.filter((_, k) => k !== i))}>{t('Remove')}</Button>
-          </div>
-        ))}
-        <ServerPicker
-          key={l.length}
-          value={null}
-          exclude={[s.id, ...l.map((x) => x.id)]}
-          onChange={(x) =>
-            x &&
-            !l.some((y) => y.id === x.id) &&
-            setL([
-              ...l,
-              {
-                id: x.id,
-                name:
-                  x.name
-                    .toLowerCase()
-                    .replaceAll(/[^a-z0-9]+/g, '-')
-                    .replace(/^[^a-z]+|-+$/g, '') || `server${l.length + 1}`,
-              },
-            ])
-          }
-        />
-        <Note>
-          {t(
-            'Each of these servers must run Paper, Purpur, Folia or Fabric. They only accept players from the proxy afterwards.',
-          )}
-        </Note>
-      </Form>
-    </Dialog>
-  )
-}
-
 // ── Software ──────────────────────────────────────────────────────────────────
 const softwareText: Record<string, string> = {
   vanilla: msg('The original server without plugins or mods'),
@@ -1377,7 +848,7 @@ function SoftwarePage({ info }: { info: any }) {
   }
   const manage = s.can('server.content.manage')
   return (
-    <div className="max-w-4xl">
+    <div>
       <PageHeader
         title={t('Software')}
         description={t('{name} {version}, build {build}, Java {java}', {
@@ -1525,24 +996,4 @@ function ModpackNote() {
       {t('Installed modpack: {name} {version}', { name: p.name ?? '', version: p.version ?? '' })}
     </p>
   ) : null
-}
-/** The face of a player, or the first letter when the image service cannot be reached. */
-function Face({ p }: { p: { uuid: string; name: string } }) {
-  const [bad, setBad] = useState(false)
-  return bad ? (
-    <span aria-hidden className="grid size-7 flex-none place-items-center rounded bg-raise text-sm text-dim">
-      {p.name.replace(/\W/g, '').slice(0, 1).toUpperCase()}
-    </span>
-  ) : (
-    <img
-      src={`https://mc-heads.net/avatar/${p.uuid}/32`}
-      alt=""
-      width={28}
-      height={28}
-      loading="lazy"
-      referrerPolicy="no-referrer"
-      onError={() => setBad(true)}
-      className="size-7 flex-none rounded bg-raise [image-rendering:pixelated]"
-    />
-  )
 }

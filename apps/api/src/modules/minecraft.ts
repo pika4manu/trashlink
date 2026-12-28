@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import { sql } from 'kysely'
 import { z } from 'zod'
 import { audit } from '../core/audit.ts'
 import { config } from '../core/config.ts'
@@ -19,15 +20,28 @@ import {
   describe,
   descriptors,
   identify,
+  logos,
   plan,
   pluginCommands,
   sources,
 } from '../mc/content.ts'
-import { folderFor, setupKinds, start } from '../mc/jobs.ts'
+import {
+  folderFor,
+  offerPack,
+  presets,
+  setupKinds,
+  setupNote,
+  setupSettings,
+  setupState,
+  start,
+} from '../mc/jobs.ts'
 import { at, plain, readNbt, type Tag, writeNbt } from '../mc/nbt.ts'
 import { mergeInWorker } from '../mc/packs.ts'
+import { assets, isBedrock } from '../mc/pictures.ts'
+import { editFile, editLive } from '../mc/player-edit.ts'
 import { ask, forget, type Info, info, inspect, running, type Srv, say } from '../mc/server.ts'
 import { compare, getJson, javaOf, software } from '../mc/software.ts'
+import { live, liveData, onlinePlayers, pictures } from './minecraft-live.ts'
 import { assertIdle, onPurge, touchServer } from './servers.ts'
 
 export const tools = [
@@ -130,6 +144,9 @@ export default function minecraft(app: FastifyInstance) {
       serverId: s.id,
       changes,
     })
+
+  pictures(router(app, '/minecraft', 'Minecraft'))
+  live(route, use, did)
 
   route('GET /', {
     summary: 'What runs here and which tools fit',
@@ -360,6 +377,23 @@ export default function minecraft(app: FastifyInstance) {
         .execute()
       rows.set(row.path, { ...row, dependencies: [], installed_at: new Date() } as any)
     }
+    // Logos of files that were recognised by their checksum.
+    const bare = [...rows.values()].filter((r) => r.source === 'modrinth' && r.icon_url === null)
+    if (bare.length) {
+      const p = await getJson<any[]>(
+        `https://api.modrinth.com/v2/projects?${new URLSearchParams({ ids: JSON.stringify([...new Set(bare.map((r) => r.project_id))].slice(0, 200)) })}`,
+      ).catch(() => [])
+      for (const x of p)
+        for (const r of bare.filter((y) => y.project_id === x.id)) {
+          r.icon_url = x.icon_url ?? ''
+          await db
+            .updateTable('server_content')
+            .set({ icon_url: r.icon_url })
+            .where('server_id', '=', s.id)
+            .where('path', '=', r.path)
+            .execute()
+        }
+    }
     return files.map((e) => {
       const base = `${i.folder}/${e.name.replace(/\.disabled$/, '')}`
       const r = rows.get(base)
@@ -375,7 +409,7 @@ export default function minecraft(app: FastifyInstance) {
         source: r?.source ?? null,
         projectId: r?.project_id ?? null,
         versionId: r?.version_id ?? null,
-        icon: r?.icon_url ?? null,
+        icon: r?.icon_url || null,
         pinned: r?.pinned ?? false,
         wrongLoader:
           !!m &&
@@ -385,6 +419,23 @@ export default function minecraft(app: FastifyInstance) {
       }
     })
   }
+  const autoMode = z
+    .enum(['off', 'install', 'restart'])
+    .describe('`install` updates every night, `restart` also restarts the server if nobody plays')
+  route('PUT /content/auto', {
+    summary: 'Install updates by itself',
+    policy: { server: 'server.content.manage' },
+    body: z.object({ mode: autoMode }),
+    handler: async ({ actor, access, body }) => {
+      const { s } = await use(access, 'content')
+      await db
+        .updateTable('servers')
+        .set({ features: sql`features || ${JSON.stringify({ autoUpdate: body.mode })}::jsonb` })
+        .where('id', '=', s.id)
+        .execute()
+      await did(actor, s, 'content.auto', { mode: body.mode })
+    },
+  })
   route('GET /content', {
     summary: 'Installed plugins or mods',
     policy: { server: 'server.content.read' },
@@ -393,6 +444,7 @@ export default function minecraft(app: FastifyInstance) {
       kind: z.string(),
       sources: z.array(z.object({ id: z.string(), name: z.string(), kinds: z.array(z.string()) })),
       items: z.array(json),
+      auto: autoMode,
     }),
     handler: async ({ access }) => {
       const { s, i } = await use(access, 'content')
@@ -404,6 +456,7 @@ export default function minecraft(app: FastifyInstance) {
           .filter(([k, x]) => (k !== 'curseforge' || cf) && (i.kind !== 'mods' || x.kinds.includes('mod')))
           .map(([id, x]) => ({ id, name: x.name, kinds: x.kinds })),
         items: await scan(s, i),
+        auto: ((s.features as any).autoUpdate ?? 'off') as 'off',
       }
     },
   })
@@ -690,34 +743,18 @@ export default function minecraft(app: FastifyInstance) {
       bannedIps: z.array(json),
     }),
     handler: async ({ access }) => {
-      const { s, f, up } = await use(access, 'players')
-      const [cache, white, ops, bans, ips, w] = await Promise.all([
+      const { s, f } = await use(access, 'players')
+      const [cache, white, ops, bans, ips, w, gate] = await Promise.all([
         f.json<any[]>('usercache.json'),
         f.json<any[]>('whitelist.json'),
         f.json<any[]>('ops.json'),
         f.json<any[]>('banned-players.json'),
         f.json<any[]>('banned-ips.json'),
         world(s),
+        // Floodgate puts this in front of the names of Bedrock players.
+        f.text('plugins/floodgate/config.yml').then((t) => t ?? f.text('config/floodgate/config.yml')),
       ])
-      let online: string[] = []
-      let max: number | null = null
-      if (s.state === 'running') {
-        const r = await ask(
-          s,
-          'list',
-          /There are (\d+)(?: of a max(?: of)? |\/)(\d+) players online:?[ \t]*([^\n]*)/,
-          3000,
-          'There are \\d+(?: of a max(?: of)? |/)\\d+ players online',
-        ).catch(() => null)
-        if (r?.match) {
-          max = Number(r.match[2])
-          online = r.match[3]!.replaceAll(/\[[^\]]*\]\s*/g, '')
-            .split(',')
-            .map((x) => x.trim())
-            .filter((x) => /^[\w.*-]{1,32}$/.test(x))
-        }
-      }
-      void up
+      const { online, max } = s.state === 'running' ? await onlinePlayers(s) : { online: [], max: null }
       const all = new Map<string, any>()
       const add = (l: any[] | null, patch: (x: any) => object) => {
         for (const x of Array.isArray(l) ? l : [])
@@ -729,7 +766,15 @@ export default function minecraft(app: FastifyInstance) {
       add(bans, (x) => ({
         banned: { reason: x.reason, source: x.source, created: x.created, expires: x.expires },
       }))
-      for (const p of all.values()) p.online = online.includes(p.name)
+      const prefix = String(
+        (gate && parseConfig(gate, 'yaml').find((x) => x.path[0] === 'username-prefix')?.value) ?? '.',
+      )
+      for (const p of all.values()) {
+        p.online = online.includes(p.name)
+        p.bedrock = isBedrock(p.uuid)
+        p.displayName =
+          p.bedrock && prefix && p.name.startsWith(prefix) ? p.name.slice(prefix.length) : p.name
+      }
       return {
         online,
         max,
@@ -750,16 +795,14 @@ export default function minecraft(app: FastifyInstance) {
       const { s, f } = await use(access, 'players')
       const uuid = (params as any).uuid.toLowerCase()
       const d = await playerDirs(s, (await world(s)).level)
-      if (s.state === 'running') {
-        await say(s, 'save-all', 'Sav(?:ing|ed) the game').catch(() => {})
-        await new Promise((r) => setTimeout(r, 300))
-      }
+      // The file is only written when the world is saved. Somebody who plays right now is read from the server.
+      const now = s.state === 'running' ? await liveData(s, uuid) : null
       const [raw, stats] = await Promise.all([
-        f.read(`${d.data}/${uuid}.dat`, 5_000_000),
+        now ? null : f.read(`${d.data}/${uuid}.dat`, 5_000_000),
         f.json<any>(`${d.stats}/${uuid}.json`),
       ])
-      if (!raw) throw notFound('player_data')
-      const n = plain(readNbt(raw))
+      if (!raw && !now) throw notFound('player_data')
+      const n = now ?? plain(readNbt(raw!))
       const item = (x: any) => ({
         slot: x.Slot ?? null,
         id: x.id,
@@ -774,9 +817,11 @@ export default function minecraft(app: FastifyInstance) {
       }))
       const c = stats?.stats?.['minecraft:custom'] ?? {}
       return {
+        live: !!now,
         health: n.Health ?? null,
         food: n.foodLevel ?? null,
         level: n.XpLevel ?? 0,
+        selected: n.SelectedItemSlot ?? null,
         gamemode: ['survival', 'creative', 'adventure', 'spectator'][n.playerGameType ?? 0],
         position: n.Pos ?? null,
         dimension: n.Dimension ?? null,
@@ -798,7 +843,55 @@ export default function minecraft(app: FastifyInstance) {
       }
     },
   })
-  const player = z.string().regex(/^[.*\w-]{1,32}$/)
+  const spot = z.object({
+    place: z.enum(['inventory', 'ender']),
+    slot: z.number().int().min(-106).max(103),
+  })
+  const itemId = z.string().regex(/^([a-z0-9_.-]{1,40}:)?[a-z0-9_./-]{1,80}$/)
+  const count = z.number().int().min(1).max(99)
+  route('POST /players/:uuid/edit', {
+    summary: 'Change inventory, health, level or place of a player',
+    policy: { server: 'server.players.manage' },
+    rate: 120,
+    params: z.object({ serverId: z.string(), uuid: z.uuid() }),
+    body: z.discriminatedUnion('do', [
+      z.object({ do: z.literal('set'), at: spot, id: itemId.nullable(), count }),
+      z.object({ do: z.literal('count'), at: spot, count }),
+      z.object({ do: z.literal('move'), at: spot, to: spot }),
+      z.object({ do: z.literal('give'), id: itemId, count: z.number().int().min(1).max(2304) }),
+      z.object({ do: z.literal('empty'), place: spot.shape.place }),
+      z.object({
+        do: z.literal('gamemode'),
+        value: z.enum(['survival', 'creative', 'adventure', 'spectator']),
+      }),
+      z.object({ do: z.literal('heal') }),
+      z.object({ do: z.literal('level'), value: z.number().int().min(0).max(100_000) }),
+      z.object({ do: z.literal('teleport'), x: z.number(), y: z.number(), z: z.number() }),
+      z.object({ do: z.literal('visit'), player: z.string().regex(/^[^\s"\\@]{1,32}$/) }),
+    ]),
+    handler: async ({ actor, access, params, body }) => {
+      const { s, i, f, up } = await use(access, 'players')
+      const uuid = params.uuid.toLowerCase()
+      const online = s.state === 'running' && !!(await liveData(s, uuid, 'Pos'))
+      if (online) await editLive(s, i, uuid, body)
+      else {
+        // The file belongs to the server while it starts or stops.
+        if (up && s.state !== 'running') throw conflict('server_busy')
+        // The game would throw away an item that it does not know.
+        const id = 'id' in body && body.id?.replace(/^minecraft:/, '')
+        if (id && !id.includes(':')) {
+          const items = (await assets().catch(() => null))?.items
+          if (items && !Object.hasOwn(items, id)) throw invalid('unknown_item', { item: id })
+        }
+        const path = `${(await playerDirs(s, (await world(s)).level)).data}/${uuid}.dat`
+        const raw = await f.read(path, 5_000_000)
+        if (!raw) throw notFound('player_data')
+        await f.write(path, editFile(raw, i.version, body))
+      }
+      await did(actor, s, 'player.edit', { player: uuid, ...body })
+    },
+  })
+  const player = z.string().regex(/^[^\s"\\@]{1,32}$/)
   route('POST /players/action', {
     summary: 'Whitelist, operator, ban or kick',
     policy: { server: 'server.players.manage' },
@@ -1033,6 +1126,19 @@ export default function minecraft(app: FastifyInstance) {
       }
     },
   })
+  route('GET /icon', {
+    summary: 'The picture in the server list, or the one of the game',
+    policy: { server: 'server.console.read' },
+    raw: true,
+    handler: async ({ access, reply }) => {
+      const icon = await serverFiles(access.server as any)
+        .read('server-icon.png', 200_000)
+        .catch(() => null)
+      const file = icon ?? Buffer.from((await assets().catch(() => null))?.server ?? '', 'base64')
+      if (!file.length) throw notFound('icon')
+      reply.headers({ 'content-type': 'image/png', 'cache-control': 'private, max-age=300' }).send(file)
+    },
+  })
   route('PUT /motd', {
     summary: 'Change message and icon',
     policy: { server: 'server.files.write' },
@@ -1088,10 +1194,29 @@ export default function minecraft(app: FastifyInstance) {
             !['plugins', 'mods', 'libraries', 'logs', 'config', 'cache', 'versions'].includes(e.name),
         )
         .map((e) => e.name)
+      const partOf = (name: string) => {
+        const main = name.replace(/_(nether|the_end)$/, '')
+        return main !== name && dirs.includes(main) ? main : null
+      }
       const out = await Promise.all(
         dirs.map(async (name) => {
           const raw = await f.read(`${name}/level.dat`, 20_000_000).catch(() => null)
-          if (!raw) return null
+          // A new world has no description before its first save.
+          if (!raw)
+            return (await f.exists(`${name}/session.lock`)) || (await f.exists(`${name}/region`))
+              ? {
+                  name,
+                  damaged: false,
+                  active: name === level,
+                  partOf: partOf(name),
+                  seed: null,
+                  version: null,
+                  lastPlayed: null,
+                  gamemode: null,
+                  hardcore: false,
+                  size: (await f.size(name).catch(() => null))?.bytes ?? null,
+                }
+              : null
           let d: Tag | undefined
           try {
             d = at(readNbt(raw), 'Data')
@@ -1114,10 +1239,7 @@ export default function minecraft(app: FastifyInstance) {
             name,
             damaged: false,
             active: name === level,
-            partOf:
-              /_(nether|the_end)$/.test(name) && dirs.includes(name.replace(/_(nether|the_end)$/, ''))
-                ? name.replace(/_(nether|the_end)$/, '')
-                : null,
+            partOf: partOf(name),
             seed: seed ? String(seed.v) : null,
             version: plain(at(d, 'Version', 'Name')) ?? null,
             lastPlayed: at(d, 'LastPlayed') ? new Date(Number(at(d, 'LastPlayed')!.v)).toISOString() : null,
@@ -1603,6 +1725,40 @@ export default function minecraft(app: FastifyInstance) {
       }
     },
   })
+  route('POST /resourcepacks/store', {
+    summary: 'Take a pack from a store and host it',
+    policy: { server: 'server.content.manage' },
+    rate: 10,
+    status: 202,
+    body: z.object({
+      source: z.enum(Object.keys(sources) as [string]),
+      projectId: z.string().max(100),
+      versionId: z.string().max(100).optional(),
+      apply: z.boolean().default(true),
+    }),
+    response: z.object({ jobId: z.string() }),
+    handler: async ({ actor, access, body: b }) => {
+      const { s, i } = await use(access, 'resourcepacks')
+      const x = sources[b.source]!
+      const [p, l] = await Promise.all([
+        x.project(b.projectId),
+        x.versions(b.projectId, b.versionId ? null : target(i), 'resourcepack'),
+      ])
+      const v = b.versionId ? l.find((y) => y.id === b.versionId) : l.find((y) => y.file)
+      if (!v?.file) throw notFound('version')
+      if (v.file.size > 250 * 1024 * 1024) throw invalid('pack_too_large')
+      await did(actor, s, 'resourcepack.store', { name: p.name, version: v.version })
+      return {
+        jobId: await start('mc.pack', s, actor.userId, {
+          url: v.file.url,
+          checksum: v.file.checksum,
+          name: p.name,
+          apply: b.apply,
+          label: p.name,
+        }),
+      }
+    },
+  })
   route('POST /resourcepacks/apply', {
     summary: 'Offer a hosted pack to players, or none',
     policy: { server: 'server.content.manage' },
@@ -1617,7 +1773,7 @@ export default function minecraft(app: FastifyInstance) {
     }),
     response: z.object({ restart: z.boolean() }),
     handler: async ({ actor, access, body }) => {
-      const { s, i, f, up } = await use(access, 'resourcepacks')
+      const { s, up } = await use(access, 'resourcepacks')
       const p = body.id
         ? await db
             .selectFrom('hosted_files')
@@ -1627,13 +1783,7 @@ export default function minecraft(app: FastifyInstance) {
             .executeTakeFirst()
         : null
       if (body.id && !p) throw notFound('resource_pack')
-      await prop(f, {
-        'resource-pack': p ? new URL(`/packs/${p.token}.zip`, config.url).href : '',
-        'resource-pack-sha1': p?.sha1 ?? '',
-        'require-resource-pack': !!p && body.required,
-        'resource-pack-prompt': p && body.prompt ? JSON.stringify({ text: body.prompt }) : '',
-        ...(compare(i.version, '1.20.3') >= 0 ? { 'resource-pack-id': p?.id ?? '' } : {}),
-      })
+      await offerPack(s, p ?? null, body.required, body.prompt)
       await did(actor, s, 'resourcepack.apply', { id: body.id, sha1: p?.sha1 })
       return { restart: up }
     },
@@ -1788,13 +1938,38 @@ export default function minecraft(app: FastifyInstance) {
     },
   })
 
+  const rankShape = z.object({
+    name: z.string(),
+    prefix: z.string(),
+    weight: z.number(),
+    permissions: z.array(z.string()),
+  })
   // ── Guided setups ───────────────────────────────────────────────────────
   route('GET /setups', {
     summary: 'Guided setups that fit this server',
     policy: { server: 'server.content.read' },
-    response: z.array(z.object({ id: z.string(), available: z.boolean() })),
+    response: z.object({
+      setups: z.array(
+        z.object({ id: z.string(), available: z.boolean(), installed: z.boolean(), values: json }),
+      ),
+      ports: z.array(z.object({ port: z.number(), primary: z.boolean() })),
+      presets: z.array(
+        z.object({
+          id: z.string(),
+          properties: json,
+          plugins: z.array(z.string()),
+          ranks: z.array(rankShape),
+          rules: z.array(z.object({ name: z.string(), value: z.union([z.boolean(), z.number()]) })),
+          world: z.enum(['normal', 'flat', 'void']),
+          active: z.boolean().describe('This server was set up with it'),
+        }),
+      ),
+      name: z.string().nullable().describe('The name chosen in the last setup'),
+      ranks: z.array(rankShape).nullable().describe('The ranks as they were set up last'),
+      logos: z.record(z.string(), z.object({ name: z.string(), icon: z.string().nullable() })),
+    }),
     handler: async ({ access }) => {
-      const { i } = await use(access, 'setups')
+      const { s, i } = await use(access, 'setups')
       const ok: Record<string, boolean> = {
         via: i.kind === 'plugins' || i.kind === 'proxy',
         luckperms: !!i.folder,
@@ -1802,7 +1977,42 @@ export default function minecraft(app: FastifyInstance) {
         geyser: !!i.folder,
         velocity: i.software === 'velocity',
       }
-      return setupKinds.map((id) => ({ id, available: !!ok[id] }))
+      const [state, note, names, ports] = await Promise.all([
+        setupState(s, i),
+        setupNote(s),
+        logos([...new Set(Object.values(presets).flatMap((p) => p.plugins))]).catch(() => ({})),
+        db
+          .selectFrom('allocations')
+          .select(['port', 'is_primary'])
+          .where('server_id', '=', s.id)
+          .orderBy('is_primary', 'desc')
+          .orderBy('port')
+          .execute(),
+      ])
+      return {
+        setups: ['via', 'luckperms', 'voicechat', 'geyser', 'velocity'].map((id) => ({
+          id,
+          available: !!ok[id],
+          installed: state[id]?.installed ?? false,
+          values: state[id]?.values ?? {},
+        })),
+        ports: ports.map((p) => ({ port: p.port, primary: p.is_primary })),
+        presets:
+          i.kind === 'proxy'
+            ? []
+            : Object.entries(presets).map(([id, p]) => ({
+                id,
+                properties: p.properties,
+                plugins: i.kind === 'plugins' ? p.plugins : [],
+                ranks: i.kind === 'plugins' ? p.ranks : [],
+                rules: p.rules.map(([name, , value]) => ({ name, value })),
+                world: p.world,
+                active: note?.preset === id,
+              })),
+        name: note?.name ?? null,
+        ranks: note?.ranks ?? null,
+        logos: names,
+      }
     },
   })
   route('POST /setups/:setup', {
@@ -1817,6 +2027,7 @@ export default function minecraft(app: FastifyInstance) {
           .array(z.object({ id: z.uuid(), name: z.string().regex(/^[a-z][a-z0-9_-]{0,30}$/) }))
           .max(30)
           .default([]),
+        settings: z.record(z.string(), z.any()).default({}),
       })
       .prefault({}),
     response: z.object({ jobId: z.string() }),
@@ -1831,10 +2042,18 @@ export default function minecraft(app: FastifyInstance) {
       }
       if (!access.permissions.has('server.files.write'))
         throw new ApiError(403, 'forbidden', { permission: 'server.files.write' })
-      const kind = (params as any).setup
+      const kind = (params as any).setup as string
+      const settings = setupSettings[kind]!.safeParse(body.settings)
+      if (!settings.success)
+        throw invalid('invalid_settings', { field: settings.error.issues[0]?.path.join('.') ?? '' })
       await did(actor, s, 'setup', { kind })
       return {
-        jobId: await start('mc.setup', s, actor.userId, { kind, backends: body.backends, label: kind }),
+        jobId: await start('mc.setup', s, actor.userId, {
+          kind,
+          backends: body.backends,
+          settings: settings.data,
+          label: kind,
+        }),
       }
     },
   })
@@ -1896,6 +2115,34 @@ export default function minecraft(app: FastifyInstance) {
   onPurge(async (id) => {
     forget(id)
   })
+  async function autoUpdate(
+    s: Srv & { owner_id: string },
+    i: Info,
+    items: Awaited<ReturnType<typeof updates>>['items'],
+    restart: boolean,
+  ) {
+    const kind = i.kind === 'mods' ? 'mod' : 'plugin'
+    const l = items.filter((x) => x.path.startsWith(`${i.folder}/`)).slice(0, 50)
+    if (!l.length) return
+    await assertIdle(s.id)
+    const p = await planFor(s, i, {
+      kind,
+      items: l.map((x) => ({ source: x.source, projectId: x.projectId, versionId: x.versionId })),
+    })
+    // What does not fit is left for a person to decide.
+    const good = p.missing.length || p.conflicts.length ? [] : p.items.filter((x) => x.exact)
+    if (!good.length) return
+    await start('mc.content', s, s.owner_id, {
+      kind,
+      folder: folderFor(kind, i, ''),
+      items: good.map((x) => ({ ...x, version: { ...x.version, changelog: '' } })),
+      label: good
+        .map((x) => x.name)
+        .join(', ')
+        .slice(0, 100),
+      ...(restart ? { restart: 'empty' } : {}),
+    })
+  }
   /** Looks once a day and tells people about updates only once per version. */
   defineCron('content-updates', '23 5 * * *', async () => {
     for (const s of await db
@@ -1909,6 +2156,11 @@ export default function minecraft(app: FastifyInstance) {
         const i = await info(s as any)
         if (!i) continue
         const u = await updates(s as any, i)
+        const mode = (s.features as any).autoUpdate ?? 'off'
+        if (mode !== 'off') {
+          await autoUpdate(s as any, i, u.items, mode === 'restart')
+          continue
+        }
         const told = ((s.features as any).told ?? {}) as Record<string, string>
         const fresh = u.items.filter((x) => told[x.projectId] !== x.versionId)
         if (!fresh.length) continue

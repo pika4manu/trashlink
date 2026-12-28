@@ -1,13 +1,21 @@
 import { Outlet, useParams } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
-import { active, JobStatus, jobTitle, showJob } from '../../app/jobs.tsx'
-import { addressOf, isOn, PowerButtons, power, StatusBadge, useServersLive } from '../../app/servers.tsx'
+import { active, showJob } from '../../app/jobs.tsx'
+import {
+  addressOf,
+  isOn,
+  PowerButtons,
+  power,
+  ServerIcon,
+  StatusBadge,
+  useServersLive,
+} from '../../app/servers.tsx'
 import { currentServer } from '../../app/shell.tsx'
-import { api, refresh, useApi } from '../../lib/api.ts'
+import { api, freshen, refresh, useApi } from '../../lib/api.ts'
 import { dateTime } from '../../lib/format.ts'
 import { t } from '../../lib/i18n.ts'
-import { refreshSoon, useLive } from '../../lib/live.ts'
-import { Button, Checkbox, Load, Note, Progress, Sensitive, useAction } from '../../ui/core.tsx'
+import { useLive } from '../../lib/live.ts'
+import { Button, Checkbox, Dialog, Form, Load, Note, Sensitive, useAction } from '../../ui/core.tsx'
 import { type Ctx, ServerContext } from './context.tsx'
 
 export function ServerLayout() {
@@ -19,13 +27,9 @@ export function ServerLayout() {
     const set = new Set(s?.permissions ?? [])
     return (p: string) => set.has(p)
   }, [s?.permissions])
-  const jobs =
-    useApi('/jobs', s ? { query: { serverId: s.id, active: true } as any } : null).data?.items ?? []
   useLive(s && `server:${s.id}`, (e) => {
-    if (e.type === 'job') {
-      refreshSoon('/jobs')
-      if (e.data && !active(e.data)) refreshSoon('/servers/{serverId}')
-    }
+    // Whoever finished it: what is on the screen may be old now.
+    if (e.type === 'job' && e.data && !active(e.data)) freshen()
   })
   const mc = useApi(
     '/servers/{serverId}/minecraft',
@@ -41,16 +45,25 @@ export function ServerLayout() {
         relation: s.relation,
         minecraft: !!mc?.supported,
         proxy: mc?.info?.kind === 'proxy',
+        mods: mc?.info?.kind === 'mods',
         tools: mc?.tools ?? {},
       })
     return undefined
   }, [s?.id, s?.name, can, mc, param])
   useEffect(() => () => currentServer.set(null), [])
+  useEffect(() => {
+    if (s?.id)
+      void api
+        .post('/servers/{serverId}/viewed', { path: { serverId: s.id } })
+        .then(() => refresh('/servers'))
+        .catch(() => {})
+  }, [s?.id])
   if (!s) return <Load q={q}>{null}</Load>
   const ctx: Ctx = { ...s, can }
   return (
     <ServerContext value={ctx}>
       <header className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <ServerIcon s={s} own={(s.prefs as { icon?: string } | null)?.icon} className="size-12" />
         <div className="min-w-0 flex-1">
           <h1 className="truncate">{s.name}</h1>
           <p className="flex flex-wrap items-center gap-x-3 text-dim">
@@ -92,23 +105,6 @@ export function ServerLayout() {
         {mc?.supported && mc.tools.eula && mc.eula === false && s.status !== 'installing' && (
           <Eula id={s.id} canAccept={can('server.files.write')} canStart={can('server.power.start')} />
         )}
-        {jobs
-          .filter(active)
-          .slice(0, 3)
-          .map((j) => (
-            <button
-              key={j.id}
-              type="button"
-              onClick={() => showJob(j.id)}
-              className="panel grid gap-1.5 px-4 py-2.5 text-start hover:border-ctl"
-            >
-              <span className="flex items-center justify-between gap-3">
-                {jobTitle(j)}
-                <JobStatus job={j} />
-              </span>
-              <Progress value={j.done} max={j.total} label={jobTitle(j)} />
-            </button>
-          ))}
       </div>
       <Outlet />
     </ServerContext>
@@ -129,39 +125,60 @@ function Reinstall({ id }: { id: string }) {
     </Button>
   )
 }
-/** Never accepted without the person. */
+/** Asks once per visit. Never accepted without the person. */
 function Eula({ id, canAccept, canStart }: { id: string; canAccept: boolean; canStart: boolean }) {
-  const [ok, setOk] = useState(false)
-  const a = useAction(async () => {
-    await api.post('/servers/{serverId}/minecraft/eula', { path: { serverId: id }, body: { accept: true } })
-    if (canStart) await power(id, 'start').catch(() => {})
-    await refresh('/servers/{serverId}')
-  })
+  const k = `airlink.eula.${id}`
+  const [open, setOpen] = useState(() => !sessionStorage.getItem(k))
+  const later = () => {
+    sessionStorage.setItem(k, '1')
+    setOpen(false)
+  }
+  if (!canAccept) return <Note kind="warn">{t('The owner still has to accept the Minecraft EULA.')}</Note>
   return (
-    <Note
-      kind="warn"
-      title={t('Minecraft needs your agreement')}
-      actions={
-        canAccept && (
-          <Button variant="primary" disabled={!ok} busy={a.busy} onClick={() => a.run()}>
-            {canStart ? t('Accept and start') : t('Accept')}
-          </Button>
-        )
-      }
-    >
-      <Checkbox
-        checked={ok}
-        onChange={(e) => setOk(e.target.checked)}
-        disabled={!canAccept}
-        label={
-          <>
-            {t('I have read and accept the')}{' '}
-            <a className="link" href="https://aka.ms/MinecraftEULA" target="_blank" rel="noreferrer">
-              Minecraft EULA
-            </a>
-          </>
-        }
-      />
-    </Note>
+    <>
+      {!open && (
+        <Note
+          kind="warn"
+          actions={
+            <Button size="sm" onClick={() => setOpen(true)}>
+              {t('Read and accept')}
+            </Button>
+          }
+        >
+          {t('The server cannot start before you accept the Minecraft EULA.')}
+        </Note>
+      )}
+      <Dialog
+        open={open}
+        onClose={later}
+        title={t('Minecraft needs your agreement')}
+        description={t('Mojang only allows servers whose owner accepts its license agreement.')}
+      >
+        <Form
+          submit={canStart ? t('Accept and start') : t('Accept')}
+          footer={<Button onClick={later}>{t('Not now')}</Button>}
+          onSubmit={async () => {
+            await api.post('/servers/{serverId}/minecraft/eula', {
+              path: { serverId: id },
+              body: { accept: true },
+            })
+            if (canStart) await power(id, 'start').catch(() => {})
+            await refresh('/servers/{serverId}')
+          }}
+        >
+          <Checkbox
+            required
+            label={
+              <>
+                {t('I have read and accept the')}{' '}
+                <a className="link" href="https://aka.ms/MinecraftEULA" target="_blank" rel="noreferrer">
+                  Minecraft EULA
+                </a>
+              </>
+            }
+          />
+        </Form>
+      </Dialog>
+    </>
   )
 }

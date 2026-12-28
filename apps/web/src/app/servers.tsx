@@ -1,12 +1,25 @@
 import type { ServerCardProps } from '@airlink/theme-sdk'
 import { Link } from '@tanstack/react-router'
-import { Archive, Copy, FolderInput, OctagonX, Play, RotateCw, Square, Star, Terminal } from 'lucide-react'
-import { type ReactNode, useEffect } from 'react'
+import {
+  Archive,
+  Copy,
+  FolderInput,
+  ImageIcon,
+  OctagonX,
+  Play,
+  RotateCw,
+  Square,
+  Star,
+  Terminal,
+} from 'lucide-react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { api, client, type Item, type Result, refresh } from '../lib/api.ts'
 import { bytes, number, percent } from '../lib/format.ts'
 import { msg, t } from '../lib/i18n.ts'
+import { image } from '../lib/image.ts'
 import { refreshSoon, watch } from '../lib/live.ts'
 import { part } from '../lib/theme.ts'
+import { useIcons } from '../pages/server/items.tsx'
 import {
   Badge,
   clsx,
@@ -30,6 +43,7 @@ export interface Prefs {
   icon: string
   background: string
   position: number
+  viewedAt: string | null
 }
 const states: Record<string, [Tone, string]> = {
   running: ['ok', msg('Running')],
@@ -168,6 +182,36 @@ export function PowerButtons({
     </div>
   )
 }
+/** The own picture of the person, else the one players see in the server list. */
+export function ServerIcon({
+  s,
+  own,
+  className = 'size-10',
+}: {
+  s: { id: string; image: { features: string[] } }
+  own?: string | undefined
+  className?: string
+}) {
+  const [bad, setBad] = useState(false)
+  const mc = s.image.features.includes('eula')
+  const block = useIcons(!own && mc && bad ? ['grass_block'] : []).grass_block
+  if (!own && !mc) return null
+  const src = own || (bad ? block : image.url(`/servers/${s.id}/minecraft/icon`))
+  return src ? (
+    <img
+      src={src}
+      alt=""
+      className={clsx(
+        'flex-none rounded-lg',
+        own ? 'object-cover' : 'object-contain [image-rendering:pixelated]',
+        className,
+      )}
+      onError={() => setBad(true)}
+    />
+  ) : (
+    <span className={clsx('flex-none rounded-lg bg-raise', className)} />
+  )
+}
 /** Lists do not carry rights, so buttons show for own servers and errors explain the rest. */
 export const always = () => true
 export async function setPrefs(id: string, p: Partial<Prefs>) {
@@ -207,7 +251,7 @@ export function ServerMenu({
           icon: <Star />,
           onClick: () => void setPrefs(s.id, { favorite: !p?.favorite }),
         },
-        { label: t('Tags'), onClick: onTags },
+        { label: t('Background, icon and tags'), icon: <ImageIcon />, onClick: onTags },
         ...(folders.length
           ? ([
               '-',
@@ -293,7 +337,7 @@ export function ServerCard({
       style={
         p?.background
           ? {
-              backgroundImage: `linear-gradient(color-mix(in oklab, var(--panel) 82%, transparent), var(--panel)), url(${JSON.stringify(p.background)})`,
+              backgroundImage: `linear-gradient(color-mix(in oklab, var(--panel) 45%, transparent), color-mix(in oklab, var(--panel) 88%, transparent)), url(${JSON.stringify(p.background)})`,
               backgroundSize: 'cover',
             }
           : undefined
@@ -301,7 +345,7 @@ export function ServerCard({
     >
       <div className="flex items-start gap-2">
         {select}
-        {p?.icon && <img src={p.icon} alt="" className="size-9 rounded" />}
+        <ServerIcon s={s} own={p?.icon} />
         <div className="min-w-0 flex-1">
           <h3 className="flex items-center gap-1.5 text-lg font-semibold">
             <Link to={href} className="min-w-0 truncate after:absolute after:inset-0">

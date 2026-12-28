@@ -207,50 +207,9 @@ function read(source: string): ImportedEgg {
 const list2 = (v: unknown): any[] =>
   Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : []
 
-/** Exports for Pterodactyl and Pelican. Airlink-only fields have no place in this format and are dropped. */
-export function exportPtdl(spec: ImageSpec, updateUrl: string | null): object {
-  const files: Record<string, any> = {}
-  for (const c of spec.configs) {
-    const find: Record<string, any> = {}
-    for (const e of c.edits)
-      if (e.onlyIf !== undefined) find[e.match] = { ...(find[e.match] ?? {}), [e.onlyIf]: e.value }
-      else find[e.match] = e.value
-    files[c.file] = { parser: c.parser, find }
-  }
-  return {
-    _comment: 'Exported by Airlink',
-    meta: { version: 'PTDL_v2', update_url: updateUrl },
-    exported_at: new Date().toISOString(),
-    name: spec.name,
-    author: spec.author,
-    description: spec.description,
-    features: spec.features,
-    docker_images: Object.fromEntries(spec.images.map((i) => [i.name, i.ref])),
-    file_denylist: spec.fileDenylist,
-    startup: spec.startup,
-    config: {
-      files: JSON.stringify(files, null, 4),
-      startup: JSON.stringify({ done: spec.done.length === 1 ? spec.done[0] : spec.done }),
-      logs: '{}',
-      stop:
-        spec.stop.type === 'signal'
-          ? `^${spec.stop.value === 'SIGINT' ? 'C' : spec.stop.value}`
-          : spec.stop.value,
-    },
-    scripts: {
-      installation: spec.install
-        ? { script: spec.install.script, container: spec.install.image, entrypoint: spec.install.entrypoint }
-        : { script: '', container: '', entrypoint: 'bash' },
-    },
-    variables: spec.variables.map((v) => ({
-      name: v.name,
-      description: v.description,
-      env_variable: v.key,
-      default_value: v.default,
-      user_viewable: v.viewable,
-      user_editable: v.editable,
-      rules: v.rules.map((r) => (r.args.length ? `${r.name}:${r.args.join(',')}` : r.name)).join('|'),
-      field_type: 'text',
-    })),
-  }
-}
+/** Airlink's own format. It is the only one eggs are written in. */
+export const exportEgg = (spec: ImageSpec, updateUrl: string | null) => ({
+  format: 'airlink/image@1',
+  updateUrl,
+  spec,
+})

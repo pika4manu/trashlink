@@ -9,7 +9,12 @@ rmSync(out, { recursive: true, force: true })
 mkdirSync(out)
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const result = await build({
-  entryPoints: { server: 'src/main.ts', cli: 'src/cli.ts', packs: 'src/mc/packs.ts' },
+  entryPoints: {
+    server: 'src/main.ts',
+    cli: 'src/cli.ts',
+    packs: 'src/mc/packs.ts',
+    render: 'src/mc/render.ts',
+  },
   absWorkingDir: new URL('.', import.meta.url).pathname,
   outdir: out,
   bundle: true,

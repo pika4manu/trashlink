@@ -121,7 +121,7 @@ Automations and admin
 - [x] 2.35 Engine with time trigger and power, command, backup, delay actions; timezone, run history, manual run
 - [x] 2.36 Admin: users, nodes, locations, servers, eggs, settings
 - [x] 2.37 Node maintenance, limits, overallocation, tags, latency, logs, diagnostics
-- [x] 2.38 Egg export, versions, update from URL, safe update with diff
+- [x] 2.38 Egg export in Airlink's own format, versions, update from URL, safe update with diff
 - [x] 2.39 REST API: pagination, filters, rate limits, idempotency, published documentation
 - [x] 2.40 Prometheus metrics
 
@@ -221,6 +221,9 @@ Each tool can be switched per installation, egg and server, and uses the phase 4
 - **One panel process per database.** Two at once are not supported. Game servers keep running while the panel restarts.
 - **The live demo needs its own host name**, because it uses addresses from the root. `pnpm --filter @airlink/web build:embed` makes a version that runs inside a page at any address, without downloads.
 - The interface was tested in Chromium only.
+- **The browser tests still describe the design of beta 2** and have to be rewritten.
+- Voice chat, automatic plugin updates and several worlds at once were not tried on a real server yet.
+- The check of files in tickets knows the signs of the scanner and VirusTotal. It is no complete virus scanner.
 - Servers on file systems without quotas can exceed their disk limit for a short time.
 - German is complete. Other languages need volunteers.
 

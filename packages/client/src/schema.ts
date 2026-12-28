@@ -694,6 +694,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/account/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the profile picture */
+        put: operations["putAccountAvatar"];
+        post?: never;
+        /** Remove the profile picture */
+        delete: operations["deleteAccountAvatar"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload a picture for a server card or the look of the panel */
+        post: operations["postAccountPictures"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pictures/{pictureId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An uploaded picture */
+        get: operations["getPicturesPictureId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/avatars/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Profile picture of an account, or its first letters */
+        get: operations["getAvatarsUserId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/account/export": {
         parameters: {
             query?: never;
@@ -3920,6 +3989,23 @@ export interface paths {
         patch: operations["patchServersServerIdPrefs"];
         trace?: never;
     };
+    "/api/v1/servers/{serverId}/viewed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remember that you opened this server */
+        post: operations["postServersServerIdViewed"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{serverId}/commands": {
         parameters: {
             query?: never;
@@ -4239,6 +4325,26 @@ export interface paths {
         get: operations["getTicketsTicketIdAttachmentsAttachmentId"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tickets/{ticketId}/attachments/{attachmentId}/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check an attachment for malware
+         * @description Requires `admin.tickets.read`.
+         */
+        post: operations["postTicketsTicketIdAttachmentsAttachmentIdScan"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4776,6 +4882,158 @@ export interface paths {
         patch: operations["patchAdminRegistriesRegistryId"];
         trace?: never;
     };
+    "/api/v1/minecraft/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pictures of items */
+        get: operations["getMinecraftItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/minecraft/items/names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ids of all items in the newest version of the game */
+        get: operations["getMinecraftItemsNames"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/minecraft/heads/{uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The head of a player as a picture */
+        get: operations["getMinecraftHeadsUuid"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/minecraft/default-icon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The picture that the game shows for servers without an own one */
+        get: operations["getMinecraftDefaultIcon"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{serverId}/minecraft/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Generated parts of a world
+         * @description Requires `server.files.read`.
+         */
+        get: operations["getServersServerIdMinecraftMap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{serverId}/minecraft/map/tile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One region of 512×512 blocks as a picture
+         * @description Requires `server.files.read`.
+         */
+        get: operations["getServersServerIdMinecraftMapTile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{serverId}/minecraft/map/players": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where online players are
+         * @description Requires `server.players.read`.
+         */
+        get: operations["getServersServerIdMinecraftMapPlayers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{serverId}/minecraft/worlds/{name}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Game rules of a world
+         * @description Requires `server.files.read`.
+         */
+        get: operations["getServersServerIdMinecraftWorldsNameRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change game rules. A running server gets them at once.
+         * @description Requires `server.files.write`.
+         */
+        patch: operations["patchServersServerIdMinecraftWorldsNameRules"];
+        trace?: never;
+    };
     "/api/v1/servers/{serverId}/minecraft": {
         parameters: {
             query?: never;
@@ -4894,6 +5152,26 @@ export interface paths {
          * @description Requires `server.content.read`.
          */
         post: operations["postServersServerIdMinecraftSoftwareCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{serverId}/minecraft/content/auto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Install updates by itself
+         * @description Requires `server.content.manage`.
+         */
+        put: operations["putServersServerIdMinecraftContentAuto"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5100,6 +5378,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/servers/{serverId}/minecraft/players/{uuid}/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change inventory, health, level or place of a player
+         * @description Requires `server.players.manage`.
+         */
+        post: operations["postServersServerIdMinecraftPlayersUuidEdit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{serverId}/minecraft/players/action": {
         parameters: {
             query?: never;
@@ -5181,6 +5479,26 @@ export interface paths {
          * @description Requires `server.files.write`.
          */
         put: operations["putServersServerIdMinecraftMotd"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{serverId}/minecraft/icon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The picture in the server list, or the one of the game
+         * @description Requires `server.console.read`.
+         */
+        get: operations["getServersServerIdMinecraftIcon"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -5370,6 +5688,26 @@ export interface paths {
          * @description Requires `server.content.manage`.
          */
         post: operations["postServersServerIdMinecraftResourcepacksMerge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{serverId}/minecraft/resourcepacks/store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a pack from a store and host it
+         * @description Requires `server.content.manage`.
+         */
+        post: operations["postServersServerIdMinecraftResourcepacksStore"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7476,6 +7814,8 @@ export interface operations {
                             dashboardView?: "grid" | "list";
                             dashboardSort?: string;
                             /** @enum {string} */
+                            dashboardScope?: "mine" | "others";
+                            /** @enum {string} */
                             units?: "binary" | "decimal";
                             console?: {
                                 [key: string]: unknown;
@@ -7585,6 +7925,8 @@ export interface operations {
                         /** @enum {string} */
                         dashboardView?: "grid" | "list";
                         dashboardSort?: string;
+                        /** @enum {string} */
+                        dashboardScope?: "mine" | "others";
                         /** @enum {string} */
                         units?: "binary" | "decimal";
                         console?: {
@@ -8641,6 +8983,187 @@ export interface operations {
             };
         };
     };
+    putAccountAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    image: string;
+                };
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    deleteAccountAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postAccountPictures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    image: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        url: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getPicturesPictureId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pictureId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getAvatarsUserId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
     getAccountExport: {
         parameters: {
             query?: never;
@@ -9585,9 +10108,7 @@ export interface operations {
     };
     getAdminImagesImageIdExport: {
         parameters: {
-            query?: {
-                format?: "airlink" | "ptdl" | "original";
-            };
+            query?: never;
             header?: never;
             path: {
                 imageId: string;
@@ -10834,7 +11355,7 @@ export interface operations {
                 cursor?: string;
                 limit?: number;
                 search?: string;
-                scope?: "mine" | "all";
+                scope?: "mine" | "all" | "others";
                 status?: string;
                 nodeId?: string;
                 ownerId?: string;
@@ -19643,8 +20164,46 @@ export interface operations {
                         icon: string;
                         background: string;
                         position: number;
+                        viewedAt: string | null;
                     };
                 };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postServersServerIdViewed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Default Response */
             "4XX": {
@@ -20721,11 +21280,29 @@ export interface operations {
                                 name: string;
                                 mime: string;
                                 size: number;
+                                scan?: {
+                                    at: string;
+                                    sha256: string;
+                                    partial: boolean;
+                                    findings: {
+                                        rule: string;
+                                        severity: string;
+                                        match: string;
+                                        inner: string;
+                                    }[];
+                                    virustotal: {
+                                        known: boolean;
+                                        malicious?: number;
+                                        suspicious?: number;
+                                        link?: string;
+                                    } | null;
+                                } | null;
                             }[];
                         }[];
                         grants: {
                             id: string;
                             serverId: string;
+                            server: string;
                             permissions: string[];
                             /** Format: date-time */
                             expiresAt: string;
@@ -20957,6 +21534,62 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postTicketsTicketIdAttachmentsAttachmentIdScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticketId: string;
+                attachmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        at: string;
+                        sha256: string;
+                        partial: boolean;
+                        findings: {
+                            rule: string;
+                            severity: string;
+                            match: string;
+                            inner: string;
+                        }[];
+                        virustotal: {
+                            known: boolean;
+                            malicious?: number;
+                            suspicious?: number;
+                            link?: string;
+                        } | null;
+                    };
+                };
+            };
             /** @description Default Response */
             "4XX": {
                 headers: {
@@ -22408,6 +23041,366 @@ export interface operations {
             };
         };
     };
+    getMinecraftItems: {
+        parameters: {
+            query: {
+                ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getMinecraftItemsNames: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getMinecraftHeadsUuid: {
+        parameters: {
+            query?: {
+                name?: string;
+            };
+            header?: never;
+            path: {
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getMinecraftDefaultIcon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getServersServerIdMinecraftMap: {
+        parameters: {
+            query?: {
+                world?: string;
+            };
+            header?: never;
+            path: {
+                serverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        world: string;
+                        spawn: {
+                            x: number;
+                            z: number;
+                        };
+                        dimensions: {
+                            id: string;
+                            regions: {
+                                x: number;
+                                z: number;
+                                v: number;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getServersServerIdMinecraftMapTile: {
+        parameters: {
+            query: {
+                world: string;
+                dimension: "overworld" | "the_nether" | "the_end";
+                x: number;
+                z: number;
+                v: number;
+            };
+            header?: never;
+            path: {
+                serverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getServersServerIdMinecraftMapPlayers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        uuid: string;
+                        x: number;
+                        z: number;
+                        dimension: string;
+                    }[];
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getServersServerIdMinecraftWorldsNameRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean | number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    patchServersServerIdMinecraftWorldsNameRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: boolean | number;
+                };
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
     getServersServerIdMinecraft: {
         parameters: {
             query?: never;
@@ -22740,6 +23733,53 @@ export interface operations {
             };
         };
     };
+    putServersServerIdMinecraftContentAuto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description `install` updates every night, `restart` also restarts the server if nobody plays
+                     * @enum {string}
+                     */
+                    mode: "off" | "install" | "restart";
+                };
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
     getServersServerIdMinecraftContent: {
         parameters: {
             query?: never;
@@ -22768,6 +23808,11 @@ export interface operations {
                         items: {
                             [key: string]: unknown;
                         }[];
+                        /**
+                         * @description `install` updates every night, `restart` also restarts the server if nobody plays
+                         * @enum {string}
+                         */
+                        auto: "off" | "install" | "restart";
                     };
                 };
             };
@@ -23236,6 +24281,112 @@ export interface operations {
             };
         };
     };
+    postServersServerIdMinecraftPlayersUuidEdit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: string;
+                uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    do: "set";
+                    at: {
+                        /** @enum {string} */
+                        place: "inventory" | "ender";
+                        slot: number;
+                    };
+                    id: string | null;
+                    count: number;
+                } | {
+                    /** @enum {string} */
+                    do: "count";
+                    at: {
+                        /** @enum {string} */
+                        place: "inventory" | "ender";
+                        slot: number;
+                    };
+                    count: number;
+                } | {
+                    /** @enum {string} */
+                    do: "move";
+                    at: {
+                        /** @enum {string} */
+                        place: "inventory" | "ender";
+                        slot: number;
+                    };
+                    to: {
+                        /** @enum {string} */
+                        place: "inventory" | "ender";
+                        slot: number;
+                    };
+                } | {
+                    /** @enum {string} */
+                    do: "give";
+                    id: string;
+                    count: number;
+                } | {
+                    /** @enum {string} */
+                    do: "empty";
+                    /** @enum {string} */
+                    place: "inventory" | "ender";
+                } | {
+                    /** @enum {string} */
+                    do: "gamemode";
+                    /** @enum {string} */
+                    value: "survival" | "creative" | "adventure" | "spectator";
+                } | {
+                    /** @enum {string} */
+                    do: "heal";
+                } | {
+                    /** @enum {string} */
+                    do: "level";
+                    value: number;
+                } | {
+                    /** @enum {string} */
+                    do: "teleport";
+                    x: number;
+                    y: number;
+                    z: number;
+                } | {
+                    /** @enum {string} */
+                    do: "visit";
+                    player: string;
+                };
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
     postServersServerIdMinecraftPlayersAction: {
         parameters: {
             query?: never;
@@ -23506,6 +24657,36 @@ export interface operations {
                     };
                 };
             };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getServersServerIdMinecraftIcon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
             /** @description Default Response */
             "4XX": {
                 headers: {
@@ -24053,6 +25234,58 @@ export interface operations {
             };
         };
     };
+    postServersServerIdMinecraftResourcepacksStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    source: "modrinth" | "hangar" | "curseforge";
+                    projectId: string;
+                    versionId?: string;
+                    /** @default true */
+                    apply?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        jobId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
     postServersServerIdMinecraftResourcepacksApply: {
         parameters: {
             query?: never;
@@ -24305,9 +25538,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        id: string;
-                        available: boolean;
-                    }[];
+                        setups: {
+                            id: string;
+                            available: boolean;
+                            installed: boolean;
+                            values: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                        ports: {
+                            port: number;
+                            primary: boolean;
+                        }[];
+                        presets: {
+                            id: string;
+                            properties: {
+                                [key: string]: unknown;
+                            };
+                            plugins: string[];
+                            ranks: {
+                                name: string;
+                                prefix: string;
+                                weight: number;
+                                permissions: string[];
+                            }[];
+                            rules: {
+                                name: string;
+                                value: boolean | number;
+                            }[];
+                            /** @enum {string} */
+                            world: "normal" | "flat" | "void";
+                            /** @description This server was set up with it */
+                            active: boolean;
+                        }[];
+                        /** @description The name chosen in the last setup */
+                        name: string | null;
+                        /** @description The ranks as they were set up last */
+                        ranks: {
+                            name: string;
+                            prefix: string;
+                            weight: number;
+                            permissions: string[];
+                        }[] | null;
+                        logos: {
+                            [key: string]: {
+                                name: string;
+                                icon: string | null;
+                            };
+                        };
+                    };
                 };
             };
             /** @description Default Response */
@@ -24335,7 +25614,7 @@ export interface operations {
             header?: never;
             path: {
                 serverId: string;
-                setup: "via" | "luckperms" | "voicechat" | "geyser" | "velocity";
+                setup: "via" | "luckperms" | "voicechat" | "geyser" | "server" | "world" | "velocity";
             };
             cookie?: never;
         };
@@ -24348,6 +25627,10 @@ export interface operations {
                         id: string;
                         name: string;
                     }[];
+                    /** @default {} */
+                    settings?: {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };

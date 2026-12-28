@@ -35,12 +35,18 @@ Under **Alerts** you say when you want to know something: a node is offline, a d
 ## Announcements, tickets, status page
 
 - **Announcements** appear at the top of the panel, for everyone, or only for administrators, certain people, nodes or servers.
-- **Tickets** give people a place to ask for help, with a link to their server. Turn them off if you use something else.
+- **Tickets** give people a place to ask for help, with a link to their server. Turn them off if you use something else. If somebody gives access to a server, the ticket lists the rights and has a button to open the server. You also find it on the dashboard under **Servers of others**.
 - The **status page** at `/status` shows everyone whether your nodes work.
 
 ## Scanner
 
 The scanner looks for miners, stolen logins and known malware in servers. It never deletes anything. You see what it found and why, and decide. It asks VirusTotal only for checksums, and sends files only if you allow it.
+
+Files in tickets are checked as well, as soon as they arrive. Only support sees the result next to the file: nothing found, look at this first, or malware suspected. Airlink looks into `zip` and `jar` files. It says so when it could not read a file, for example a `rar` archive or one with a password. With a key for VirusTotal it also asks for the checksum. The file itself is never sent.
+
+:::caution
+A check finds known signs only. Do not run a file from a stranger because nothing was found.
+:::
 
 ## Audit log
 

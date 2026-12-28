@@ -9,6 +9,7 @@ import {
 import { t } from '../lib/i18n.ts'
 import { history, place } from '../lib/place.ts'
 import { Button, EmptyState } from '../ui/core.tsx'
+import { Elevate } from './elevate.tsx'
 import { SignedIn, useMaybeMe } from './session.tsx'
 import { Shell } from './shell.tsx'
 
@@ -38,7 +39,7 @@ const root = createRootRoute({
   ),
 })
 /** Everything below needs a login. The address is kept, so people land where they wanted to go. */
-function Private() {
+function Private({ bare }: { bare?: boolean }) {
   const me = useMaybeMe()
   if (me.isLoading) return null
   if (!me.data)
@@ -59,11 +60,20 @@ function Private() {
     return <Navigate to="/account/security" replace />
   return (
     <SignedIn me={me.data}>
-      <Shell />
+      {bare ? (
+        <>
+          <Outlet />
+          <Elevate />
+        </>
+      ) : (
+        <Shell />
+      )}
     </SignedIn>
   )
 }
-const priv = createRoute({ getParentRoute: () => root, id: 'private', component: Private })
+const priv = createRoute({ getParentRoute: () => root, id: 'private', component: () => <Private /> })
+/** Windows of their own, without the frame of the panel. */
+const bare = createRoute({ getParentRoute: () => root, id: 'window', component: () => <Private bare /> })
 type Mod = () => Promise<Record<string, any>>
 const page = (parent: any, path: string, mod: Mod, name = 'default') =>
   createRoute({ getParentRoute: () => parent, path, component: lazyRouteComponent(mod as any, name) as any })
@@ -95,6 +105,7 @@ const tree = root.addChildren([
   page(root, '/invite', auth, 'Invite'),
   page(root, '/status', () => import('../pages/status.tsx'), 'Status'),
   page(root, '/shared/$token', () => import('../pages/status.tsx'), 'SharedLog'),
+  bare.addChildren([page(bare, '/window/$server/$view', () => import('./windows.tsx'), 'ServerWindow')]),
   priv.addChildren([
     page(priv, '/', () => import('../pages/dashboard.tsx')),
     page(priv, '/servers/new', () => import('../pages/create-server.tsx'), 'NewServer'),
@@ -112,10 +123,10 @@ const tree = root.addChildren([
       page(server, '/activity', manage, 'ActivityPage'),
       page(server, '/git', manage, 'Git'),
       page(server, '/settings', manage, 'SettingsPage'),
-      page(server, '/players', mc, 'Players'),
+      page(server, '/players', () => import('../pages/server/players.tsx'), 'Players'),
       page(server, '/content', mc, 'Content'),
       page(server, '/software', mc, 'Software'),
-      page(server, '/worlds', mcMore, 'Worlds'),
+      page(server, '/worlds', () => import('../pages/server/worlds.tsx'), 'Worlds'),
       page(server, '/config', mcMore, 'GameSettings'),
       page(server, '/performance', mcMore, 'Performance'),
       page(server, '/plugin/$plugin', manage, 'PluginView'),

@@ -2299,6 +2299,13 @@
              "type": "string",
              "maxLength": 40
             },
+            "dashboardScope": {
+             "type": "string",
+             "enum": [
+              "mine",
+              "others"
+             ]
+            },
             "units": {
              "type": "string",
              "enum": [
@@ -2498,6 +2505,13 @@
            "dashboardSort": {
             "type": "string",
             "maxLength": 40
+           },
+           "dashboardScope": {
+            "type": "string",
+            "enum": [
+             "mine",
+             "others"
+            ]
            },
            "units": {
             "type": "string",
@@ -4783,6 +4797,364 @@
        }
       }
      },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/account/avatar": {
+   "put": {
+    "operationId": "putAccountAvatar",
+    "summary": "Set the profile picture",
+    "tags": [
+     "Account"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "image": {
+          "type": "string",
+          "maxLength": 350000,
+          "pattern": "^data:image\\/webp;base64,|^data:image\\/png;base64,"
+         }
+        },
+        "required": [
+         "image"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteAccountAvatar",
+    "summary": "Remove the profile picture",
+    "tags": [
+     "Account"
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/account/pictures": {
+   "post": {
+    "operationId": "postAccountPictures",
+    "summary": "Upload a picture for a server card or the look of the panel",
+    "tags": [
+     "Account"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "image": {
+          "type": "string",
+          "maxLength": 1500000,
+          "pattern": "^data:image\\/webp;base64,|^data:image\\/png;base64,"
+         }
+        },
+        "required": [
+         "image"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "url": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "url"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/pictures/{pictureId}": {
+   "get": {
+    "operationId": "getPicturesPictureId",
+    "summary": "An uploaded picture",
+    "tags": [
+     "Account"
+    ],
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "in": "path",
+      "name": "pictureId",
+      "required": true
+     }
+    ],
+    "security": [],
+    "responses": {
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/avatars/{userId}": {
+   "get": {
+    "operationId": "getAvatarsUserId",
+    "summary": "Profile picture of an account, or its first letters",
+    "tags": [
+     "Account"
+    ],
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "in": "path",
+      "name": "userId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
      "4XX": {
       "description": "Default Response",
       "content": {
@@ -7785,20 +8157,6 @@
     ],
     "description": "Requires `admin.images.read`.",
     "parameters": [
-     {
-      "schema": {
-       "default": "original",
-       "type": "string",
-       "enum": [
-        "airlink",
-        "ptdl",
-        "original"
-       ]
-      },
-      "in": "query",
-      "name": "format",
-      "required": false
-     },
      {
       "schema": {
        "type": "string",
@@ -11066,7 +11424,8 @@
        "type": "string",
        "enum": [
         "mine",
-        "all"
+        "all",
+        "others"
        ]
       },
       "in": "query",
@@ -33034,6 +33393,17 @@
            "type": "integer",
            "minimum": -9007199254740991,
            "maximum": 9007199254740991
+          },
+          "viewedAt": {
+           "anyOf": [
+            {
+             "type": "string",
+             "format": "date-time"
+            },
+            {
+             "type": "null"
+            }
+           ]
           }
          },
          "required": [
@@ -33042,12 +33412,82 @@
           "tags",
           "icon",
           "background",
-          "position"
+          "position",
+          "viewedAt"
          ],
          "additionalProperties": false
         }
        }
       }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/servers/{serverId}/viewed": {
+   "post": {
+    "operationId": "postServersServerIdViewed",
+    "summary": "Remember that you opened this server",
+    "tags": [
+     "Servers"
+    ],
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "pattern": "^([0-9a-f]{8}|[0-9a-f-]{36})$"
+      },
+      "in": "path",
+      "name": "serverId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
      },
      "4XX": {
       "description": "Default Response",
@@ -35785,6 +36225,90 @@
                 },
                 "size": {
                  "type": "number"
+                },
+                "scan": {
+                 "anyOf": [
+                  {
+                   "type": "object",
+                   "properties": {
+                    "at": {
+                     "type": "string"
+                    },
+                    "sha256": {
+                     "type": "string"
+                    },
+                    "partial": {
+                     "type": "boolean"
+                    },
+                    "findings": {
+                     "type": "array",
+                     "items": {
+                      "type": "object",
+                      "properties": {
+                       "rule": {
+                        "type": "string"
+                       },
+                       "severity": {
+                        "type": "string"
+                       },
+                       "match": {
+                        "type": "string"
+                       },
+                       "inner": {
+                        "type": "string"
+                       }
+                      },
+                      "required": [
+                       "rule",
+                       "severity",
+                       "match",
+                       "inner"
+                      ],
+                      "additionalProperties": false
+                     }
+                    },
+                    "virustotal": {
+                     "anyOf": [
+                      {
+                       "type": "object",
+                       "properties": {
+                        "known": {
+                         "type": "boolean"
+                        },
+                        "malicious": {
+                         "type": "number"
+                        },
+                        "suspicious": {
+                         "type": "number"
+                        },
+                        "link": {
+                         "type": "string"
+                        }
+                       },
+                       "required": [
+                        "known"
+                       ],
+                       "additionalProperties": false
+                      },
+                      {
+                       "type": "null"
+                      }
+                     ]
+                    }
+                   },
+                   "required": [
+                    "at",
+                    "sha256",
+                    "partial",
+                    "findings",
+                    "virustotal"
+                   ],
+                   "additionalProperties": false
+                  },
+                  {
+                   "type": "null"
+                  }
+                 ]
                 }
                },
                "required": [
@@ -35820,6 +36344,9 @@
              "serverId": {
               "type": "string"
              },
+             "server": {
+              "type": "string"
+             },
              "permissions": {
               "type": "array",
               "items": {
@@ -35834,6 +36361,7 @@
             "required": [
              "id",
              "serverId",
+             "server",
              "permissions",
              "expiresAt"
             ],
@@ -36399,6 +36927,168 @@
      }
     ],
     "responses": {
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/tickets/{ticketId}/attachments/{attachmentId}/scan": {
+   "post": {
+    "operationId": "postTicketsTicketIdAttachmentsAttachmentIdScan",
+    "summary": "Check an attachment for malware",
+    "tags": [
+     "Tickets"
+    ],
+    "description": "Requires `admin.tickets.read`.",
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "in": "path",
+      "name": "ticketId",
+      "required": true
+     },
+     {
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "in": "path",
+      "name": "attachmentId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "at": {
+           "type": "string"
+          },
+          "sha256": {
+           "type": "string"
+          },
+          "partial": {
+           "type": "boolean"
+          },
+          "findings": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "rule": {
+              "type": "string"
+             },
+             "severity": {
+              "type": "string"
+             },
+             "match": {
+              "type": "string"
+             },
+             "inner": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "rule",
+             "severity",
+             "match",
+             "inner"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "virustotal": {
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "known": {
+               "type": "boolean"
+              },
+              "malicious": {
+               "type": "number"
+              },
+              "suspicious": {
+               "type": "number"
+              },
+              "link": {
+               "type": "string"
+              }
+             },
+             "required": [
+              "known"
+             ],
+             "additionalProperties": false
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "required": [
+          "at",
+          "sha256",
+          "partial",
+          "findings",
+          "virustotal"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
      "4XX": {
       "description": "Default Response",
       "content": {
@@ -39759,6 +40449,864 @@
     }
    }
   },
+  "/api/v1/minecraft/items": {
+   "get": {
+    "operationId": "getMinecraftItems",
+    "summary": "Pictures of items",
+    "tags": [
+     "Minecraft"
+    ],
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "maxLength": 8000
+      },
+      "in": "query",
+      "name": "ids",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "propertyNames": {
+          "type": "string"
+         },
+         "additionalProperties": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/minecraft/items/names": {
+   "get": {
+    "operationId": "getMinecraftItemsNames",
+    "summary": "Ids of all items in the newest version of the game",
+    "tags": [
+     "Minecraft"
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/minecraft/heads/{uuid}": {
+   "get": {
+    "operationId": "getMinecraftHeadsUuid",
+    "summary": "The head of a player as a picture",
+    "tags": [
+     "Minecraft"
+    ],
+    "parameters": [
+     {
+      "schema": {
+       "default": "",
+       "type": "string",
+       "maxLength": 40
+      },
+      "in": "query",
+      "name": "name",
+      "required": false
+     },
+     {
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "in": "path",
+      "name": "uuid",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/minecraft/default-icon": {
+   "get": {
+    "operationId": "getMinecraftDefaultIcon",
+    "summary": "The picture that the game shows for servers without an own one",
+    "tags": [
+     "Minecraft"
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/servers/{serverId}/minecraft/map": {
+   "get": {
+    "operationId": "getServersServerIdMinecraftMap",
+    "summary": "Generated parts of a world",
+    "tags": [
+     "Minecraft"
+    ],
+    "description": "Requires `server.files.read`.",
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "pattern": "^(?!\\.)[\\w. -]{1,64}$"
+      },
+      "in": "query",
+      "name": "world",
+      "required": false
+     },
+     {
+      "schema": {
+       "type": "string",
+       "pattern": "^([0-9a-f]{8}|[0-9a-f-]{36})$"
+      },
+      "in": "path",
+      "name": "serverId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "world": {
+           "type": "string"
+          },
+          "spawn": {
+           "type": "object",
+           "properties": {
+            "x": {
+             "type": "number"
+            },
+            "z": {
+             "type": "number"
+            }
+           },
+           "required": [
+            "x",
+            "z"
+           ],
+           "additionalProperties": false
+          },
+          "dimensions": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "regions": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "x": {
+                 "type": "number"
+                },
+                "z": {
+                 "type": "number"
+                },
+                "v": {
+                 "type": "number"
+                }
+               },
+               "required": [
+                "x",
+                "z",
+                "v"
+               ],
+               "additionalProperties": false
+              }
+             }
+            },
+            "required": [
+             "id",
+             "regions"
+            ],
+            "additionalProperties": false
+           }
+          }
+         },
+         "required": [
+          "world",
+          "spawn",
+          "dimensions"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/servers/{serverId}/minecraft/map/tile": {
+   "get": {
+    "operationId": "getServersServerIdMinecraftMapTile",
+    "summary": "One region of 512×512 blocks as a picture",
+    "tags": [
+     "Minecraft"
+    ],
+    "description": "Requires `server.files.read`.",
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "pattern": "^(?!\\.)[\\w. -]{1,64}$"
+      },
+      "in": "query",
+      "name": "world",
+      "required": true
+     },
+     {
+      "schema": {
+       "type": "string",
+       "enum": [
+        "overworld",
+        "the_nether",
+        "the_end"
+       ]
+      },
+      "in": "query",
+      "name": "dimension",
+      "required": true
+     },
+     {
+      "schema": {
+       "type": "integer",
+       "minimum": -60000,
+       "maximum": 60000
+      },
+      "in": "query",
+      "name": "x",
+      "required": true
+     },
+     {
+      "schema": {
+       "type": "integer",
+       "minimum": -60000,
+       "maximum": 60000
+      },
+      "in": "query",
+      "name": "z",
+      "required": true
+     },
+     {
+      "schema": {
+       "type": "number"
+      },
+      "in": "query",
+      "name": "v",
+      "required": true
+     },
+     {
+      "schema": {
+       "type": "string",
+       "pattern": "^([0-9a-f]{8}|[0-9a-f-]{36})$"
+      },
+      "in": "path",
+      "name": "serverId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/servers/{serverId}/minecraft/map/players": {
+   "get": {
+    "operationId": "getServersServerIdMinecraftMapPlayers",
+    "summary": "Where online players are",
+    "tags": [
+     "Minecraft"
+    ],
+    "description": "Requires `server.players.read`.",
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "pattern": "^([0-9a-f]{8}|[0-9a-f-]{36})$"
+      },
+      "in": "path",
+      "name": "serverId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string"
+           },
+           "uuid": {
+            "type": "string"
+           },
+           "x": {
+            "type": "number"
+           },
+           "z": {
+            "type": "number"
+           },
+           "dimension": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "name",
+           "uuid",
+           "x",
+           "z",
+           "dimension"
+          ],
+          "additionalProperties": false
+         }
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/servers/{serverId}/minecraft/worlds/{name}/rules": {
+   "get": {
+    "operationId": "getServersServerIdMinecraftWorldsNameRules",
+    "summary": "Game rules of a world",
+    "tags": [
+     "Minecraft"
+    ],
+    "description": "Requires `server.files.read`.",
+    "parameters": [
+     {
+      "schema": {
+       "type": "string"
+      },
+      "in": "path",
+      "name": "serverId",
+      "required": true
+     },
+     {
+      "schema": {
+       "type": "string",
+       "pattern": "^(?!\\.)[\\w. -]{1,64}$"
+      },
+      "in": "path",
+      "name": "name",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "propertyNames": {
+          "type": "string"
+         },
+         "additionalProperties": {
+          "anyOf": [
+           {
+            "type": "boolean"
+           },
+           {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+           }
+          ]
+         }
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "operationId": "patchServersServerIdMinecraftWorldsNameRules",
+    "summary": "Change game rules. A running server gets them at once.",
+    "tags": [
+     "Minecraft"
+    ],
+    "description": "Requires `server.files.write`.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "propertyNames": {
+         "type": "string",
+         "pattern": "^[\\w:.]{1,80}$"
+        },
+        "additionalProperties": {
+         "anyOf": [
+          {
+           "type": "boolean"
+          },
+          {
+           "type": "integer",
+           "minimum": -2147483648,
+           "maximum": 2147483647
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "schema": {
+       "type": "string"
+      },
+      "in": "path",
+      "name": "serverId",
+      "required": true
+     },
+     {
+      "schema": {
+       "type": "string",
+       "pattern": "^(?!\\.)[\\w. -]{1,64}$"
+      },
+      "in": "path",
+      "name": "name",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/servers/{serverId}/minecraft": {
    "get": {
     "operationId": "getServersServerIdMinecraft",
@@ -40547,6 +42095,100 @@
     }
    }
   },
+  "/api/v1/servers/{serverId}/minecraft/content/auto": {
+   "put": {
+    "operationId": "putServersServerIdMinecraftContentAuto",
+    "summary": "Install updates by itself",
+    "tags": [
+     "Minecraft"
+    ],
+    "description": "Requires `server.content.manage`.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "mode": {
+          "type": "string",
+          "enum": [
+           "off",
+           "install",
+           "restart"
+          ],
+          "description": "`install` updates every night, `restart` also restarts the server if nobody plays"
+         }
+        },
+        "required": [
+         "mode"
+        ]
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "pattern": "^([0-9a-f]{8}|[0-9a-f-]{36})$"
+      },
+      "in": "path",
+      "name": "serverId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/servers/{serverId}/minecraft/content": {
    "get": {
     "operationId": "getServersServerIdMinecraftContent",
@@ -40623,13 +42265,23 @@
             },
             "additionalProperties": {}
            }
+          },
+          "auto": {
+           "type": "string",
+           "enum": [
+            "off",
+            "install",
+            "restart"
+           ],
+           "description": "`install` updates every night, `restart` also restarts the server if nobody plays"
           }
          },
          "required": [
           "folder",
           "kind",
           "sources",
-          "items"
+          "items",
+          "auto"
          ],
          "additionalProperties": false
         }
@@ -41808,6 +43460,400 @@
     }
    }
   },
+  "/api/v1/servers/{serverId}/minecraft/players/{uuid}/edit": {
+   "post": {
+    "operationId": "postServersServerIdMinecraftPlayersUuidEdit",
+    "summary": "Change inventory, health, level or place of a player",
+    "tags": [
+     "Minecraft"
+    ],
+    "description": "Requires `server.players.manage`.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "oneOf": [
+         {
+          "type": "object",
+          "properties": {
+           "do": {
+            "type": "string",
+            "enum": [
+             "set"
+            ]
+           },
+           "at": {
+            "type": "object",
+            "properties": {
+             "place": {
+              "type": "string",
+              "enum": [
+               "inventory",
+               "ender"
+              ]
+             },
+             "slot": {
+              "type": "integer",
+              "minimum": -106,
+              "maximum": 103
+             }
+            },
+            "required": [
+             "place",
+             "slot"
+            ]
+           },
+           "id": {
+            "anyOf": [
+             {
+              "type": "string",
+              "pattern": "^([a-z0-9_.-]{1,40}:)?[a-z0-9_./-]{1,80}$"
+             },
+             {
+              "type": "null"
+             }
+            ]
+           },
+           "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+           }
+          },
+          "required": [
+           "do",
+           "at",
+           "id",
+           "count"
+          ]
+         },
+         {
+          "type": "object",
+          "properties": {
+           "do": {
+            "type": "string",
+            "enum": [
+             "count"
+            ]
+           },
+           "at": {
+            "type": "object",
+            "properties": {
+             "place": {
+              "type": "string",
+              "enum": [
+               "inventory",
+               "ender"
+              ]
+             },
+             "slot": {
+              "type": "integer",
+              "minimum": -106,
+              "maximum": 103
+             }
+            },
+            "required": [
+             "place",
+             "slot"
+            ]
+           },
+           "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99
+           }
+          },
+          "required": [
+           "do",
+           "at",
+           "count"
+          ]
+         },
+         {
+          "type": "object",
+          "properties": {
+           "do": {
+            "type": "string",
+            "enum": [
+             "move"
+            ]
+           },
+           "at": {
+            "type": "object",
+            "properties": {
+             "place": {
+              "type": "string",
+              "enum": [
+               "inventory",
+               "ender"
+              ]
+             },
+             "slot": {
+              "type": "integer",
+              "minimum": -106,
+              "maximum": 103
+             }
+            },
+            "required": [
+             "place",
+             "slot"
+            ]
+           },
+           "to": {
+            "type": "object",
+            "properties": {
+             "place": {
+              "type": "string",
+              "enum": [
+               "inventory",
+               "ender"
+              ]
+             },
+             "slot": {
+              "type": "integer",
+              "minimum": -106,
+              "maximum": 103
+             }
+            },
+            "required": [
+             "place",
+             "slot"
+            ]
+           }
+          },
+          "required": [
+           "do",
+           "at",
+           "to"
+          ]
+         },
+         {
+          "type": "object",
+          "properties": {
+           "do": {
+            "type": "string",
+            "enum": [
+             "give"
+            ]
+           },
+           "id": {
+            "type": "string",
+            "pattern": "^([a-z0-9_.-]{1,40}:)?[a-z0-9_./-]{1,80}$"
+           },
+           "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2304
+           }
+          },
+          "required": [
+           "do",
+           "id",
+           "count"
+          ]
+         },
+         {
+          "type": "object",
+          "properties": {
+           "do": {
+            "type": "string",
+            "enum": [
+             "empty"
+            ]
+           },
+           "place": {
+            "type": "string",
+            "enum": [
+             "inventory",
+             "ender"
+            ]
+           }
+          },
+          "required": [
+           "do",
+           "place"
+          ]
+         },
+         {
+          "type": "object",
+          "properties": {
+           "do": {
+            "type": "string",
+            "enum": [
+             "gamemode"
+            ]
+           },
+           "value": {
+            "type": "string",
+            "enum": [
+             "survival",
+             "creative",
+             "adventure",
+             "spectator"
+            ]
+           }
+          },
+          "required": [
+           "do",
+           "value"
+          ]
+         },
+         {
+          "type": "object",
+          "properties": {
+           "do": {
+            "type": "string",
+            "enum": [
+             "heal"
+            ]
+           }
+          },
+          "required": [
+           "do"
+          ]
+         },
+         {
+          "type": "object",
+          "properties": {
+           "do": {
+            "type": "string",
+            "enum": [
+             "level"
+            ]
+           },
+           "value": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+           }
+          },
+          "required": [
+           "do",
+           "value"
+          ]
+         },
+         {
+          "type": "object",
+          "properties": {
+           "do": {
+            "type": "string",
+            "enum": [
+             "teleport"
+            ]
+           },
+           "x": {
+            "type": "number"
+           },
+           "y": {
+            "type": "number"
+           },
+           "z": {
+            "type": "number"
+           }
+          },
+          "required": [
+           "do",
+           "x",
+           "y",
+           "z"
+          ]
+         },
+         {
+          "type": "object",
+          "properties": {
+           "do": {
+            "type": "string",
+            "enum": [
+             "visit"
+            ]
+           },
+           "player": {
+            "type": "string",
+            "pattern": "^[^\\s\"\\\\@]{1,32}$"
+           }
+          },
+          "required": [
+           "do",
+           "player"
+          ]
+         }
+        ]
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "schema": {
+       "type": "string"
+      },
+      "in": "path",
+      "name": "serverId",
+      "required": true
+     },
+     {
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "in": "path",
+      "name": "uuid",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/servers/{serverId}/minecraft/players/action": {
    "post": {
     "operationId": "postServersServerIdMinecraftPlayersAction",
@@ -41842,7 +43888,7 @@
          },
          "player": {
           "type": "string",
-          "pattern": "^[.*\\w-]{1,32}$"
+          "pattern": "^[^\\s\"\\\\@]{1,32}$"
          },
          "ip": {
           "anyOf": [
@@ -42517,6 +44563,73 @@
        }
       }
      },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/servers/{serverId}/minecraft/icon": {
+   "get": {
+    "operationId": "getServersServerIdMinecraftIcon",
+    "summary": "The picture in the server list, or the one of the game",
+    "tags": [
+     "Minecraft"
+    ],
+    "description": "Requires `server.console.read`.",
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "pattern": "^([0-9a-f]{8}|[0-9a-f-]{36})$"
+      },
+      "in": "path",
+      "name": "serverId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
      "4XX": {
       "description": "Default Response",
       "content": {
@@ -43796,6 +45909,128 @@
     }
    }
   },
+  "/api/v1/servers/{serverId}/minecraft/resourcepacks/store": {
+   "post": {
+    "operationId": "postServersServerIdMinecraftResourcepacksStore",
+    "summary": "Take a pack from a store and host it",
+    "tags": [
+     "Minecraft"
+    ],
+    "description": "Requires `server.content.manage`.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "source": {
+          "type": "string",
+          "enum": [
+           "modrinth",
+           "hangar",
+           "curseforge"
+          ]
+         },
+         "projectId": {
+          "type": "string",
+          "maxLength": 100
+         },
+         "versionId": {
+          "type": "string",
+          "maxLength": 100
+         },
+         "apply": {
+          "default": true,
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "source",
+         "projectId"
+        ]
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "pattern": "^([0-9a-f]{8}|[0-9a-f-]{36})$"
+      },
+      "in": "path",
+      "name": "serverId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "jobId": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "jobId"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/servers/{serverId}/minecraft/resourcepacks/apply": {
    "post": {
     "operationId": "postServersServerIdMinecraftResourcepacksApply",
@@ -44380,23 +46615,236 @@
       "content": {
        "application/json": {
         "schema": {
-         "type": "array",
-         "items": {
-          "type": "object",
-          "properties": {
-           "id": {
-            "type": "string"
-           },
-           "available": {
-            "type": "boolean"
+         "type": "object",
+         "properties": {
+          "setups": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "available": {
+              "type": "boolean"
+             },
+             "installed": {
+              "type": "boolean"
+             },
+             "values": {
+              "type": "object",
+              "propertyNames": {
+               "type": "string"
+              },
+              "additionalProperties": {}
+             }
+            },
+            "required": [
+             "id",
+             "available",
+             "installed",
+             "values"
+            ],
+            "additionalProperties": false
            }
           },
-          "required": [
-           "id",
-           "available"
-          ],
-          "additionalProperties": false
-         }
+          "ports": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "port": {
+              "type": "number"
+             },
+             "primary": {
+              "type": "boolean"
+             }
+            },
+            "required": [
+             "port",
+             "primary"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "presets": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "properties": {
+              "type": "object",
+              "propertyNames": {
+               "type": "string"
+              },
+              "additionalProperties": {}
+             },
+             "plugins": {
+              "type": "array",
+              "items": {
+               "type": "string"
+              }
+             },
+             "ranks": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "name": {
+                 "type": "string"
+                },
+                "prefix": {
+                 "type": "string"
+                },
+                "weight": {
+                 "type": "number"
+                },
+                "permissions": {
+                 "type": "array",
+                 "items": {
+                  "type": "string"
+                 }
+                }
+               },
+               "required": [
+                "name",
+                "prefix",
+                "weight",
+                "permissions"
+               ],
+               "additionalProperties": false
+              }
+             },
+             "rules": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "name": {
+                 "type": "string"
+                },
+                "value": {
+                 "type": [
+                  "boolean",
+                  "number"
+                 ]
+                }
+               },
+               "required": [
+                "name",
+                "value"
+               ],
+               "additionalProperties": false
+              }
+             },
+             "world": {
+              "type": "string",
+              "enum": [
+               "normal",
+               "flat",
+               "void"
+              ]
+             },
+             "active": {
+              "type": "boolean",
+              "description": "This server was set up with it"
+             }
+            },
+            "required": [
+             "id",
+             "properties",
+             "plugins",
+             "ranks",
+             "rules",
+             "world",
+             "active"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "name": {
+           "description": "The name chosen in the last setup",
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "ranks": {
+           "anyOf": [
+            {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "name": {
+                "type": "string"
+               },
+               "prefix": {
+                "type": "string"
+               },
+               "weight": {
+                "type": "number"
+               },
+               "permissions": {
+                "type": "array",
+                "items": {
+                 "type": "string"
+                }
+               }
+              },
+              "required": [
+               "name",
+               "prefix",
+               "weight",
+               "permissions"
+              ],
+              "additionalProperties": false
+             }
+            },
+            {
+             "type": "null"
+            }
+           ],
+           "description": "The ranks as they were set up last"
+          },
+          "logos": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {
+            "type": "object",
+            "properties": {
+             "name": {
+              "type": "string"
+             },
+             "icon": {
+              "type": [
+               "string",
+               "null"
+              ]
+             }
+            },
+            "required": [
+             "name",
+             "icon"
+            ],
+            "additionalProperties": false
+           }
+          }
+         },
+         "required": [
+          "setups",
+          "ports",
+          "presets",
+          "name",
+          "ranks",
+          "logos"
+         ],
+         "additionalProperties": false
         }
        }
       }
@@ -44481,6 +46929,14 @@
             "name"
            ]
           }
+         },
+         "settings": {
+          "default": {},
+          "type": "object",
+          "propertyNames": {
+           "type": "string"
+          },
+          "additionalProperties": {}
          }
         }
        }
@@ -44504,6 +46960,8 @@
         "luckperms",
         "voicechat",
         "geyser",
+        "server",
+        "world",
         "velocity"
        ]
       },

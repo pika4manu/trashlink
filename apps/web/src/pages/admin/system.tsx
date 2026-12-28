@@ -2,10 +2,12 @@ import { useParams } from '@tanstack/react-router'
 import { Trash2 } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Channels } from '../../app/channels.tsx'
+import { ImagePick } from '../../app/image-pick.tsx'
 import { NumberInput } from '../../app/inputs.tsx'
 import { showJob } from '../../app/jobs.tsx'
 import { Markdown } from '../../app/markdown.tsx'
 import { loadLook, useCan } from '../../app/session.tsx'
+import picture from '../../assets/login.webp'
 import { api, type Result, refresh, useApi } from '../../lib/api.ts'
 import { ago, bytes, date, dateTime } from '../../lib/format.ts'
 import { languages, t } from '../../lib/i18n.ts'
@@ -22,6 +24,7 @@ import {
   Input,
   LinkButton,
   Load,
+  Logo,
   Menu,
   Note,
   PageHeader,
@@ -65,7 +68,7 @@ export function SettingsPage() {
           exact: true,
         }))}
       />
-      <div className="mt-5 max-w-3xl">
+      <div className="mt-5">
         <Load q={q}>{q.data && <Section key={section} name={section} s={q.data} />}</Load>
       </div>
     </>
@@ -157,9 +160,20 @@ function Section({ name, s }: { name: string; s: Settings }) {
                 <Field
                   label={t('Logo')}
                   optional
-                  hint={t('Address of an image. SVG or PNG with a transparent background fits best.')}
+                  hint={t('An image with a transparent background fits best.')}
                 >
-                  <Input type="url" value={g.logoUrl} onChange={(e) => set({ logoUrl: e.target.value })} />
+                  <ImagePick
+                    label={t('Change logo')}
+                    value={g.logoUrl || null}
+                    link
+                    fit="contain"
+                    size={[512, 256]}
+                    onChange={(logoUrl) => set({ logoUrl })}
+                    className="h-16 w-32 p-2"
+                    imageClass="object-contain"
+                  >
+                    <Logo />
+                  </ImagePick>
                 </Field>
                 <Field
                   label={t('Color')}
@@ -184,11 +198,16 @@ function Section({ name, s }: { name: string; s: Settings }) {
                   </div>
                 </Field>
                 <Field label={t('Background of the login page')} optional>
-                  <Input
-                    type="url"
-                    value={g.loginBackground}
-                    onChange={(e) => set({ loginBackground: e.target.value })}
-                  />
+                  <ImagePick
+                    label={t('Change background')}
+                    value={g.loginBackground || null}
+                    link
+                    size={[1920, 1440]}
+                    onChange={(loginBackground) => set({ loginBackground })}
+                    className="h-36 w-48"
+                  >
+                    <img src={picture} alt="" className="size-full object-cover" />
+                  </ImagePick>
                 </Field>
               </>
             )}
@@ -819,7 +838,7 @@ export function SystemPage() {
   const can = useCan()('admin.settings.manage')
   const s = useApi('/admin/settings')
   return (
-    <div className="grid max-w-4xl gap-5">
+    <div className="grid gap-5">
       <PageHeader title={t('Updates and backups')} />
       {can && (
         <>

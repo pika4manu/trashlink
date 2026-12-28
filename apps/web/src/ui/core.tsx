@@ -1,14 +1,18 @@
 import { ContextMenu as C } from '@base-ui/react/context-menu'
 import { Dialog as D } from '@base-ui/react/dialog'
 import { Menu as M } from '@base-ui/react/menu'
+import { Select as S } from '@base-ui/react/select'
 import { Switch as Sw } from '@base-ui/react/switch'
 import { Tooltip as T } from '@base-ui/react/tooltip'
 import { Link } from '@tanstack/react-router'
 import clsx from 'clsx'
 import { Check, ChevronDown, Copy, Eye, EyeOff, LoaderCircle, MoreHorizontal, X } from 'lucide-react'
 import {
+  Children,
   type ComponentProps,
   createContext,
+  Fragment,
+  isValidElement,
   type ReactElement,
   type ReactNode,
   use,
@@ -27,14 +31,14 @@ export { clsx }
 export type Variant = 'primary' | 'default' | 'ghost' | 'danger'
 const variants: Record<Variant, string> = {
   primary: 'bg-brand text-brand-ink border-brand font-medium hover:opacity-90',
-  default: 'bg-panel border-line hover:bg-raise',
+  default: 'bg-panel border-edge hover:bg-raise',
   ghost: 'border-transparent hover:bg-raise',
-  danger: 'bg-panel border-line text-bad hover:bg-raise hover:border-bad',
+  danger: 'bg-bad/10 border-transparent text-bad hover:bg-bad/20',
 }
 export const buttonClass = (variant: Variant = 'default', size: 'sm' | 'md' = 'md', extra?: string) =>
   clsx(
     'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border transition-colors duration-100 disabled:opacity-50 disabled:cursor-not-allowed',
-    size === 'sm' ? 'min-h-7 px-2 text-sm pointer-coarse:min-h-11' : 'min-h-(--control) px-3',
+    size === 'sm' ? 'min-h-8 px-3 text-sm pointer-coarse:min-h-11' : 'min-h-(--control) px-4',
     variants[variant],
     extra,
   )
@@ -177,27 +181,86 @@ export const Input = ({ className, ...p }: ComponentProps<'input'>) => (
 export const Textarea = ({ className, ...p }: ComponentProps<'textarea'>) => (
   <textarea rows={4} {...useField()} {...p} className={clsx('control py-1.5', className)} />
 )
+interface Option {
+  value: string
+  label: ReactNode
+  disabled?: boolean
+}
+const optionsOf = (nodes: ReactNode): Option[] =>
+  Children.toArray(nodes).flatMap((n) => {
+    if (!isValidElement<{ value?: string; children?: ReactNode; disabled?: boolean }>(n)) return []
+    const { value, children, disabled } = n.props
+    if (n.type === Fragment) return optionsOf(children)
+    return [{ value: String(value ?? children ?? ''), label: children, ...(disabled ? { disabled } : {}) }]
+  })
+/** Takes options as a list or as <option> elements, and reports a choice like the element of the browser. */
 export function Select({
   className,
   children,
-  options,
+  options = [],
+  value,
+  onChange,
+  disabled,
+  required,
+  id,
   ...p
-}: ComponentProps<'select'> & { options?: { value: string; label: string }[] }) {
+}: {
+  className?: string | undefined
+  children?: ReactNode
+  options?: { value: string; label: string }[]
+  value: string | number | undefined
+  onChange?: (e: { target: { value: string } }) => void
+  disabled?: boolean | undefined
+  required?: boolean | undefined
+  id?: string
+  title?: string
+  'aria-label'?: string
+}) {
+  const field = useField()
+  const list: Option[] = [...options, ...optionsOf(children)]
+  const now = String(value ?? '')
   return (
-    <span className={clsx('relative inline-flex min-w-0', className ?? 'w-full')}>
-      <select {...useField()} {...p} className="control appearance-none pe-8">
-        {options?.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-        {children}
-      </select>
-      <ChevronDown
-        aria-hidden
-        className="pointer-events-none absolute end-2.5 top-1/2 size-4 -translate-y-1/2 text-dim"
-      />
-    </span>
+    <S.Root
+      value={now}
+      disabled={disabled ?? false}
+      required={required ?? false}
+      onValueChange={(v) => onChange?.({ target: { value: String(v ?? '') } })}
+    >
+      <S.Trigger
+        {...field}
+        {...(id ? { id } : {})}
+        {...p}
+        className={clsx(
+          'control inline-flex! min-w-0 cursor-default items-center gap-2 text-start hover:bg-raise data-popup-open:border-ink',
+          className ?? 'w-full',
+        )}
+      >
+        <span className="min-w-0 flex-1 truncate">{list.find((o) => o.value === now)?.label ?? now}</span>
+        <ChevronDown
+          aria-hidden
+          className="size-4 flex-none text-dim transition-transform duration-150 in-data-popup-open:rotate-180"
+        />
+      </S.Trigger>
+      <S.Portal>
+        <S.Positioner alignItemWithTrigger={false} sideOffset={6} className="z-50 outline-none">
+          <S.Popup className="layer max-h-[min(22rem,var(--available-height))] min-w-[max(var(--anchor-width),9rem)] max-w-[min(26rem,var(--available-width))] overflow-y-auto overscroll-contain rounded-xl border bg-panel p-1.5 shadow-float outline-none">
+            {list.map((o) => (
+              <S.Item
+                key={o.value}
+                value={o.value}
+                disabled={o.disabled ?? false}
+                className="flex min-h-9 cursor-default items-center gap-3 rounded-lg px-2.5 outline-none select-none data-disabled:opacity-50 data-highlighted:bg-raise data-selected:font-medium pointer-coarse:min-h-11"
+              >
+                <S.ItemText className="min-w-0 flex-1">{o.label}</S.ItemText>
+                <S.ItemIndicator className="flex-none">
+                  <Check className="size-4" />
+                </S.ItemIndicator>
+              </S.Item>
+            ))}
+          </S.Popup>
+        </S.Positioner>
+      </S.Portal>
+    </S.Root>
   )
 }
 export function PasswordInput(p: ComponentProps<'input'>) {
@@ -382,8 +445,11 @@ export function Dialog({
   children,
   wide,
   bare,
+  plain,
 }: {
   bare?: boolean
+  /** Without a close button: the question has its own buttons. */
+  plain?: boolean
   open: boolean
   onClose: () => void
   title: ReactNode
@@ -399,31 +465,35 @@ export function Dialog({
       }}
     >
       <D.Portal>
-        <D.Backdrop className="layer fixed inset-0 z-40 bg-black/50" />
+        <D.Backdrop forceRender className="layer fixed inset-0 z-40 bg-black/60 backdrop-blur-md" />
         <D.Popup
           className={clsx(
-            'layer fixed inset-x-3 top-[8vh] z-50 mx-auto flex max-h-[84dvh] flex-col rounded-lg border bg-panel shadow-float outline-none max-sm:top-auto max-sm:bottom-3',
-            wide ? 'max-w-3xl' : 'max-w-lg',
+            'fixed z-50 flex flex-col border bg-panel shadow-float outline-none',
+            wide
+              ? 'sheet inset-y-3 end-3 w-[min(46rem,calc(100vw-1.5rem))] rounded-2xl'
+              : 'layer inset-x-3 top-1/2 mx-auto max-h-[86dvh] max-w-md -translate-y-1/2 rounded-2xl max-sm:top-auto max-sm:bottom-3 max-sm:translate-y-0',
           )}
         >
           {bare ? (
             <D.Title className="sr-only">{title}</D.Title>
           ) : (
-            <div className="flex items-start gap-3 px-5 pt-4 pb-3">
+            <div className="flex items-start gap-3 px-6 pt-5 pb-3">
               <div className="min-w-0 flex-1">
                 <D.Title className="text-lg font-semibold">{title}</D.Title>
                 {description && <D.Description className="mt-0.5 text-dim">{description}</D.Description>}
               </div>
-              <D.Close
-                aria-label={t('Close')}
-                className="-me-2 grid size-(--control) place-items-center rounded-md text-dim hover:bg-raise hover:text-ink"
-              >
-                <X className="size-4" />
-              </D.Close>
+              {!plain && (
+                <D.Close
+                  aria-label={t('Close')}
+                  className="-me-2 -mt-1 grid size-8 flex-none place-items-center rounded-md text-dim hover:bg-raise hover:text-ink pointer-coarse:size-11"
+                >
+                  <X className="size-4" />
+                </D.Close>
+              )}
             </div>
           )}
           {children && (
-            <div className={clsx('min-h-0 overflow-y-auto', bare ? 'p-3' : 'px-5 pt-1 pb-5')}>{children}</div>
+            <div className={clsx('min-h-0 overflow-y-auto', bare ? 'p-3' : 'px-6 pt-1 pb-6')}>{children}</div>
           )}
         </D.Popup>
       </D.Portal>
@@ -441,7 +511,7 @@ export interface MenuItem {
   checked?: boolean
 }
 const row =
-  'flex min-h-8 w-full cursor-default items-center gap-2 rounded px-2 text-start outline-none data-highlighted:bg-raise data-disabled:opacity-50 pointer-coarse:min-h-11'
+  'flex min-h-9 w-full cursor-default items-center gap-2.5 rounded-lg px-2.5 text-start outline-none data-highlighted:bg-raise data-disabled:opacity-50 pointer-coarse:min-h-11'
 export function Menu({
   trigger,
   items,
@@ -470,7 +540,7 @@ export function Menu({
       />
       <M.Portal>
         <M.Positioner sideOffset={4} align="end" className="z-50 outline-none">
-          <M.Popup className="layer max-h-[70dvh] min-w-44 max-w-80 overflow-y-auto rounded-lg border bg-panel p-1 shadow-float outline-none">
+          <M.Popup className="layer max-h-[70dvh] min-w-48 max-w-80 overflow-y-auto rounded-xl border bg-panel p-1.5 shadow-float outline-none">
             <Rows items={list} />
           </M.Popup>
         </M.Positioner>
@@ -518,7 +588,7 @@ export function ContextMenu({
       {list.length > 0 && (
         <C.Portal>
           <C.Positioner className="z-50 outline-none">
-            <C.Popup className="layer min-w-44 max-w-80 rounded-lg border bg-panel p-1 shadow-float outline-none">
+            <C.Popup className="layer min-w-48 max-w-80 rounded-xl border bg-panel p-1.5 shadow-float outline-none">
               <Rows items={list} />
             </C.Popup>
           </C.Positioner>
@@ -624,7 +694,7 @@ export function Messages() {
           </div>
         ))}
       </div>
-      <Dialog open={!!q} onClose={() => done(false)} title={q?.title}>
+      <Dialog open={!!q} onClose={() => done(false)} title={q?.title} plain>
         {q && (
           <form
             className="grid gap-4"
@@ -665,10 +735,12 @@ export function Messages() {
 // ── Content ─────────────────────────────────────────────────────────────
 export function PageHeader({
   title,
+  icon,
   description,
   actions,
 }: {
   title: string
+  icon?: ReactNode
   description?: ReactNode
   actions?: ReactNode
 }) {
@@ -678,7 +750,8 @@ export function PageHeader({
   }, [title])
   if (Themed) return <Themed title={title} {...(description ? { description } : {})} actions={actions} />
   return (
-    <header className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3">
+    <header className="col-span-full mb-6 flex flex-wrap items-center gap-x-4 gap-y-3">
+      {icon}
       <div className="min-w-0 flex-1">
         <h1>{title}</h1>
         {description && <p className="mt-0.5 text-dim">{description}</p>}
@@ -707,7 +780,7 @@ export function Panel({
       {(title || actions) && (
         <div
           className={clsx(
-            'flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3',
+            'flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-4',
             (flush || children === undefined) && children !== undefined && 'border-b',
           )}
         >
@@ -723,7 +796,7 @@ export function Panel({
         (flush ? (
           children
         ) : (
-          <div className={clsx('px-4 pb-4', !title && !actions && 'pt-4')}>{children}</div>
+          <div className={clsx('px-5 pb-5', !title && !actions && 'pt-5')}>{children}</div>
         ))}
     </section>
   )
@@ -739,14 +812,16 @@ export function Note({
   children?: ReactNode
   actions?: ReactNode
 }) {
-  const c = { info: 'border-s-info', warn: 'border-s-warn', bad: 'border-s-bad', ok: 'border-s-ok' }[kind]
+  const c = {
+    info: 'bg-info/8 border-info/25',
+    warn: 'bg-warn/8 border-warn/25',
+    bad: 'bg-bad/8 border-bad/30',
+    ok: 'bg-ok/8 border-ok/25',
+  }[kind]
   return (
     <div
       role={kind === 'bad' ? 'alert' : 'note'}
-      className={clsx(
-        'flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-s-4 bg-panel px-4 py-2.5',
-        c,
-      )}
+      className={clsx('flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-4 py-3', c)}
     >
       <div className="min-w-0 flex-1 basis-60">
         {title && <p className="font-medium">{title}</p>}
@@ -768,7 +843,7 @@ export function EmptyState({
   const Themed = part('EmptyState')
   if (Themed) return <Themed title={title} {...(hint ? { hint } : {})} action={action} />
   return (
-    <div className="grid justify-items-center gap-1 px-6 py-12 text-center">
+    <div className="grid justify-items-center gap-1 px-6 py-14 text-center">
       <p className="font-medium">{title}</p>
       {hint && <p className="max-w-md text-dim">{hint}</p>}
       {action && <div className="mt-3 flex flex-wrap justify-center gap-2">{action}</div>}
@@ -828,8 +903,8 @@ export type Tone = 'ok' | 'warn' | 'bad' | 'info' | 'off'
 export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
   const shape = {
     ok: 'rounded-full bg-current',
-    warn: 'rounded-[2px] bg-current',
-    bad: 'rotate-45 rounded-[1px] bg-current',
+    warn: 'rounded-full bg-current',
+    bad: 'rounded-full bg-current',
     info: 'rounded-full border-2 border-current border-t-transparent animate-spin',
     off: 'rounded-full border-2 border-current',
   }[tone]
@@ -846,7 +921,9 @@ export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
   )
 }
 export const Tag = ({ children }: { children: ReactNode }) => (
-  <span className="inline-block max-w-full truncate rounded border px-1.5 text-xs text-dim">{children}</span>
+  <span className="inline-block max-w-full truncate rounded-full bg-raise px-2 py-0.5 text-xs text-dim">
+    {children}
+  </span>
 )
 export function Progress({ value, max, label }: { value: number; max: number; label: string }) {
   const known = max > 0
@@ -866,7 +943,18 @@ export function Progress({ value, max, label }: { value: number; max: number; la
   )
 }
 /** How much of a limit is used. Turns amber near the limit; the number next to it says the same. */
-export function Meter({ value, max, label }: { value: number; max: number; label: string }) {
+export function Meter({
+  value,
+  max,
+  label,
+  plain,
+}: {
+  value: number
+  max: number
+  label: string
+  /** A full bar is nothing to worry about. */
+  plain?: boolean
+}) {
   const p = max > 0 ? Math.min(100, (value / max) * 100) : 0
   return (
     <div
@@ -878,7 +966,7 @@ export function Meter({ value, max, label }: { value: number; max: number; label
       className="h-[3px] rounded-full bg-raise"
     >
       <div
-        className={clsx('h-full rounded-full', p > 90 ? 'bg-warn' : 'bg-dim')}
+        className={clsx('h-full rounded-full', p > 90 && !plain ? 'bg-warn' : 'bg-dim')}
         style={{ width: `${p}%` }}
       />
     </div>
@@ -946,7 +1034,7 @@ export const Code = ({ children, copyText }: { children: string; copyText?: stri
 )
 export function Tabs({ items }: { items: { to: string; label: ReactNode; exact?: boolean }[] }) {
   return (
-    <nav className="mb-4 flex gap-1 overflow-x-auto border-b">
+    <nav className="col-span-full mb-6 flex gap-1 overflow-x-auto border-b">
       {items.map((i) => (
         <Link
           key={i.to}
@@ -973,7 +1061,11 @@ export function Segmented<T extends string>({
   label: string
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-md border p-0.5">
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="inline-flex max-w-full overflow-x-auto rounded-md border border-edge bg-field p-1"
+    >
       {options.map((o) => (
         <button
           key={o.value}
@@ -982,7 +1074,7 @@ export function Segmented<T extends string>({
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={clsx(
-            'min-h-7 rounded px-2.5 text-sm pointer-coarse:min-h-10',
+            'min-h-7 whitespace-nowrap rounded-[7px] px-3 text-sm pointer-coarse:min-h-10',
             value === o.value ? 'bg-raise font-medium' : 'text-dim hover:text-ink',
           )}
         >

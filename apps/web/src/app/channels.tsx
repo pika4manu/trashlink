@@ -75,7 +75,7 @@ export function Channels({ admin }: { admin?: boolean }) {
   })
   const p = (id: string) => ({ path: { channelId: id } })
   return (
-    <div className="max-w-4xl">
+    <div>
       <PageHeader
         title={admin ? t('Notifications of the panel') : t('Notifications')}
         description={

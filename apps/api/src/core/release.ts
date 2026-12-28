@@ -17,8 +17,10 @@ export type Channel = z.output<typeof channelFile>
 export async function latestRelease(channel: 'stable' | 'beta'): Promise<Channel | null> {
   if (!config.releaseKey) return null
   const url = `${config.releases}/channels/${channel}.json`
-  const o = { maxBytes: 200_000, allowPrivate: !config.releases.startsWith('https://github.com/') }
+  const o = { maxBytes: 2_000_000, allowPrivate: !config.releases.startsWith('https://github.com/') }
   const [body, sig] = await Promise.all([safeFetch(url, o), safeFetch(`${url}.sig`, o)])
+  // Nothing was released in this channel yet.
+  if (body.status === 404) return null
   if (body.status !== 200 || sig.status !== 200)
     throw new Error(`HTTP ${body.status === 200 ? sig.status : body.status}`)
   if (!verifyEd25519(config.releaseKey, body.body, Buffer.from(sig.text().trim(), 'base64')))

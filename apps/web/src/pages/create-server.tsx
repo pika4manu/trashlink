@@ -123,7 +123,7 @@ function Create({ admin }: { admin: boolean }) {
         }
       >
         <Form
-          className="max-w-4xl"
+          className=""
           submit={image ? t('Create server') : undefined}
           onSubmit={async () => {
             const body = {

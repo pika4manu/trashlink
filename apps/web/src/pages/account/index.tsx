@@ -1,6 +1,9 @@
 import { Check, KeyRound, Monitor, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { encode } from 'uqr'
+import { Avatar, newPicture } from '../../app/avatar.tsx'
+import { Brand } from '../../app/brands.tsx'
+import { ImagePick } from '../../app/image-pick.tsx'
 import { addPasskey, passkeysPossible } from '../../app/passkey.ts'
 import { Slot } from '../../app/plugins.tsx'
 import { savePrefs, signOut, useConfig, useMe } from '../../app/session.tsx'
@@ -44,10 +47,11 @@ export function Profile() {
   })
   const own = Intl.DateTimeFormat().resolvedOptions().timeZone
   return (
-    <div className="grid max-w-3xl gap-5">
+    <div className="grid items-start gap-5 2xl:grid-cols-2">
       <PageHeader title={t('Profile')} />
       <Panel title={t('Account')}>
         <div className="grid gap-5">
+          <Picture id={me.id} />
           <Form
             submit={t('Save')}
             disabled={name === me.username}
@@ -151,11 +155,6 @@ export function Profile() {
             checked={!!p.privacyBlur}
             onChange={(e) => void look.run({ privacyBlur: e.target.checked })}
           />
-          <Checkbox
-            label={t('Show running tasks in the corner')}
-            checked={p.taskTray !== false}
-            onChange={(e) => void look.run({ taskTray: e.target.checked })}
-          />
         </div>
       </Panel>
       <Slot name="account.section" />
@@ -198,6 +197,31 @@ export function Profile() {
           {t('Delete account')}
         </Button>
       </Panel>
+    </div>
+  )
+}
+function Picture({ id }: { id: string }) {
+  return (
+    <div className="flex items-center gap-4">
+      <ImagePick
+        label={t('Change picture')}
+        value={null}
+        canRemove
+        store="none"
+        size={[256, 256]}
+        className="size-16"
+        onChange={async (image) => {
+          if (image) await api.put('/account/avatar', { body: { image } })
+          else await api.delete('/account/avatar')
+          newPicture()
+        }}
+      >
+        <Avatar id={id} className="size-full" />
+      </ImagePick>
+      <p className="text-sm text-dim">
+        {t('Click the picture to change it.')}{' '}
+        {t('Without your own picture, the one from Discord or another linked account is used.')}
+      </p>
     </div>
   )
 }
@@ -263,7 +287,7 @@ export function Security() {
       void act.run(fn)
   }
   return (
-    <div className="grid max-w-3xl gap-5">
+    <div className="grid items-start gap-5 2xl:grid-cols-2">
       <PageHeader title={t('Security')} />
       {me.twoFactorRequired && (
         <Note kind="warn" title={t('This panel requires a second factor')}>
@@ -413,6 +437,7 @@ export function Security() {
               const l = links.data?.find((x) => x.slug === p.slug)
               return (
                 <li key={p.slug} className="flex items-center gap-3 px-4 py-2.5">
+                  <Brand kind={p.kind} className="size-5" />
                   <span className="flex-1">
                     {p.name} {l && <span className="text-dim">{l.label}</span>}
                   </span>

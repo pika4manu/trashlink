@@ -1,6 +1,7 @@
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { Avatar } from '../../app/avatar.tsx'
 import { NumberInput, ServerPicker, SizeInput, type UserRow } from '../../app/inputs.tsx'
 import { Permissions } from '../../app/permissions.tsx'
 import { useCan, useMe } from '../../app/session.tsx'
@@ -124,11 +125,12 @@ export function Users() {
               <tbody className="rows">
                 {l.map((u) => (
                   <tr key={u.id}>
-                    <td className="px-4 py-1.5">
+                    <td className="flex items-center gap-2 px-4 py-1.5">
+                      <Avatar id={u.id} />
                       <LinkButton
                         variant="ghost"
                         size="sm"
-                        className="-ms-2 font-medium!"
+                        className="px-1.5! font-medium!"
                         to={`/admin/users/${u.id}`}
                       >
                         {u.username}
@@ -303,9 +305,10 @@ export function UserPage() {
   const manage = can('admin.users.manage')
   const self = me.id === u.id
   return (
-    <div className="max-w-5xl">
+    <div>
       <PageHeader
         title={u.username}
+        icon={<Avatar id={u.id} className="size-11" />}
         description={<Sensitive>{u.email}</Sensitive>}
         actions={
           <>
@@ -667,7 +670,7 @@ export function Roles() {
     await refresh('/admin/roles')
   })
   return (
-    <div className="max-w-4xl">
+    <div>
       <PageHeader
         title={t('Roles')}
         description={t(

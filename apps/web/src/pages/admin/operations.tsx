@@ -118,7 +118,7 @@ export function Alerts() {
   )
   const later = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString()
   return (
-    <div className="max-w-5xl">
+    <div>
       <PageHeader
         title={t('Alerts')}
         actions={
@@ -646,7 +646,7 @@ export function Announcements() {
       <Badge tone="ok">{t('visible')}</Badge>
     )
   return (
-    <div className="max-w-4xl">
+    <div>
       <PageHeader
         title={t('Announcements')}
         description={t('Shown at the top of the panel.')}

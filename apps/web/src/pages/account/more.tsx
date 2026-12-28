@@ -39,7 +39,7 @@ export function ApiKeys() {
     await refresh('/account/api-keys')
   })
   return (
-    <div className="max-w-4xl">
+    <div>
       <PageHeader
         title={t('API keys')}
         description={t('For scripts, hosting software and AI clients.')}
@@ -230,7 +230,7 @@ export function SshKeys() {
     await refresh('/account/ssh-keys')
   })
   return (
-    <div className="max-w-4xl">
+    <div>
       <PageHeader
         title={t('SSH keys')}
         description={t('Connect to your server files with SFTP without a password.')}
@@ -330,7 +330,7 @@ export function Approvals() {
     expired: [t('Expired'), 'off'],
   }
   return (
-    <div className="max-w-4xl">
+    <div>
       <PageHeader
         title={t('Approvals')}
         description={t('AI clients wait here before they change something.')}

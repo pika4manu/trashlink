@@ -1,6 +1,6 @@
 import { imageSpec } from '@airlink/schemas'
 import { expect, test } from 'vitest'
-import { exportPtdl, importEgg } from '../src/core/egg.ts'
+import { exportEgg, importEgg } from '../src/core/egg.ts'
 
 /** Eggs come from strangers. Damaged ones must give a clear error, never a crash or an endless loop. */
 const good = JSON.stringify({
@@ -68,7 +68,7 @@ test('damaged eggs give an error or a valid egg', () => {
     }
     read++
     imageSpec.parse(egg.spec)
-    importEgg(JSON.stringify(exportPtdl(egg.spec, null)))
+    importEgg(JSON.stringify(exportEgg(egg.spec, null)))
   }
   expect(read).toBeGreaterThan(500)
   expect(({} as { x?: number }).x).toBeUndefined()

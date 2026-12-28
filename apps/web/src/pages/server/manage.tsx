@@ -2,6 +2,7 @@ import { useNavigate, useParams } from '@tanstack/react-router'
 import { ArrowDown, ArrowUp, Globe, Plus, Star, Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { ActivityList } from '../../app/activity.tsx'
+import { Avatar } from '../../app/avatar.tsx'
 import { Lines, NumberInput, type Variable, VariableField } from '../../app/inputs.tsx'
 import { JobStatus, showJob } from '../../app/jobs.tsx'
 import { Permissions } from '../../app/permissions.tsx'
@@ -38,6 +39,7 @@ import {
   Segmented,
   Select,
   Sensitive,
+  Tabs,
   Tag,
   Textarea,
   Toggle,
@@ -105,7 +107,7 @@ function StartupForm({ d }: { d: Result<'/servers/{serverId}/startup'> }) {
     : [{ name: d.dockerImage, ref: d.dockerImage }, ...d.images]
   return (
     <Form
-      className="max-w-4xl"
+      className=""
       submit={write ? t('Save') : undefined}
       disabled={!dirty}
       onSubmit={async () => {
@@ -679,7 +681,9 @@ export function People() {
             {d?.users.map((u) => (
               <li key={u.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5">
                 <span className="min-w-0 flex-1">
-                  <span className="block font-medium">{u.username}</span>
+                  <span className="flex items-center gap-2.5 font-medium">
+                    <Avatar id={u.userId} /> {u.username}
+                  </span>
                   <span className="block text-sm text-dim">
                     <Sensitive>{u.email}</Sensitive>
                   </span>
@@ -878,6 +882,18 @@ export function ActivityPage() {
   )
 }
 
+function SettingsTabs() {
+  const s = useServer()
+  const b = `/servers/${s.shortId}`
+  return s.can('server.git.read') ? (
+    <Tabs
+      items={[
+        { to: `${b}/settings`, label: t('General') },
+        { to: `${b}/git`, label: 'Git' },
+      ]}
+    />
+  ) : null
+}
 export function Git() {
   const s = useServer()
   const q = useApi('/servers/{serverId}/git', at(s))
@@ -902,6 +918,7 @@ export function Git() {
     })
   return (
     <>
+      <SettingsTabs />
       <PageHeader
         title="Git"
         description={t('Copies files from a repository to the server.')}
@@ -1197,7 +1214,8 @@ export function SettingsPage() {
     toast(t('Saved.'))
   }
   return (
-    <div className="grid max-w-3xl gap-5">
+    <div className="grid items-start gap-5 2xl:grid-cols-2">
+      <SettingsTabs />
       <PageHeader
         title={t('Settings')}
         actions={

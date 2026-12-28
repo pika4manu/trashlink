@@ -1,9 +1,10 @@
 import { useNavigate } from '@tanstack/react-router'
-import { Play, RotateCw, Server, Square, User } from 'lucide-react'
+import { ChevronRight, Play, RotateCw, Server as ServerCog, Square, User } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { api, useApi } from '../lib/api.ts'
 import { t } from '../lib/i18n.ts'
 import { clsx, Dialog, toast, toastError, useDebounced } from '../ui/core.tsx'
+import type { Server } from './servers.tsx'
 import { useCan, useMe } from './session.tsx'
 import { accountNav, currentServer, paletteOpen, useAdminNav, useGlobalNav, useNav } from './shell.tsx'
 
@@ -29,9 +30,12 @@ export default function Palette() {
   const [q, setQ] = useState('')
   const [at, setAt] = useState(0)
   const search = useDebounced(q.trim(), 150)
-  const servers = useApi(
+  const [more, setMore] = useState(false)
+  const servers = useApi('/servers', { query: { search, limit: 6 } as any }, { keep: true })
+  const wide = can('admin.servers.read') || can('admin.tickets.read')
+  const others = useApi(
     '/servers',
-    { query: { search, limit: 6, scope: can('admin.servers.read') ? 'all' : 'mine' } as any },
+    wide && search ? { query: { search, limit: 8, scope: 'others' } as any } : null,
     { keep: true },
   )
   const users = useApi(
@@ -52,7 +56,24 @@ export default function Palette() {
   }
   const n = q.trim().toLowerCase()
   const seen = new Set<string>()
-  const hits: Hit[] = [
+  const found = (l: Server[] = []) =>
+    l
+      .filter(
+        (x) =>
+          !n ||
+          `${x.name} ${x.shortId} ${x.address?.port} ${x.owner.username} ${x.description}`
+            .toLowerCase()
+            .includes(n),
+      )
+      .map((x) => ({
+        id: x.id,
+        label: x.name,
+        hint: x.relation === 'owner' ? x.image.name : x.owner.username,
+        icon: <ServerCog />,
+        run: to(`/servers/${x.shortId}`),
+      }))
+  const foreign = n && wide ? found(others.data?.items) : []
+  const own: Hit[] = [
     ...(s && nav.path.startsWith('/servers/')
       ? (
           [
@@ -64,21 +85,7 @@ export default function Palette() {
           .filter(([a, l]) => s.can(`server.power.${a}`) && n && l.toLowerCase().includes(n))
           .map(([a, l, icon]) => ({ id: a, label: l, icon, run: power(a) }))
       : []),
-    ...(servers.data?.items ?? [])
-      .filter(
-        (x) =>
-          !n ||
-          `${x.name} ${x.shortId} ${x.address?.port} ${x.owner.username} ${x.description}`
-            .toLowerCase()
-            .includes(n),
-      )
-      .map((x) => ({
-        id: x.id,
-        label: x.name,
-        hint: x.relation === 'admin' ? x.owner.username : x.image.name,
-        icon: <Server />,
-        run: to(`/servers/${x.shortId}`),
-      })),
+    ...found(servers.data?.items),
     ...pages
       .flatMap((g) => g.items.map((e) => ({ e, g })))
       .filter(
@@ -100,6 +107,21 @@ export default function Palette() {
       run: to(`/admin/users/${u.id}`),
     })),
   ].slice(0, 14)
+  const hits: Hit[] = [
+    ...own,
+    ...(foreign.length
+      ? [
+          {
+            id: 'others',
+            label: t('Servers of others'),
+            hint: `${foreign.length}${others.data?.nextCursor ? '+' : ''}`,
+            icon: <ChevronRight className={clsx('transition-transform', more && 'rotate-90')} />,
+            run: () => setMore(!more),
+          },
+          ...(more ? foreign : []),
+        ]
+      : []),
+  ]
   const i = Math.min(at, hits.length - 1)
   return (
     <Dialog open bare onClose={close} title={t('Search')}>
@@ -141,6 +163,7 @@ export default function Palette() {
             className={clsx(
               'flex min-h-9 cursor-pointer items-center gap-3 rounded-md px-2.5 [&>svg]:size-4 [&>svg]:text-dim',
               k === i && 'bg-raise',
+              h.id === 'others' && 'mt-2 text-dim',
             )}
           >
             {h.icon}
@@ -149,7 +172,7 @@ export default function Palette() {
           </li>
         ))}
       </ul>
-      {!hits.length && !servers.isLoading && (
+      {!hits.length && !servers.isLoading && !others.isLoading && (
         <p className="py-6 text-center text-dim">{t('Nothing found for “{q}”.', { q })}</p>
       )}
     </Dialog>

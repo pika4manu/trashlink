@@ -640,10 +640,6 @@ export function Images() {
                     manage &&
                       !!i.updateUrl && { label: t('Look for an update'), onClick: () => setUpdate(i) },
                     { label: t('Export'), href: `/api/v1/admin/images/${i.id}/export` },
-                    {
-                      label: t('Export for Pterodactyl'),
-                      href: `/api/v1/admin/images/${i.id}/export?format=ptdl`,
-                    },
                     i.servers > 0 && { label: t('Show servers'), to: `/admin/servers?image=${i.id}` },
                     manage && {
                       label: t('Delete'),
@@ -869,7 +865,7 @@ export function Templates() {
     await refresh('/server-templates')
   })
   return (
-    <div className="max-w-4xl">
+    <div>
       <PageHeader
         title={t('Templates')}
         description={t('Ready-made choices for new servers.')}
