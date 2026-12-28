@@ -175,11 +175,11 @@ const usualTitle = (t: ReturnType<typeof useText>, k: Section['kind']) =>
   ({ facts: t.everyServer, games: t.games, steps: t.how, rules: t.rulesTitle, text: t.ownText })[k]
 function Sections({
   info: d,
-  list,
+  page,
   pictures,
 }: {
   info: PublicInfo
-  list: Section[]
+  page: 'start' | 'mine'
   pictures: Record<string, string>
 }) {
   const t = useText()
@@ -238,8 +238,8 @@ function Sections({
       </div>
     )
   }
-  return list
-    .filter((s) => s.on && (s.kind !== 'games' || d.games.length))
+  return d.page.sections
+    .filter((s) => s[page] && (s.kind !== 'games' || d.games.length))
     .map((s) => (
       <section key={s.id} style={stack(14)}>
         {(s.title || s.kind !== 'text') && <h2>{fill(s.title || usualTitle(t, s.kind), v)}</h2>}
@@ -309,7 +309,7 @@ function Start({ skip }: { skip: () => void }) {
           <Picture src={pictures.banner} style={{ marginBottom: 0, borderRadius: 'var(--radius-lg)' }} />
         )}
       </section>
-      <Sections info={d} list={p.start} pictures={pictures} />
+      <Sections info={d} page="start" pictures={pictures} />
     </div>
   )
 }
@@ -470,7 +470,7 @@ function MyPage() {
         {d.servers.length < d.info.perUser && (d.info.open || !d.servers.length) && (
           <Create key={d.servers.length} info={d.info} pictures={pictures} done={load} />
         )}
-        <Sections info={d.info} list={page.mine} pictures={pictures} />
+        <Sections info={d.info} page="mine" pictures={pictures} />
       </div>
     </>
   )
@@ -624,7 +624,7 @@ function Top() {
   const { data: d, load } = useData<Mine>('/mine', 10)
   if (!d) return null
   if (!d.servers.length)
-    return d.info.open ? (
+    return d.info.open && d.info.page.showOffer ? (
       <div style={{ marginBottom: 12 }}>
         <Note
           title={t.offer}
@@ -978,79 +978,85 @@ function Sort<T>({
   )
 }
 const newId = () => Math.random().toString(36).slice(2, 12)
-/** The parts of one page: which, in what order and with what title. */
-function Parts({ list, onChange }: { list: Section[]; onChange: (l: Section[]) => void }) {
+/** All sections, each with its title, its content and where it is shown. */
+function SectionList({
+  list,
+  onChange,
+  content,
+}: {
+  list: Section[]
+  onChange: (l: Section[]) => void
+  content: (s: Section, change: (p: Partial<Section>) => void) => ReactNode
+}) {
   const t = useText()
-  const change = (i: number, p: Partial<Section>) =>
-    onChange(list.map((s, n) => (n === i ? { ...s, ...p } : s)))
+  const [open, setOpen] = useState('')
   return (
     <div style={stack(10)}>
-      <div>
-        <strong>{t.sectionsTitle}</strong>
-        <p style={{ ...dim, fontSize: 13 }}>{t.sectionsHint}</p>
-      </div>
-      {list.map((s, i) => (
-        <div key={s.id} style={{ ...card, ...stack(12), padding: '10px 14px' }}>
-          <div style={{ ...row, flexWrap: 'nowrap' }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <Checkbox
-                label={s.kind === 'text' ? s.title || t.ownText : usualTitle(t, s.kind)}
-                checked={s.on}
-                onChange={(e) => change(i, { on: e.target.checked })}
-              />
-            </div>
-            <Sort list={list} i={i} onChange={onChange} fixed={s.kind !== 'text'} />
-          </div>
-          {s.on && (
-            <Field label={t.titleLabel}>
-              <Input
-                value={s.title}
-                placeholder={s.kind === 'text' ? '' : usualTitle(t, s.kind)}
-                maxLength={120}
-                onChange={(e) => change(i, { title: e.target.value })}
-              />
-            </Field>
-          )}
-          {s.on && s.kind === 'text' && (
-            <>
-              <Field label={t.textLabel}>
-                <Textarea
-                  rows={3}
-                  value={s.text}
-                  maxLength={5000}
-                  onChange={(e) => change(i, { text: e.target.value })}
-                />
-              </Field>
-              <div style={grid(220)}>
-                <Field label={t.linkLabel} hint={t.linkHint}>
-                  <Input
-                    value={s.link}
-                    maxLength={500}
-                    pattern="(https?://|/).*"
-                    onChange={(e) => change(i, { link: e.target.value })}
-                  />
-                </Field>
-                <Field label={t.linkTextLabel}>
-                  <Input
-                    value={s.linkText}
-                    maxLength={60}
-                    onChange={(e) => change(i, { linkText: e.target.value })}
-                  />
-                </Field>
+      {list.map((s, i) => {
+        const change = (p: Partial<Section>) => onChange(list.map((x) => (x === s ? { ...x, ...p } : x)))
+        const usual = usualTitle(t, s.kind)
+        return (
+          <section key={s.id} aria-label={s.title || usual} style={{ ...card, padding: '10px 14px' }}>
+            <div style={row}>
+              <div style={{ ...row, flex: '1 1 200px', minWidth: 0, overflowWrap: 'anywhere' }}>
+                <strong style={{ minWidth: 0 }}>{s.title || usual}</strong>
+                {!s.start && !s.mine && <Badge tone="off">{t.hidden}</Badge>}
               </div>
-            </>
-          )}
-        </div>
-      ))}
+              <div style={{ ...row, gap: 16 }}>
+                <Checkbox
+                  label={t.startTitle}
+                  checked={s.start}
+                  onChange={(e) => change({ start: e.target.checked })}
+                />
+                {s.kind !== 'games' && (
+                  <Checkbox
+                    label={t.minePage}
+                    checked={s.mine}
+                    onChange={(e) => change({ mine: e.target.checked })}
+                  />
+                )}
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                <Sort list={list} i={i} onChange={onChange} fixed={s.kind !== 'text'} />
+                <Button
+                  type="button"
+                  size="sm"
+                  aria-expanded={open === s.id}
+                  onClick={() => setOpen(open === s.id ? '' : s.id)}
+                >
+                  {open === s.id ? t.done : t.editLook}
+                </Button>
+              </div>
+            </div>
+            {open === s.id && (
+              <div
+                style={{ ...stack(14), marginTop: 12, paddingTop: 14, borderTop: '1px solid var(--line)' }}
+              >
+                <Field label={t.titleLabel}>
+                  <Input
+                    value={s.title}
+                    placeholder={s.kind === 'text' ? '' : usual}
+                    maxLength={120}
+                    onChange={(e) => change({ title: e.target.value })}
+                  />
+                </Field>
+                {content(s, change)}
+              </div>
+            )}
+          </section>
+        )
+      })}
       <div>
         <Button
           type="button"
-          onClick={() =>
+          onClick={() => {
+            const id = newId()
             onChange([
               ...list,
-              { id: newId(), kind: 'text', on: true, title: '', text: '', link: '', linkText: '' },
+              { id, kind: 'text', start: true, mine: false, title: '', text: '', link: '', linkText: '' },
             ])
-          }
+            setOpen(id)
+          }}
         >
           {t.addText}
         </Button>
@@ -1189,11 +1195,76 @@ function Settings({ d, load, pages }: { d: AdminData; load: () => Promise<unknow
   }
   const usual = [t.step1, t.step2, t.step3]
   const steps = c.steps.length ? c.steps : usual
+  const content = (s: Section, change: (p: Partial<Section>) => void) => {
+    if (s.kind === 'facts') return <p style={dim}>{t.factsFrom}</p>
+    if (s.kind === 'games') return <p style={dim}>{t.gamesFrom}</p>
+    if (s.kind === 'rules') return text('rules', t.content, t.rules)
+    if (s.kind === 'steps')
+      return (
+        <div style={stack(10)}>
+          <span style={{ fontWeight: 500 }}>{t.content}</span>
+          {steps.map((s, i) => (
+            <div key={i} style={{ ...row, flexWrap: 'nowrap', alignItems: 'start' }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <Textarea
+                  aria-label={fill(t.step, { n: i + 1 })}
+                  rows={2}
+                  value={s}
+                  maxLength={500}
+                  onChange={(e) =>
+                    set(
+                      'steps',
+                      steps.map((x, n) => (n === i ? e.target.value : x)),
+                    )
+                  }
+                />
+              </div>
+              <Sort list={steps} i={i} onChange={(l) => set('steps', l)} />
+            </div>
+          ))}
+          <div style={row}>
+            <Button type="button" disabled={steps.length >= 12} onClick={() => set('steps', [...steps, ''])}>
+              {t.addStep}
+            </Button>
+            {c.steps.length > 0 && (
+              <Button type="button" variant="ghost" onClick={() => set('steps', [])}>
+                {t.usual}
+              </Button>
+            )}
+          </div>
+        </div>
+      )
+    return (
+      <>
+        <Field label={t.content}>
+          <Textarea
+            rows={3}
+            value={s.text}
+            maxLength={5000}
+            onChange={(e) => change({ text: e.target.value })}
+          />
+        </Field>
+        <div style={grid(220)}>
+          <Field label={t.linkLabel} hint={t.linkHint}>
+            <Input
+              value={s.link}
+              maxLength={500}
+              pattern="(https?://|/).*"
+              onChange={(e) => change({ link: e.target.value })}
+            />
+          </Field>
+          <Field label={t.linkTextLabel}>
+            <Input value={s.linkText} maxLength={60} onChange={(e) => change({ linkText: e.target.value })} />
+          </Field>
+        </div>
+      </>
+    )
+  }
   if (pages)
     return (
       <Form submit={t.save} onSubmit={submit}>
         <p style={dim}>{t.fillHint}</p>
-        <Panel title={t.startTitle} description={t.startHint}>
+        <Panel title={t.topStart} description={t.startHint}>
           <div style={stack(14)}>
             {text('headline', t.headlineLabel, t.headline, false)}
             {text('text', t.textLabel, t.intro)}
@@ -1205,57 +1276,26 @@ function Settings({ d, load, pages }: { d: AdminData; load: () => Promise<unknow
               most={1200}
               onImage={(data) => setFresh((o) => ({ ...o, banner: data }))}
             />
-            <Parts list={c.start} onChange={(l) => set('start', l)} />
           </div>
         </Panel>
-        <Panel title={t.minePage} description={t.minePageHint}>
+        <Panel title={t.topMine} description={t.minePageHint}>
           <div style={stack(14)}>
             {text('mineTitle', t.headlineLabel, c.perUser > 1 ? t.titleMany : t.title, false)}
             {text('mineText', t.textLabel, c.perUser > 1 ? t.pageHintMany : t.pageHint)}
             {text('createTitle', t.createTitleLabel, t.createTitle, false)}
             {text('createText', t.createTextLabel, t.createHint)}
-            <Parts list={c.mine} onChange={(l) => set('mine', l)} />
           </div>
         </Panel>
-        <Panel title={t.stepsTitle} description={t.stepsHint}>
-          <div style={stack(10)}>
-            {steps.map((s, i) => (
-              <div key={i} style={{ ...row, flexWrap: 'nowrap', alignItems: 'start' }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <Textarea
-                    aria-label={fill(t.step, { n: i + 1 })}
-                    rows={2}
-                    value={s}
-                    maxLength={500}
-                    onChange={(e) =>
-                      set(
-                        'steps',
-                        steps.map((x, n) => (n === i ? e.target.value : x)),
-                      )
-                    }
-                  />
-                </div>
-                <Sort list={steps} i={i} onChange={(l) => set('steps', l)} />
-              </div>
-            ))}
-            <div style={row}>
-              <Button
-                type="button"
-                disabled={steps.length >= 12}
-                onClick={() => set('steps', [...steps, ''])}
-              >
-                {t.addStep}
-              </Button>
-              {c.steps.length > 0 && (
-                <Button type="button" variant="ghost" onClick={() => set('steps', [])}>
-                  {t.usual}
-                </Button>
-              )}
-            </div>
-          </div>
+        <Panel title={t.dashboard} description={t.dashboardHint}>
+          <Toggle
+            checked={c.showOffer}
+            onChange={(v) => set('showOffer', v)}
+            label={t.showOffer}
+            hint={t.showOfferHint}
+          />
         </Panel>
-        <Panel title={t.rulesTitle} description={t.rulesHint}>
-          {text('rules', t.textLabel, t.rules)}
+        <Panel title={t.sectionsTitle} description={t.sectionsHint}>
+          <SectionList list={c.sections} onChange={(l) => set('sections', l)} content={content} />
         </Panel>
       </Form>
     )

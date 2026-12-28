@@ -25,9 +25,9 @@ Visitors land on a start page with the games, the size of a server and the queue
 Under **Free hosting → Pages** you change what people read on the start page and on the page **Free server**:
 
 - The headline, the text, the button and a picture at the top
-- The parts of each page: turn them on or off, sort them and give them other titles
-- Own texts, with a link if you like
-- The steps under **How it works**, and the rules
+- The sections, such as **How it works** and **Rules**: choose on which page each one is shown, sort them, and click **Edit** to change the title and content. A section has the same content on both pages.
+- Own sections, with a link if you like
+- The banner on the dashboard that offers a free server: turn it on or off
 
 Empty fields show the usual text in the language of the reader. A text of your own is the same for everyone. These words in a text are replaced:
 

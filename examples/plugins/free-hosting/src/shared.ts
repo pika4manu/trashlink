@@ -1,8 +1,11 @@
-/** One part of a page. Every built-in kind is there once, own texts as often as wanted. */
+/** One section, with one content for both pages. Every built-in kind is there once, own texts as often as wanted. */
 export interface Section {
   id: string
   kind: 'facts' | 'games' | 'steps' | 'rules' | 'text'
-  on: boolean
+  /** Shown on the start page. */
+  start: boolean
+  /** Shown on the page after signing in. */
+  mine: boolean
   /** Empty: the usual one. */
   title: string
   /** Only for own texts. */
@@ -19,12 +22,13 @@ export interface Pages {
   showPlaces: boolean
   rules: string
   steps: string[]
-  start: Section[]
+  sections: Section[]
+  /** Shows on the dashboard that people can have a free server. */
+  showOffer: boolean
   mineTitle: string
   mineText: string
   createTitle: string
   createText: string
-  mine: Section[]
   /** Groups of eggs, in this order. */
   categories: { id: string; name: string }[]
 }
@@ -90,10 +94,11 @@ export const tools = [
   'setups',
   'motd',
 ] as const
-const part = (kind: Section['kind'], on = true): Section => ({
+const part = (kind: Section['kind'], mine = true): Section => ({
   id: kind,
   kind,
-  on,
+  start: true,
+  mine,
   title: '',
   text: '',
   link: '',
@@ -108,12 +113,12 @@ export const defaults: Config = {
   showPlaces: true,
   rules: '',
   steps: [],
-  start: [part('facts'), part('games'), part('steps'), part('rules')],
+  sections: [part('facts'), part('games', false), part('steps', false), part('rules')],
+  showOffer: true,
   mineTitle: '',
   mineText: '',
   createTitle: '',
   createText: '',
-  mine: [part('facts'), part('steps', false), part('rules')],
   categories: [],
   slots: 5,
   maxServers: 0,

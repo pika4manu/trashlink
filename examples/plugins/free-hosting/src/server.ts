@@ -90,16 +90,17 @@ const pageKeys = [
   'showPlaces',
   'rules',
   'steps',
-  'start',
+  'sections',
+  'showOffer',
   'mineTitle',
   'mineText',
   'createTitle',
   'createText',
-  'mine',
   'categories',
 ] as const satisfies readonly (keyof Pages)[]
 /** Every built-in part stays once, whatever was sent. */
-const sections = (v: unknown, usual: Section[]): Section[] => {
+const sections = (v: unknown): Section[] => {
+  const usual = defaults.sections
   const seen = new Set<string>()
   const l = list(v, 40)
     .map((x): Section => {
@@ -108,7 +109,9 @@ const sections = (v: unknown, usual: Section[]): Section[] => {
       return {
         id: own ? str(x.id, 40) : str(x?.kind, 40),
         kind: x?.kind,
-        on: !!x?.on,
+        start: !!x?.start,
+        // The form to create a server already shows the games there.
+        mine: !!x?.mine && x.kind !== 'games',
         title: str(x?.title, 120),
         text: own ? str(x.text, 5000) : '',
         link: own && /^(https?:\/\/|\/(?!\/))/i.test(link) ? link : '',
@@ -118,7 +121,27 @@ const sections = (v: unknown, usual: Section[]): Section[] => {
     .filter(
       (x) => (x.kind === 'text' || usual.some((u) => u.kind === x.kind)) && !seen.has(x.id) && seen.add(x.id),
     )
-  return [...l, ...usual.filter((u) => !seen.has(u.id)).map((u) => ({ ...u, on: false }))]
+  return [...l, ...usual.filter((u) => !seen.has(u.id)).map((u) => ({ ...u, start: false, mine: false }))]
+}
+/** Version 1.1.0 had one list of sections for each page. */
+const joined = (stored: Record<string, any> | null | undefined): Partial<Config> => {
+  if (!stored?.start && !stored?.mine) return stored ?? {}
+  const { start = [], mine = [], ...rest } = stored
+  const other = (x: any) => mine.find((m: any) => m.id === x.id)
+  return {
+    ...rest,
+    sections: sections([
+      ...start.map((x: any) => ({
+        ...x,
+        title: x.title || other(x)?.title,
+        start: x.on,
+        mine: other(x)?.on,
+      })),
+      ...mine
+        .filter((m: any) => !start.some((x: any) => x.id === m.id))
+        .map((m: any) => ({ ...m, start: false, mine: m.on })),
+    ]),
+  }
 }
 const minutes = (from: Date, now = Date.now()) => (now - from.getTime()) / 60_000
 /** How long a place stays reserved after a stop, so a restart does not mean waiting again. */
@@ -139,7 +162,7 @@ export default definePlugin({
     }
     const count = async (where: string) =>
       (await q<{ n: number }>(`select count(*)::int n from servers where not trashed and ${where}`))[0]!.n
-    let config: Config = { ...defaults, ...(await ctx.kv.get<Partial<Config>>('config')) }
+    let config: Config = { ...defaults, ...joined(await ctx.kv.get('config')) }
 
     /** Own pictures of eggs as data addresses, by egg. */
     const pictures: Record<string, { version: string; data: string }> = {}
@@ -773,7 +796,7 @@ export default definePlugin({
           c[k] = list(v, 50)
             .map((x) => ({ id: str(x?.id, 40), name: str(x?.name, 60) }))
             .filter((x) => x.id && x.name)
-        else if (k === 'start' || k === 'mine') c[k] = sections(v, defaults[k])
+        else if (k === 'sections') c[k] = sections(v)
         else if (k in defaults)
           c[k] = typeof defaults[k as keyof Config] === 'boolean' ? !!v : String(v).slice(0, 5000)
       }
