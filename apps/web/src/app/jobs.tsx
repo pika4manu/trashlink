@@ -231,6 +231,17 @@ export function JobDialog() {
     </Dialog>
   )
 }
+/** Makes the page as much longer as the list is high, so buttons at the very end can be scrolled out from under it. */
+const makeRoom = (el: HTMLElement) => {
+  const o = new ResizeObserver(() => {
+    document.body.style.paddingBlockEnd = `${el.offsetHeight}px`
+  })
+  o.observe(el)
+  return () => {
+    o.disconnect()
+    document.body.style.paddingBlockEnd = ''
+  }
+}
 /** Small progress list in the corner. Everything keeps running when it is closed. */
 export function TaskTray() {
   const me = useMe()
@@ -261,6 +272,7 @@ export function TaskTray() {
     list.filter(active).length + ups.filter((u) => u.state === 'running' || u.state === 'waiting').length
   return (
     <section
+      ref={makeRoom}
       aria-label={t('Tasks')}
       className="fixed end-5 bottom-5 z-30 w-85 max-w-[calc(100vw-2rem)] rounded-lg border bg-panel shadow-float max-md:end-4 max-md:bottom-[calc(4.75rem+env(safe-area-inset-bottom))]"
     >
