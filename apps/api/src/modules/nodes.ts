@@ -5,7 +5,7 @@ import { sql } from 'kysely'
 import { z } from 'zod'
 import { audit, diff } from '../core/audit.ts'
 import { issueToken } from '../core/auth.ts'
-import { config } from '../core/config.ts'
+import { config, daemonVersion } from '../core/config.ts'
 import { sha256, uuidv7 } from '../core/crypto.ts'
 import { ApiError, conflict, invalid, isForeignKey, isUnique, notFound } from '../core/errors.ts'
 import { checkDirect, command, isOnline } from '../core/gateway.ts'
@@ -180,7 +180,8 @@ export function installer(): string {
 export async function installCommand(nodeId: string) {
   const token = await issueToken('node.enroll', nodeId, 30)
   const origin = config.url.origin
-  const args = `--daemon-only --panel ${origin} --token ${token}`
+  // The node gets the version that belongs to this panel, whatever the newest release is.
+  const args = `--daemon-only --panel ${origin} --token ${token}${config.releaseKey ? ` --version ${daemonVersion}` : ''}`
   // Nothing vouches for a self-signed panel yet, so the command pins the content of the script. The script brings the certificate.
   const command = config.caFile
     ? `curl -fsSLk ${origin}/install.sh -o airlink-install.sh && echo "${sha256(installer()).toString('hex')}  airlink-install.sh" | sha256sum -c - && sudo bash airlink-install.sh ${args}`

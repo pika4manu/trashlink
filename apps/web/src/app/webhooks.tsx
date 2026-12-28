@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react'
+import { Pencil, Send, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { api, type Result, refresh, useApi, usePages } from '../lib/api.ts'
 import { ago } from '../lib/format.ts'
@@ -79,6 +79,7 @@ export function Webhooks({ server }: { server?: string }) {
                 label={t('Actions for {name}', { name: h.name })}
                 items={[
                   {
+                    icon: <Send />,
                     label: t('Send a test'),
                     onClick: () =>
                       void act.run(async () => {
@@ -86,7 +87,7 @@ export function Webhooks({ server }: { server?: string }) {
                         setLog(h)
                       }),
                   },
-                  { label: t('Change'), onClick: () => setEdit(h) },
+                  { icon: <Pencil />, label: t('Change'), onClick: () => setEdit(h) },
                   {
                     label: t('Delete'),
                     danger: true,

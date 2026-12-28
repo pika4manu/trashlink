@@ -23,7 +23,7 @@ export type Policy =
       allowFirstPassword?: boolean
       noApiKey?: boolean
     }
-  | { server: ServerPermission | true; elevated?: boolean }
+  | { server: ServerPermission | true; elevated?: boolean; noApiKey?: boolean }
   | { admin: AdminPermission; elevated?: boolean }
 
 export interface RouteInfo {
@@ -207,6 +207,8 @@ export async function authorize(
     throw new ApiError(403, 'password_change_required')
   if (req.pending2fa && !('user' in policy && policy.allowPending2fa))
     throw new ApiError(403, 'two_factor_setup_required')
+  if ('noApiKey' in policy && policy.noApiKey && actor.type === 'apikey')
+    throw new ApiError(403, 'session_required')
   if (policy.elevated && !actor.elevated) throw new ApiError(403, 'elevation_required')
   if ('server' in policy)
     return {
@@ -219,8 +221,6 @@ export async function authorize(
     }
   if ('admin' in policy && !canAdmin(actor, policy.admin))
     throw new ApiError(403, 'forbidden', { permission: policy.admin })
-  if ('user' in policy && policy.noApiKey && actor.type === 'apikey')
-    throw new ApiError(403, 'session_required')
   return { actor }
 }
 

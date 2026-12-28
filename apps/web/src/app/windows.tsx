@@ -1,10 +1,11 @@
 import { useNavigate, useParams } from '@tanstack/react-router'
+import { Download } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo } from 'react'
-import { useApi } from '../lib/api.ts'
+import { api, useApi } from '../lib/api.ts'
 import { t } from '../lib/i18n.ts'
-import { place } from '../lib/place.ts'
+import { go, place } from '../lib/place.ts'
 import { ServerContext } from '../pages/server/context.tsx'
-import { Load, Skeleton } from '../ui/core.tsx'
+import { Button, Dialog, LinkButton, Load, Skeleton, store, toastError } from '../ui/core.tsx'
 import { PowerButtons, StatusBadge, useServersLive } from './servers.tsx'
 
 const Editor = lazy(() => import('../pages/server/editor.tsx'))
@@ -26,19 +27,78 @@ export function popConsole(server: string): boolean {
   w.focus()
   return true
 }
-/** One editor window per server. A second file becomes a tab there. False when the browser blocks windows. */
+/** Every file has a window of its own. False when the browser blocks windows. */
 export function popEditor(server: string, file: string): boolean {
-  const w = canPop && window.open('', `airlink-editor-${server}`, size(1080, 760))
+  const w = canPop && window.open('', `airlink-editor-${server}-${file}`, size(1080, 760))
   if (!w) return false
   if (blank(w)) w.location.href = `/window/${server}/edit?${new URLSearchParams({ file })}`
-  else w.postMessage({ open: file }, location.origin)
   w.focus()
   return true
 }
 
+// ── Programs on this computer ───────────────────────────────────────────────
+/** A small helper on the computer opens files in a real editor and the console in a terminal. It exists for Windows. */
+export const canNative = canPop && !__DEMO__ && /Windows/.test(navigator.userAgent)
+const native = store(canNative && localStorage.getItem('airlink.native') === '1')
+export const useNative = () => native.use()
+export function setNative(on: boolean) {
+  localStorage.setItem('airlink.native', on ? '1' : '0')
+  native.set(on)
+}
+/** Opens a file where this person wants it. False when only the page itself is left. */
+export function openText(s: { id: string; shortId: string }, file: string): boolean {
+  if (!native.get()) return popEditor(s.shortId, file)
+  api
+    .post('/servers/{serverId}/desktop/edit', { path: { serverId: s.id }, body: { path: file } })
+    .then((r) => go(r.url), toastError)
+  return true
+}
+export function openConsole(s: { id: string; shortId: string }): boolean {
+  if (!native.get()) return popConsole(s.shortId)
+  api
+    .post('/servers/{serverId}/desktop/console', { path: { serverId: s.id } })
+    .then((r) => go(r.url), toastError)
+  return true
+}
+export function NativeSetup({ onClose }: { onClose: () => void }) {
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t('Use the programs on this PC')}
+      description={t(
+        'Files open in VS Code, Notepad++ or Notepad, and the console in a terminal window. Saving in the editor saves on the server.',
+      )}
+    >
+      <ol className="grid list-decimal gap-3 ps-5">
+        <li>
+          <p className="mb-2">{t('Download the setup for this panel. It is needed once on each PC.')}</p>
+          <LinkButton href="/api/v1/desktop/setup" icon={<Download className="size-4" />}>
+            {t('Download')}
+          </LinkButton>
+        </li>
+        <li>{t('Open the file. If Windows warns about it, choose “More info” and “Run anyway”.')}</li>
+        <li>{t('Turn it on here. The browser asks once whether it may open Airlink.')}</li>
+      </ol>
+      <div className="mt-5 flex justify-end gap-2">
+        <Button onClick={onClose}>{t('Cancel')}</Button>
+        <Button
+          variant="primary"
+          onClick={() => {
+            setNative(true)
+            onClose()
+          }}
+        >
+          {t('Turn on')}
+        </Button>
+      </div>
+    </Dialog>
+  )
+}
+
 export function ServerWindow() {
   const { server, view } = useParams({ strict: false }) as { server: string; view: string }
-  const go = useNavigate()
+  const nav = useNavigate()
   const q = useApi('/servers/{serverId}', { path: { serverId: server } })
   const s = q.data
   useServersLive(s ? [s.id] : [])
@@ -48,14 +108,7 @@ export function ServerWindow() {
   }, [s?.permissions])
   const file = new URLSearchParams(place.search).get('file') ?? ''
   const open = (f: string) =>
-    void go({ to: `/window/${server}/edit`, search: { file: f } as any, replace: true })
-  useEffect(() => {
-    const on = (e: MessageEvent) => {
-      if (e.origin === location.origin && typeof e.data?.open === 'string') open(e.data.open)
-    }
-    addEventListener('message', on)
-    return () => removeEventListener('message', on)
-  }, [server])
+    void nav({ to: `/window/${server}/edit`, search: { file: f } as any, replace: true })
   useEffect(() => {
     if (s)
       document.title =

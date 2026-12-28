@@ -2,7 +2,7 @@ import type { ImageSpec } from '@airlink/schemas'
 import { lintImage } from '@airlink/schemas/lint'
 import { parseRules } from '@airlink/schemas/rules'
 import { useNavigate, useParams } from '@tanstack/react-router'
-import { ArrowDown, ArrowUp, CircleAlert, Play, Plus, TriangleAlert, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, CircleAlert, Download, Play, Plus, Server, TriangleAlert, X } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import {
   LimitFields,
@@ -144,8 +144,12 @@ function Editor({ d }: { d: Doc }) {
             )}
             <Menu
               items={[
-                { label: t('Export'), href: `/api/v1/admin/images/${d.id}/export` },
-                d.servers.length > 0 && { label: t('Servers and versions'), onClick: () => setApply(true) },
+                { icon: <Download />, label: t('Export'), href: `/api/v1/admin/images/${d.id}/export` },
+                d.servers.length > 0 && {
+                  icon: <Server />,
+                  label: t('Servers and versions'),
+                  onClick: () => setApply(true),
+                },
               ]}
             />
             {write && (

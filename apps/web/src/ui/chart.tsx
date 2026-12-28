@@ -23,7 +23,10 @@ export function Chart({
   max,
   label,
   steps,
+  span,
 }: {
+  /** Seconds the time axis covers, up to now. Without it the axis ends where the data ends. */
+  span?: number
   steps?: 'bytes' | 'whole'
   at: number[]
   series: Series[]
@@ -48,23 +51,31 @@ export function Chart({
       {
         width: Math.max(80, el.clientWidth),
         height,
-        padding: [8, 4, 0, 0],
+        padding: [8, 26, 0, 0],
         legend: { show: false },
         cursor: { y: false, points: { size: 8 }, drag: { x: false, y: false } },
-        scales: { y: { range: (_u, _lo, hi) => [0, max && max > hi ? max : Math.max(hi * 1.1, 1)] } },
+        scales: {
+          ...(span
+            ? { x: { range: () => [Date.now() / 1000 - span, Date.now() / 1000] as [number, number] } }
+            : {}),
+          y: { range: (_u, _lo, hi) => [0, max && max > hi ? max : Math.max(hi * 1.1, 1)] },
+        },
         axes: [
           {
             stroke: dim,
             font,
             grid: { show: false },
             ticks: { show: false },
-            size: 24,
-            space: 78,
+            size: 26,
+            space: 90,
+            incrs: [1, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440, 2880, 7200, 10_080, 43_200].map(
+              (m) => m * 60,
+            ),
             values: (_u, v) =>
               v.map((x) =>
                 dateTime(
                   x * 1000,
-                  v.at(-1)! - v[0]! > 80_000
+                  v.at(-1)! - v[0]! > 90_000
                     ? { month: 'short', day: 'numeric' }
                     : { hour: '2-digit', minute: '2-digit' },
                 ),
@@ -93,8 +104,9 @@ export function Chart({
           ...series.map((s, i) => ({
             label: s.label,
             stroke: css(`--series-${i + 1}`),
-            width: 2,
-            points: { show: false },
+            width: 1.5,
+            ...(series.length === 1 ? { fill: `${css(`--series-${i + 1}`)}1f` } : {}),
+            points: { show: s.data.filter((x) => x !== null).length < 4, size: 5 },
             spanGaps: false,
           })),
         ],
@@ -121,7 +133,7 @@ export function Chart({
       plot.current = null
       setTip(null)
     }
-  }, [names, height, max, mode, table])
+  }, [names, height, max, mode, table, span])
   useEffect(() => {
     plot.current?.setData(data)
   }, [data])
@@ -130,6 +142,9 @@ export function Chart({
     <figure className="group relative min-w-0">
       <figcaption className="mb-1 flex flex-wrap items-center gap-x-4 gap-y-1">
         <span className="font-medium">{label}</span>
+        {series.length === 1 && last[0] !== null && (
+          <span className="text-sm text-dim">{format(last[0]!)}</span>
+        )}
         {series.length > 1 &&
           series.map((s, i) => (
             <span key={s.label} className="flex items-center gap-1.5 text-sm text-dim">

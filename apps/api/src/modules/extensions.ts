@@ -889,6 +889,8 @@ export default function extensions(app: FastifyInstance) {
       .values({ id: uuidv7(), name: 'Airlink', url: 'bundled:/index.json', official: true })
       .onConflict((c) => c.column('name').doNothing())
       .execute()
+    // An update of the panel can bring new packages.
+    await db.updateTable('registries').set({ fetched_at: null }).where('url', 'like', 'bundled:%').execute()
     // Started after the server is up, so a slow plugin never delays it.
     setTimeout(() => plugins.startAll().catch((err) => log.error({ err }, 'plugins could not be started')), 0)
   })

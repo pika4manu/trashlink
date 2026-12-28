@@ -1,4 +1,5 @@
-import { Copy, Pin, Trash2 } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { Bell, BellOff, Copy, EyeOff, Pencil, Pin, RotateCcw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { ActivityList } from '../../app/activity.tsx'
 import { NumberInput, ServerPicker, UserPicker } from '../../app/inputs.tsx'
@@ -162,24 +163,15 @@ export function Alerts() {
                     </span>
                     <span className="block text-sm text-dim">
                       {a.subject.type === 'node' ? (
-                        <LinkButton
-                          variant="ghost"
-                          size="sm"
-                          className="-ms-2"
-                          to={`/admin/nodes/${a.subject.id}`}
-                        >
+                        <Link className="font-medium hover:underline" to={`/admin/nodes/${a.subject.id}`}>
                           {a.subject.name}
-                        </LinkButton>
+                        </Link>
                       ) : (
-                        <LinkButton
-                          variant="ghost"
-                          size="sm"
-                          className="-ms-2"
-                          to={`/servers/${a.subject.id}`}
-                        >
+                        <Link className="font-medium hover:underline" to={`/servers/${a.subject.id}`}>
                           {a.subject.name}
-                        </LinkButton>
+                        </Link>
                       )}
+                      {' · '}
                       {[
                         a.value !== null && show(a.metric, a.value),
                         a.detail,
@@ -202,24 +194,33 @@ export function Alerts() {
                         label={t('Actions for {name}', { name: ruleName(a.rule) })}
                         items={[
                           !!a.acknowledgedAt && {
+                            icon: <RotateCcw />,
                             label: t('Open again'),
                             onClick: () => void act.run(a, { acknowledged: false }),
                           },
                           quiet
-                            ? { label: t('Unmute'), onClick: () => void act.run(a, { snoozedUntil: null }) }
+                            ? {
+                                icon: <Bell />,
+                                label: t('Unmute'),
+                                onClick: () => void act.run(a, { snoozedUntil: null }),
+                              }
                             : {
+                                icon: <BellOff />,
                                 label: t('Mute for 1 hour'),
                                 onClick: () => void act.run(a, { snoozedUntil: later(1) }),
                               },
                           !quiet && {
+                            icon: <BellOff />,
                             label: t('Mute for 1 day'),
                             onClick: () => void act.run(a, { snoozedUntil: later(24) }),
                           },
                           !quiet && {
+                            icon: <BellOff />,
                             label: t('Mute for 1 week'),
                             onClick: () => void act.run(a, { snoozedUntil: later(168) }),
                           },
                           {
+                            icon: <Pin />,
                             label: a.pinned ? t('Unpin') : t('Pin'),
                             onClick: () => void act.run(a, { pinned: !a.pinned }),
                           },
@@ -280,7 +281,7 @@ function Rules({ manage, onClose }: { manage: boolean; onClose: () => void }) {
                 <Menu
                   label={t('Actions for {name}', { name: ruleName(r.name) })}
                   items={[
-                    { label: t('Change'), onClick: () => setEdit(r) },
+                    { icon: <Pencil />, label: t('Change'), onClick: () => setEdit(r) },
                     !r.builtin && {
                       label: t('Delete'),
                       danger: true,
@@ -462,9 +463,9 @@ export function RadarPage() {
     await refresh('/admin/radar')
   })
   return (
-    <div className="max-w-6xl">
+    <div>
       <PageHeader
-        title={t('Scanner')}
+        title={t('Radar')}
         description={t('Looks for miners, stolen logins and other abuse in the files of servers.')}
         actions={
           <>
@@ -562,6 +563,7 @@ export function RadarPage() {
                       label={t('Actions for {name}', { name: f.path })}
                       items={[
                         {
+                          icon: <EyeOff />,
                           label: status === 'ignored' ? t('Do not ignore') : t('Ignore this file everywhere'),
                           onClick: () =>
                             void act.run(() =>
@@ -683,7 +685,7 @@ export function Announcements() {
                 <Menu
                   label={t('Actions for {name}', { name: n.title })}
                   items={[
-                    { label: t('Change'), onClick: () => setEdit(n) },
+                    { icon: <Pencil />, label: t('Change'), onClick: () => setEdit(n) },
                     {
                       label: t('Delete'),
                       danger: true,

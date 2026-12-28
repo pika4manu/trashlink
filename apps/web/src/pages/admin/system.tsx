@@ -1,5 +1,5 @@
 import { useParams } from '@tanstack/react-router'
-import { Trash2 } from 'lucide-react'
+import { Pencil, Trash2 } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Channels } from '../../app/channels.tsx'
 import { ImagePick } from '../../app/image-pick.tsx'
@@ -694,7 +694,7 @@ function Providers({ can }: { can: boolean }) {
                     <Menu
                       label={t('Actions for {name}', { name: p.name })}
                       items={[
-                        { label: t('Change'), onClick: () => setEdit(p) },
+                        { icon: <Pencil />, label: t('Change'), onClick: () => setEdit(p) },
                         {
                           label: t('Delete'),
                           danger: true,

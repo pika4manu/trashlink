@@ -2,6 +2,17 @@
 
 This project follows [semantic versioning](https://semver.org). The newest release is on top.
 
+## [1.0.0-beta.4]
+
+- **Updates from source:** `airlink update --channel source` builds the newest code on your machine in seconds
+- **Eggs in the store:** Paper, Purpur, Fabric, Vanilla, Velocity, Bedrock, Node.js and Python
+- **Programs on the PC:** on Windows, files open in your own editor and the console in a terminal window
+- **Editor:** every file has a window of its own, so several can be open at once
+- **Console:** pausing keeps the output, a wide search field with all its buttons, the filter as a menu, a clearer history
+- **Dialogs:** new tickets, invitations, repositories and all others are popups in the middle
+- **Look:** administration is folded at first, Git is part of the settings, icons in every menu, a calendar for dates, no gaps between cards
+- **Fixed:** showing tasks no longer moves the page, files need no empty space below a short list
+
 ## [1.0.0-beta.3]
 
 - **New look:** cleaner sidebar, header, dialogs and sign-in page, profile pictures, pictures change with a click

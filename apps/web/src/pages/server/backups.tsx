@@ -6,6 +6,7 @@ import {
   Lock,
   LockOpen,
   Pencil,
+  ScrollText,
   ShieldCheck,
   Trash2,
 } from 'lucide-react'
@@ -176,7 +177,11 @@ export default function Backups() {
                               href: `/api/v1/servers/${s.id}/backups/${b.id}/download`,
                             },
                           b.status === 'failed' &&
-                            !!b.jobId && { label: t('Show log'), onClick: () => showJob(b.jobId!) },
+                            !!b.jobId && {
+                              icon: <ScrollText />,
+                              label: t('Show log'),
+                              onClick: () => showJob(b.jobId!),
+                            },
                           s.can('server.backups.create') && {
                             label: t('Edit'),
                             icon: <Pencil />,

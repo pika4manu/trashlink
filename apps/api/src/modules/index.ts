@@ -6,6 +6,7 @@ import automations from './automations.ts'
 import backups from './backups.ts'
 import dashboard from './dashboard.ts'
 import databases from './databases.ts'
+import desktop from './desktop.ts'
 import domains from './domains.ts'
 import events from './events.ts'
 import extensions from './extensions.ts'
@@ -41,6 +42,7 @@ export const modules: ((app: FastifyInstance) => void | Promise<void>)[] = [
   servers,
   people,
   files,
+  desktop,
   backups,
   databases,
   infra,

@@ -136,7 +136,7 @@ export function IconButton({
 // ── Forms ───────────────────────────────────────────────────────────────
 const FieldId = createContext<{ id: string; hint?: string | undefined; bad: boolean } | null>(null)
 const Errors = createContext<Record<string, string>>({})
-const useField = () => {
+export const useField = () => {
   const f = use(FieldId)
   return f ? { id: f.id, 'aria-describedby': f.hint, 'aria-invalid': f.bad || undefined } : {}
 }
@@ -465,13 +465,12 @@ export function Dialog({
       }}
     >
       <D.Portal>
-        <D.Backdrop forceRender className="layer fixed inset-0 z-40 bg-black/60 backdrop-blur-md" />
+        <D.Backdrop forceRender className="layer fixed inset-0 z-40 bg-black/55 backdrop-blur-[3px]" />
         <D.Popup
           className={clsx(
             'fixed z-50 flex flex-col border bg-panel shadow-float outline-none',
-            wide
-              ? 'sheet inset-y-3 end-3 w-[min(46rem,calc(100vw-1.5rem))] rounded-2xl'
-              : 'layer inset-x-3 top-1/2 mx-auto max-h-[86dvh] max-w-md -translate-y-1/2 rounded-2xl max-sm:top-auto max-sm:bottom-3 max-sm:translate-y-0',
+            'layer inset-x-3 top-1/2 mx-auto max-h-[86dvh] -translate-y-1/2 rounded-2xl max-sm:top-auto max-sm:bottom-3 max-sm:translate-y-0',
+            wide ? 'max-w-3xl' : 'max-w-md',
           )}
         >
           {bare ? (
@@ -1032,7 +1031,11 @@ export const Code = ({ children, copyText }: { children: string; copyText?: stri
     <CopyButton text={copyText ?? children} />
   </div>
 )
-export function Tabs({ items }: { items: { to: string; label: ReactNode; exact?: boolean }[] }) {
+export function Tabs({
+  items,
+}: {
+  items: { to: string; label: ReactNode; icon?: ReactNode; exact?: boolean }[]
+}) {
   return (
     <nav className="col-span-full mb-6 flex gap-1 overflow-x-auto border-b">
       {items.map((i) => (
@@ -1040,12 +1043,35 @@ export function Tabs({ items }: { items: { to: string; label: ReactNode; exact?:
           key={i.to}
           to={i.to}
           activeOptions={{ exact: i.exact ?? false }}
-          className="whitespace-nowrap px-2.5 py-2 text-dim hover:text-ink aria-[current=page]:text-ink aria-[current=page]:shadow-[inset_0_-2px_var(--ink)]"
+          className="flex items-center gap-2 whitespace-nowrap px-2.5 py-2 text-dim hover:text-ink aria-[current=page]:text-ink aria-[current=page]:shadow-[inset_0_-2px_var(--ink)]"
         >
+          {i.icon}
           {i.label}
         </Link>
       ))}
     </nav>
+  )
+}
+/** Cards in two columns on wide screens. Each column has its own height, so short cards leave no holes. */
+export function Cards({ children }: { children: ReactNode }) {
+  const list = Children.toArray(children)
+  const column = (odd: number) => (
+    <div className="grid min-w-0 content-start gap-5 max-2xl:contents">
+      {list.map(
+        (c, i) =>
+          i % 2 === odd && (
+            <div key={i} className="min-w-0 empty:hidden" style={{ order: i }}>
+              {c}
+            </div>
+          ),
+      )}
+    </div>
+  )
+  return (
+    <div className="grid items-start gap-5 2xl:grid-cols-2">
+      {column(0)}
+      {column(1)}
+    </div>
   )
 }
 /** Switches a view without changing the address. */
@@ -1064,7 +1090,7 @@ export function Segmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className="inline-flex max-w-full overflow-x-auto rounded-md border border-edge bg-field p-1"
+      className="inline-flex w-fit max-w-full overflow-x-auto rounded-md border border-edge bg-field p-1"
     >
       {options.map((o) => (
         <button

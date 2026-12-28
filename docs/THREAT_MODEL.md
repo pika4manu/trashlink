@@ -85,13 +85,15 @@ What a compromised node **can** do: read, change and delete the data of servers 
 
 ### Extensions and supply chain
 
-| Threat                     | Control                                                                                                           | Test                                 |
-| :------------------------- | :---------------------------------------------------------------------------------------------------------------- | :----------------------------------- |
-| Malicious plugin           | Clear warning, checksums, review of rights, again when an update wants more. **Not a sandbox** for panel plugins. | `extensions.spec.ts`                 |
-| Malicious daemon extension | WASM with explicit capabilities, limited time and memory                                                          | `ext.rs`                             |
-| Compromised registry       | Signed index with a key kept offline; a version's content can never change                                        | `extensions.spec.ts`                 |
-| Compromised release        | Signed checksums, checked by installer and updater; an update never goes to an older version                      | `update.spec.ts`, `tests/install.sh` |
-| Dependency attack          | Lockfiles, three days of waiting for new versions, no install scripts, audits                                     | CI                                   |
+| Threat                     | Control                                                                                                                                                                                                                            | Test                                 |
+| :------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------- |
+| Malicious plugin           | Clear warning, checksums, review of rights, again when an update wants more. **Not a sandbox** for panel plugins.                                                                                                                  | `extensions.spec.ts`                 |
+| Malicious daemon extension | WASM with explicit capabilities, limited time and memory                                                                                                                                                                           | `ext.rs`                             |
+| Compromised registry       | Signed index with a key kept offline; a version's content can never change                                                                                                                                                         | `extensions.spec.ts`                 |
+| Compromised release        | Signed checksums, checked by installer and updater; an update never goes to an older version                                                                                                                                       | `update.spec.ts`, `tests/install.sh` |
+| Building from source       | Opt-in. Only commits of the main branch over TLS, no signature: GitHub is trusted. Builds run without root rights; the result runs with the rights of the service                                                                  | By hand                              |
+| Link to a program on a PC  | Ticket works once, for a minute; key only for files or console, 12 hours. The helper knows only panels set up on that PC, pins their certificate, never opens a file by its type, and removes control characters from console text | By hand                              |
+| Dependency attack          | Lockfiles, three days of waiting for new versions, no install scripts, audits                                                                                                                                                      | CI                                   |
 
 ## Accepted trade-offs
 

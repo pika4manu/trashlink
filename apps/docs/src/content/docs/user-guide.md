@@ -14,13 +14,13 @@ Administrators can switch to **Servers of others**. The search with <kbd>Ctrl</k
 
 The first page of a server shows its output, its address and its use of CPU, memory, disk and network. Type a command at the bottom. The arrow up brings back earlier ones, and commands you need often can be saved.
 
-- **Search** the output with Ctrl+F, or show only lines with a word or of a level such as warnings.
+- **Search** the output with Ctrl+F, or show only warnings or errors.
 - **History** opens older logs, also from before the last restart.
 - **Share log** creates a link that expires. Addresses, emails and passwords are removed from the text. An administrator has to allow this first.
 
 **Start**, **Restart** and **Stop** are at the top. Stop asks the game to save first. If it does not react, **Kill** ends it at once, and what was not saved is lost.
 
-On a computer, the button with the arrow opens the console in a window of its own.
+On a computer, the button with the arrow opens the console in a window of its own. On Windows it can also be [a real terminal window](/trashlink/files/#use-the-editor-of-your-pc).
 
 ## Tasks
 

@@ -1,5 +1,16 @@
-import { useNavigate } from '@tanstack/react-router'
-import { Trash2 } from 'lucide-react'
+import { Link, useNavigate } from '@tanstack/react-router'
+import {
+  ArrowRightLeft,
+  Ban,
+  CircleCheck,
+  Copy,
+  Download,
+  Pencil,
+  RefreshCw,
+  Server as ServerIcon,
+  SlidersHorizontal,
+  Trash2,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import {
   FeatureFields,
@@ -48,7 +59,6 @@ export function Servers() {
   const can = useCan()
   const p = new URLSearchParams(place.search)
   const [search, setSearch] = useState('')
-  const [status, setStatus] = useState('')
   const [node, setNode] = useState(p.get('node') ?? '')
   const nodes = useApi('/admin/nodes', can('admin.nodes.read') ? {} : null).data ?? []
   const q = usePages('/servers', {
@@ -56,7 +66,6 @@ export function Servers() {
       scope: 'all',
       limit: 50,
       search: useDebounced(search),
-      status,
       nodeId: node,
       ownerId: p.get('owner') ?? '',
       imageId: p.get('image') ?? '',
@@ -108,20 +117,6 @@ export function Servers() {
           placeholder={t('Name, address or owner')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-        />
-        <Select
-          aria-label={t('State')}
-          className="w-40"
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-          options={[
-            { value: '', label: t('Every state') },
-            { value: 'running', label: t('Running') },
-            { value: 'offline', label: t('Offline') },
-            { value: 'crashed', label: t('Crashed') },
-            { value: 'suspended', label: t('Suspended') },
-            { value: 'install_failed', label: t('Installation failed') },
-          ]}
         />
         {nodes.length > 1 && (
           <Select
@@ -186,14 +181,9 @@ export function Servers() {
                       />
                     </td>
                     <td className="min-w-40 px-3 py-1.5">
-                      <LinkButton
-                        variant="ghost"
-                        size="sm"
-                        className="-ms-2 font-medium!"
-                        to={`/servers/${s.shortId}`}
-                      >
+                      <Link className="font-medium hover:underline" to={`/servers/${s.shortId}`}>
                         {s.name}
-                      </LinkButton>
+                      </Link>
                       <span className="block text-sm text-dim">
                         {s.address && <Sensitive>{addressOf(s.address)}</Sensitive>}
                       </span>
@@ -219,18 +209,25 @@ export function Servers() {
                         <Menu
                           label={t('Actions for {name}', { name: s.name })}
                           items={[
-                            { label: t('Limits and owner'), onClick: () => setEdit(s.id) },
                             {
+                              icon: <SlidersHorizontal />,
+                              label: t('Limits and owner'),
+                              onClick: () => setEdit(s.id),
+                            },
+                            {
+                              icon: <ArrowRightLeft />,
                               label: t('Move to another node'),
                               disabled: nodes.length < 2,
                               onClick: () => setMove(s),
                             },
                             can('admin.servers.create') && {
+                              icon: <Copy />,
                               label: t('Copy server'),
                               onClick: () => setClone(s),
                             },
                             s.suspended
                               ? {
+                                  icon: <CircleCheck />,
                                   label: t('Lift suspension'),
                                   onClick: () =>
                                     void act.run(() =>
@@ -239,7 +236,7 @@ export function Servers() {
                                       }),
                                     ),
                                 }
-                              : { label: t('Suspend'), onClick: () => setSuspend(s) },
+                              : { icon: <Ban />, label: t('Suspend'), onClick: () => setSuspend(s) },
                             can('admin.servers.delete') && '-',
                             can('admin.servers.delete') && {
                               label: t('Delete'),
@@ -612,14 +609,9 @@ export function Images() {
             {l.map((i) => (
               <li key={i.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5">
                 <span className="min-w-0 flex-1 basis-64">
-                  <LinkButton
-                    variant="ghost"
-                    size="sm"
-                    className="-ms-2 font-medium!"
-                    to={`/admin/images/${i.id}`}
-                  >
+                  <Link className="font-medium hover:underline" to={`/admin/images/${i.id}`}>
                     {i.name}
-                  </LinkButton>
+                  </Link>
                   <span className="block truncate text-sm text-dim">{i.description}</span>
                 </span>
                 {i.outdated > 0 && (
@@ -636,11 +628,19 @@ export function Images() {
                 <Menu
                   label={t('Actions for {name}', { name: i.name })}
                   items={[
-                    { label: t('Edit'), to: `/admin/images/${i.id}` },
+                    { icon: <Pencil />, label: t('Edit'), to: `/admin/images/${i.id}` },
                     manage &&
-                      !!i.updateUrl && { label: t('Look for an update'), onClick: () => setUpdate(i) },
-                    { label: t('Export'), href: `/api/v1/admin/images/${i.id}/export` },
-                    i.servers > 0 && { label: t('Show servers'), to: `/admin/servers?image=${i.id}` },
+                      !!i.updateUrl && {
+                        icon: <RefreshCw />,
+                        label: t('Look for an update'),
+                        onClick: () => setUpdate(i),
+                      },
+                    { icon: <Download />, label: t('Export'), href: `/api/v1/admin/images/${i.id}/export` },
+                    i.servers > 0 && {
+                      icon: <ServerIcon />,
+                      label: t('Show servers'),
+                      to: `/admin/servers?image=${i.id}`,
+                    },
                     manage && {
                       label: t('Delete'),
                       danger: true,
@@ -909,7 +909,7 @@ export function Templates() {
                 <Menu
                   label={t('Actions for {name}', { name: x.name })}
                   items={[
-                    { label: t('Change'), onClick: () => setEdit(x) },
+                    { icon: <Pencil />, label: t('Change'), onClick: () => setEdit(x) },
                     {
                       label: t('Delete'),
                       danger: true,

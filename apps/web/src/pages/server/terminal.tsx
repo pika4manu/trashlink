@@ -56,7 +56,6 @@ const light: ITheme = {
   brightWhite: '#2a2a28',
 }
 export interface View {
-  filter: string
   level: 'all' | 'warn' | 'error'
   times: boolean
   paused: boolean
@@ -144,19 +143,17 @@ export default function TerminalView({
     let frame = 0
     const show = (l: Line) => {
       const o = v.current
-      if (l.c) return !o.filter
-      if (o.level !== 'all' && !(o.level === 'warn' ? warn : error).test(l.x)) return false
-      return !o.filter || plain(l.x).toLowerCase().includes(o.filter.toLowerCase())
+      return !!l.c || o.level === 'all' || (o.level === 'warn' ? warn : error).test(l.x)
     }
     const draw = (l: Line) =>
       `${v.current.times ? `\u001b[90m${time(l.t)}\u001b[0m ` : ''}${l.c ? `\u001b[94m● ${systemText(l.c, l.x)}` : l.x}\u001b[0m\r\n`
-    const flush = () => {
+    const flush = (always?: unknown) => {
       frame = 0
-      if (v.current.paused) return
+      if (v.current.paused && always !== true) return
       const head = drawn ? '\r\u001b[2K' : ''
       const out = queue
       queue = ''
-      drawn = !!partial && !v.current.filter
+      drawn = !!partial
       if (out || head || drawn) x.write(head + out + (drawn ? partial : ''))
     }
     // The terminal is a picture, so screen readers get the newest lines as text, once a second at most.
@@ -180,17 +177,18 @@ export default function TerminalView({
       x.reset()
       drawn = false
       queue = buffer.current.filter(show).map(draw).join('')
-      later()
+      flush(true)
     }
     handle.current = {
       push(l, fresh) {
         tell()
+        // What was shown stays, so it can be read and scrolled. Everything newer comes from the buffer afterwards.
+        if (v.current.paused) return
         if (fresh) {
           x.reset()
           drawn = false
           queue = ''
         }
-        if (v.current.paused) return
         for (const i of l) if (show(i)) queue += draw(i)
         if (l.length) partial = ''
         later()
@@ -259,7 +257,12 @@ export default function TerminalView({
       return
     }
     redraw.current()
-  }, [view.filter, view.level, view.times, view.paused])
+  }, [view.level, view.times])
+  const paused = useRef(view.paused)
+  useEffect(() => {
+    if (paused.current && !view.paused) redraw.current()
+    paused.current = view.paused
+  }, [view.paused])
   return (
     <>
       <div ref={box} className="size-full" />

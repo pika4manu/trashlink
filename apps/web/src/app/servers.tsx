@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import {
   Archive,
   Copy,
+  Folder,
   FolderInput,
   ImageIcon,
   OctagonX,
@@ -256,6 +257,7 @@ export function ServerMenu({
           ? ([
               '-',
               ...folders.map((f) => ({
+                icon: <Folder />,
                 label: t('Move to {folder}', { folder: f.name }),
                 checked: p?.folderId === f.id,
                 onClick: () => void setPrefs(s.id, { folderId: p?.folderId === f.id ? null : f.id }),

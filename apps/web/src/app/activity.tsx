@@ -15,6 +15,7 @@ import {
   Sensitive,
   useDebounced,
 } from '../ui/core.tsx'
+import { DateInput } from '../ui/date.tsx'
 
 type Entry = Item<Result<'/servers/{serverId}/activity'>>
 const things: Record<string, string> = {
@@ -111,6 +112,7 @@ const whole: Record<string, string> = {
   'account.email': msg('Email address changed'),
   'account.recovery_codes': msg('Recovery codes replaced'),
   'account.export': msg('Account data downloaded'),
+  'account.desktop.open': msg('Opened in a program on the PC'),
   'account.mcp.approve': msg('AI action approved'),
   'account.mcp.deny': msg('AI action denied'),
   'cli.admin.disable_2fa': msg('Two-step login turned off on the command line'),
@@ -205,10 +207,26 @@ const brief = (v: unknown): string =>
       ? v.join(', ')
       : typeof v === 'object'
         ? JSON.stringify(v)
-        : String(v)
+        : v === true
+          ? t('Yes')
+          : v === false
+            ? t('No')
+            : crash[String(v)]
+              ? t(crash[String(v)]!)
+              : String(v)
+const crash: Record<string, string> = {
+  missing_file: msg('A file is missing'),
+  out_of_memory: msg('Not enough memory'),
+}
 export function Changes({ value }: { value: unknown }) {
   const l = Object.entries((value ?? {}) as Record<string, unknown>).filter(
-    ([k, v]) => k !== 'log' && !/Id$/.test(k) && v !== null && v !== '' && !(Array.isArray(v) && !v.length),
+    ([k, v]) =>
+      k !== 'log' &&
+      !(k === 'oom' && !v) &&
+      !/Id$/.test(k) &&
+      v !== null &&
+      v !== '' &&
+      !(Array.isArray(v) && !v.length),
   )
   const log = (value as { log?: unknown } | null)?.log
   if (!l.length && !log) return null
@@ -343,19 +361,19 @@ export function ActivityList({
                     ...(admin ? adminFilters : filters).map(([value, l]) => ({ value, label: t(l) })),
                   ]}
                 />
-                <Input
-                  type="date"
+                <DateInput
                   aria-label={t('From')}
-                  className="w-36!"
+                  placeholder={t('From')}
+                  className="w-40"
                   value={from}
-                  onChange={(e) => setFrom(e.target.value)}
+                  onChange={setFrom}
                 />
-                <Input
-                  type="date"
+                <DateInput
                   aria-label={t('To')}
-                  className="w-36!"
+                  placeholder={t('To')}
+                  className="w-40"
                   value={to}
-                  onChange={(e) => setTo(e.target.value)}
+                  onChange={setTo}
                 />
               </>
             )}
@@ -384,7 +402,7 @@ export function ActivityList({
               >
                 <span className="font-medium">{actionName(e.action)}</span>
                 <Changes value={e.changes} />
-                <span className="text-sm text-dim md:text-end">
+                <span className="text-sm text-dim md:col-start-3 md:text-end">
                   {!own && <span className="text-ink">{e.actorName ?? t('System')} </span>}
                   {e.impersonatorId && <span>({t('by an administrator')}) </span>}
                   <time className="block" dateTime={String(e.at)}>

@@ -1,6 +1,6 @@
 import semver from 'semver'
 import { z } from 'zod'
-import { config, version } from './config.ts'
+import { commit, config, version } from './config.ts'
 import { verifyEd25519 } from './crypto.ts'
 import { safeFetch } from './net.ts'
 
@@ -26,5 +26,28 @@ export async function latestRelease(channel: 'stable' | 'beta'): Promise<Channel
   if (!verifyEd25519(config.releaseKey, body.body, Buffer.from(sig.text().trim(), 'base64')))
     throw new Error('The signature of the release information is wrong.')
   return channelFile.parse(body.json())
+}
+/** The newest code, for a panel that was built from source. The updater decides itself what it builds. */
+export async function latestCode(): Promise<(Channel & { commit: string }) | null> {
+  const repo = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/releases/.exec(config.releases)?.[1]
+  if (!commit || !repo) return null
+  const r = await safeFetch(`https://api.github.com/repos/${repo}/commits/main`, {
+    maxBytes: 5_000_000,
+    headers: { accept: 'application/vnd.github+json' },
+  })
+  if (r.status !== 200) throw new Error(`HTTP ${r.status}`)
+  const c = z
+    .object({
+      sha: z.string().regex(/^[0-9a-f]{40}$/),
+      commit: z.object({ message: z.string(), committer: z.object({ date: z.iso.datetime() }) }),
+    })
+    .parse(r.json())
+  return {
+    commit: c.sha,
+    version: c.sha.slice(0, 9),
+    publishedAt: c.commit.committer.date,
+    notes: c.commit.message.slice(0, 20_000),
+    notesUrl: `https://github.com/${repo}/compare/${commit}...${c.sha.slice(0, 9)}`,
+  }
 }
 export const isNewer = (v: string, than = version) => semver.gt(v, than)

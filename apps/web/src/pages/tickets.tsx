@@ -1,5 +1,5 @@
 import { useNavigate, useParams } from '@tanstack/react-router'
-import { Check, Paperclip, X } from 'lucide-react'
+import { Check, MessageSquareText, Paperclip, X } from 'lucide-react'
 import { useState } from 'react'
 import { Avatar } from '../app/avatar.tsx'
 import { Markdown } from '../app/markdown.tsx'
@@ -540,6 +540,7 @@ export function TicketPage() {
                         <Menu
                           trigger={<Button size="sm">{t('Saved replies')}</Button>}
                           items={canned.map((c) => ({
+                            icon: <MessageSquareText />,
                             label: c.name,
                             onClick: () => setBody(body ? `${body}\n\n${c.body}` : c.body),
                           }))}

@@ -1,5 +1,5 @@
 import { useNavigate, useParams } from '@tanstack/react-router'
-import { ArrowDown, ArrowUp, Globe, Plus, Star, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Globe, Plus, ScrollText, Settings, Shield, Star, Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { ActivityList } from '../../app/activity.tsx'
 import { Avatar } from '../../app/avatar.tsx'
@@ -19,6 +19,7 @@ import { place } from '../../lib/place.ts'
 import {
   Badge,
   Button,
+  Cards,
   Checkbox,
   Code,
   CopyButton,
@@ -39,13 +40,13 @@ import {
   Segmented,
   Select,
   Sensitive,
-  Tabs,
   Tag,
   Textarea,
   Toggle,
   toast,
   useAction,
 } from '../../ui/core.tsx'
+import { DateInput } from '../../ui/date.tsx'
 import { at, useServer } from './context.tsx'
 
 /** Changes that a running server only sees after a restart. */
@@ -242,7 +243,11 @@ export function NetworkPage() {
                   <Menu
                     label={t('Actions for {name}', { name: String(a.port) })}
                     items={[
-                      { label: t('Note'), onClick: () => setNote({ id: a.id, notes: a.notes }) },
+                      {
+                        icon: <ScrollText />,
+                        label: t('Note'),
+                        onClick: () => setNote({ id: a.id, notes: a.notes }),
+                      },
                       !a.primary && {
                         label: t('Make it the main port'),
                         icon: <Star />,
@@ -697,6 +702,7 @@ export function People() {
                     label={t('Actions for {name}', { name: u.username })}
                     items={[
                       {
+                        icon: <Shield />,
                         label: t('Change rights'),
                         onClick: () =>
                           setEdit({
@@ -856,11 +862,10 @@ function Access({
             />
           </Field>
           <Field label={t('Access ends')} optional>
-            <Input
-              type="date"
+            <DateInput
               min={new Date().toISOString().slice(0, 10)}
               value={until}
-              onChange={(e) => setUntil(e.target.value)}
+              onChange={(v) => setUntil(v)}
             />
           </Field>
         </div>
@@ -882,19 +887,7 @@ export function ActivityPage() {
   )
 }
 
-function SettingsTabs() {
-  const s = useServer()
-  const b = `/servers/${s.shortId}`
-  return s.can('server.git.read') ? (
-    <Tabs
-      items={[
-        { to: `${b}/settings`, label: t('General') },
-        { to: `${b}/git`, label: 'Git' },
-      ]}
-    />
-  ) : null
-}
-export function Git() {
+function Git() {
   const s = useServer()
   const q = useApi('/servers/{serverId}/git', at(s))
   const deploys = usePages(
@@ -918,74 +911,67 @@ export function Git() {
     })
   return (
     <>
-      <SettingsTabs />
-      <PageHeader
+      <Panel
+        flush
         title="Git"
         description={t('Copies files from a repository to the server.')}
         actions={
-          l &&
-          manage && (
+          manage &&
+          (l ? (
             <>
-              <Button onClick={() => setEdit(true)}>{t('Settings')}</Button>
+              <Button icon={<Settings className="size-4" />} onClick={() => setEdit(true)}>
+                {t('Settings')}
+              </Button>
               <Button variant="primary" busy={act.busy} onClick={() => deploy()}>
                 {t('Deploy now')}
               </Button>
             </>
-          )
-        }
-      />
-      <Load
-        q={q}
-        empty={
-          q.data &&
-          !l && (
-            <div className="panel">
-              <EmptyState
-                title={t('No repository is connected')}
-                hint={t(
-                  'Keep configs or your own plugin in Git, and bring changes here with one click or on every push.',
-                )}
-                action={
-                  manage && (
-                    <Button variant="primary" onClick={() => setEdit(true)}>
-                      {t('Connect repository')}
-                    </Button>
-                  )
-                }
-              />
-            </div>
-          )
+          ) : (
+            <Button onClick={() => setEdit(true)}>{t('Connect repository')}</Button>
+          ))
         }
       >
-        {l && (
-          <div className="grid gap-5">
-            <Panel title={t('Repository')}>
-              <Definition
-                items={[
-                  [
-                    t('Address'),
-                    <span key="u" className="font-mono text-sm">
-                      {l.url}
-                    </span>,
-                  ],
-                  [t('Branch'), l.branch || t('default')],
-                  !!l.subfolder && [t('Only this folder'), l.subfolder],
-                  [t('Goes to'), `/${l.target}`],
-                  [
-                    t('If a file changed on the server'),
-                    l.conflict === 'keep' ? t('Keep it') : t('Overwrite it'),
-                  ],
-                  !!l.hookUrl && [
-                    t('Address for push events'),
-                    <span key="h" className="flex items-center gap-1">
-                      <Sensitive>{l.hookUrl}</Sensitive>
-                      <CopyButton text={l.hookUrl} />
-                    </span>,
-                  ],
-                ]}
-              />
-            </Panel>
-            <Panel title={t('Deployments')} flush>
+        <Load
+          q={q}
+          empty={
+            q.data &&
+            !l && (
+              <p className="px-5 py-4 text-dim">
+                {t(
+                  'Keep configs or your own plugin in Git, and bring changes here with one click or on every push.',
+                )}
+              </p>
+            )
+          }
+        >
+          {l && (
+            <>
+              <div className="border-b px-5 py-3">
+                <Definition
+                  items={[
+                    [
+                      t('Address'),
+                      <span key="u" className="font-mono text-sm">
+                        {l.url}
+                      </span>,
+                    ],
+                    [t('Branch'), l.branch || t('default')],
+                    !!l.subfolder && [t('Only this folder'), l.subfolder],
+                    [t('Goes to'), `/${l.target}`],
+                    [
+                      t('If a file changed on the server'),
+                      l.conflict === 'keep' ? t('Keep it') : t('Overwrite it'),
+                    ],
+                    !!l.hookUrl && [
+                      t('Address for push events'),
+                      <span key="h" className="flex items-center gap-1">
+                        <Sensitive>{l.hookUrl}</Sensitive>
+                        <CopyButton text={l.hookUrl} />
+                      </span>,
+                    ],
+                  ]}
+                />
+              </div>
               <Load
                 q={deploys}
                 empty={!deploys.items.length && <EmptyState title={t('Nothing deployed yet')} />}
@@ -1030,10 +1016,10 @@ export function Git() {
                 </ul>
                 <More q={deploys} />
               </Load>
-            </Panel>
-          </div>
-        )}
-      </Load>
+            </>
+          )}
+        </Load>
+      </Panel>
       {edit && <GitForm l={l ?? null} onClose={() => setEdit(false)} />}
     </>
   )
@@ -1214,8 +1200,7 @@ export function SettingsPage() {
     toast(t('Saved.'))
   }
   return (
-    <div className="grid items-start gap-5 2xl:grid-cols-2">
-      <SettingsTabs />
+    <>
       <PageHeader
         title={t('Settings')}
         actions={
@@ -1224,244 +1209,251 @@ export function SettingsPage() {
           )
         }
       />
-      <Panel title={t('General')}>
-        <Form
-          submit={update ? t('Save') : undefined}
-          disabled={name === s.name && description === s.description}
-          onSubmit={() => save({ name, description })}
-        >
-          <Field label={t('Name')} name="name">
-            <Input
-              required
-              maxLength={100}
-              disabled={!update}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </Field>
-          <Field label={t('Description')} name="description" optional>
-            <Input disabled={!update} value={description} onChange={(e) => setDescription(e.target.value)} />
-          </Field>
-        </Form>
-      </Panel>
-      {s.sftp && (
-        <Panel
-          title="SFTP"
-          description={t('Use a password for this server or an SSH key from your account.')}
-        >
-          <SftpInfo />
-        </Panel>
-      )}
-      <Panel title={t('After a crash')}>
-        <Form
-          submit={update ? t('Save') : undefined}
-          disabled={JSON.stringify(crash) === JSON.stringify(s.crashPolicy)}
-          onSubmit={() => save({ crashPolicy: crash })}
-        >
-          <Checkbox
-            label={t('Restart the server')}
-            disabled={!update}
-            checked={crash.restart}
-            onChange={(e) => setCrash({ ...crash, restart: e.target.checked })}
-          />
-          {crash.restart && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={t('At most')} hint={t('restarts')}>
-                <NumberInput
-                  min={1}
-                  max={20}
-                  value={crash.maxRestarts}
-                  onChange={(maxRestarts) => setCrash({ ...crash, maxRestarts })}
-                />
-              </Field>
-              <Field label={t('Within')} hint={t('minutes')}>
-                <NumberInput
-                  min={1}
-                  max={1440}
-                  value={Math.round(crash.windowSeconds / 60)}
-                  onChange={(m) => setCrash({ ...crash, windowSeconds: m * 60 })}
-                />
-              </Field>
-            </div>
-          )}
-          <Checkbox
-            label={t('Also when it stops by itself without an error')}
-            disabled={!update}
-            checked={crash.cleanExitIsCrash}
-            onChange={(e) => setCrash({ ...crash, cleanExitIsCrash: e.target.checked })}
-          />
-        </Form>
-      </Panel>
-      {/minecraft/i.test(s.image.name) || s.image.features.includes('eula') ? (
-        <Panel
-          title={t('Sleep when empty')}
-          description={t(
-            'The server stops while nobody plays and starts when someone joins. The first player waits until it is ready.',
-          )}
-        >
+      <Cards>
+        <Panel title={t('General')}>
           <Form
             submit={update ? t('Save') : undefined}
-            disabled={JSON.stringify(sleep) === JSON.stringify(first)}
-            onSubmit={() => save({ sleep })}
+            disabled={name === s.name && description === s.description}
+            onSubmit={() => save({ name, description })}
           >
-            <Checkbox
-              label={t('Let it sleep')}
-              disabled={!update}
-              checked={sleep.enabled}
-              onChange={(e) => setSleep({ ...sleep, enabled: e.target.checked })}
-            />
-            {sleep.enabled && (
-              <Field label={t('After minutes without players')} className="max-w-60">
-                <NumberInput
-                  min={1}
-                  max={1440}
-                  value={sleep.minutes}
-                  onChange={(minutes) => setSleep({ ...sleep, minutes })}
-                />
-              </Field>
-            )}
+            <Field label={t('Name')} name="name">
+              <Input
+                required
+                maxLength={100}
+                disabled={!update}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </Field>
+            <Field label={t('Description')} name="description" optional>
+              <Input
+                disabled={!update}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </Field>
           </Form>
         </Panel>
-      ) : null}
-      {mounts.data && mounts.data.length > 0 && (
-        <Panel title={t('Shared folders')} flush>
-          <ul className="rows">
-            {mounts.data.map((m) => (
-              <li key={m.id} className="px-4 py-3">
-                <Toggle
-                  checked={m.mounted}
-                  disabled={!m.userMountable || !s.can('server.mounts.manage') || mount.busy}
-                  label={
-                    <>
-                      {m.name} <span className="font-mono text-sm text-dim">{m.target}</span>{' '}
-                      {m.readOnly && <Tag>{t('read-only')}</Tag>}
-                    </>
-                  }
-                  hint={m.description}
-                  onChange={(v) => void mount.run(m.id, v)}
-                />
-              </li>
-            ))}
-          </ul>
-        </Panel>
-      )}
-      {update && <Webhooks server={s.id} />}
-      <Slot name="server.settings" server={s} />
-      {s.can('server.settings.reinstall') && (
-        <Panel
-          title={t('Reinstall')}
-          description={t(
-            'Runs the installer of the egg again. Worlds and configs normally stay, but some eggs overwrite files, so create a backup first.',
-          )}
-        >
-          <div className="grid gap-3">
+        {s.sftp && (
+          <Panel
+            title="SFTP"
+            description={t('Use a password for this server or an SSH key from your account.')}
+          >
+            <SftpInfo />
+          </Panel>
+        )}
+        <Panel title={t('After a crash')}>
+          <Form
+            submit={update ? t('Save') : undefined}
+            disabled={JSON.stringify(crash) === JSON.stringify(s.crashPolicy)}
+            onSubmit={() => save({ crashPolicy: crash })}
+          >
             <Checkbox
-              label={t('Delete all files first')}
-              checked={wipe}
-              onChange={(e) => setWipe(e.target.checked)}
+              label={t('Restart the server')}
+              disabled={!update}
+              checked={crash.restart}
+              onChange={(e) => setCrash({ ...crash, restart: e.target.checked })}
             />
+            {crash.restart && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label={t('At most')} hint={t('restarts')}>
+                  <NumberInput
+                    min={1}
+                    max={20}
+                    value={crash.maxRestarts}
+                    onChange={(maxRestarts) => setCrash({ ...crash, maxRestarts })}
+                  />
+                </Field>
+                <Field label={t('Within')} hint={t('minutes')}>
+                  <NumberInput
+                    min={1}
+                    max={1440}
+                    value={Math.round(crash.windowSeconds / 60)}
+                    onChange={(m) => setCrash({ ...crash, windowSeconds: m * 60 })}
+                  />
+                </Field>
+              </div>
+            )}
+            <Checkbox
+              label={t('Also when it stops by itself without an error')}
+              disabled={!update}
+              checked={crash.cleanExitIsCrash}
+              onChange={(e) => setCrash({ ...crash, cleanExitIsCrash: e.target.checked })}
+            />
+          </Form>
+        </Panel>
+        {/minecraft/i.test(s.image.name) || s.image.features.includes('eula') ? (
+          <Panel
+            title={t('Sleep when empty')}
+            description={t(
+              'The server stops while nobody plays and starts when someone joins. The first player waits until it is ready.',
+            )}
+          >
+            <Form
+              submit={update ? t('Save') : undefined}
+              disabled={JSON.stringify(sleep) === JSON.stringify(first)}
+              onSubmit={() => save({ sleep })}
+            >
+              <Checkbox
+                label={t('Let it sleep')}
+                disabled={!update}
+                checked={sleep.enabled}
+                onChange={(e) => setSleep({ ...sleep, enabled: e.target.checked })}
+              />
+              {sleep.enabled && (
+                <Field label={t('After minutes without players')} className="max-w-60">
+                  <NumberInput
+                    min={1}
+                    max={1440}
+                    value={sleep.minutes}
+                    onChange={(minutes) => setSleep({ ...sleep, minutes })}
+                  />
+                </Field>
+              )}
+            </Form>
+          </Panel>
+        ) : null}
+        {mounts.data && mounts.data.length > 0 && (
+          <Panel title={t('Shared folders')} flush>
+            <ul className="rows">
+              {mounts.data.map((m) => (
+                <li key={m.id} className="px-4 py-3">
+                  <Toggle
+                    checked={m.mounted}
+                    disabled={!m.userMountable || !s.can('server.mounts.manage') || mount.busy}
+                    label={
+                      <>
+                        {m.name} <span className="font-mono text-sm text-dim">{m.target}</span>{' '}
+                        {m.readOnly && <Tag>{t('read-only')}</Tag>}
+                      </>
+                    }
+                    hint={m.description}
+                    onChange={(v) => void mount.run(m.id, v)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        )}
+        {update && <Webhooks server={s.id} />}
+        {s.can('server.git.read') && <Git />}
+        <Slot name="server.settings" server={s} />
+        {s.can('server.settings.reinstall') && (
+          <Panel
+            title={t('Reinstall')}
+            description={t(
+              'Runs the installer of the egg again. Worlds and configs normally stay, but some eggs overwrite files, so create a backup first.',
+            )}
+          >
+            <div className="grid gap-3">
+              <Checkbox
+                label={t('Delete all files first')}
+                checked={wipe}
+                onChange={(e) => setWipe(e.target.checked)}
+              />
+              <Button
+                className="justify-self-start"
+                onClick={async () => {
+                  if (
+                    await confirm({
+                      title: t('Reinstall {name}?', { name: s.name }),
+                      body: wipe
+                        ? t('The server stops and all its files are deleted. This cannot be undone.')
+                        : t('The server stops until the installation is done.'),
+                      action: t('Reinstall'),
+                      danger: true,
+                      ...(wipe ? { typed: s.name } : {}),
+                    })
+                  ) {
+                    const r = await api
+                      .post('/servers/{serverId}/reinstall', { ...at(s), body: { wipe } })
+                      .catch((e) => {
+                        toast(String(e.message), { bad: true })
+                        return null
+                      })
+                    if (r) {
+                      await refresh('/servers/{serverId}')
+                      showJob(r.jobId)
+                    }
+                  }
+                }}
+              >
+                {t('Reinstall')}
+              </Button>
+            </div>
+          </Panel>
+        )}
+        {mine && (
+          <Panel title={t('Give it to someone else')} description={t('The new owner has full control.')}>
+            <Form
+              submit={t('Transfer')}
+              danger
+              disabled={!owner}
+              onSubmit={async () => {
+                if (
+                  !(await confirm({
+                    title: t('Give {name} to {owner}?', { name: s.name, owner }),
+                    body: keep ? t('You keep access as an invited person.') : t('You lose access to it.'),
+                    action: t('Transfer'),
+                    danger: true,
+                    typed: s.name,
+                  }))
+                )
+                  return
+                await api.post('/servers/{serverId}/transfer-ownership', {
+                  ...at(s),
+                  body: { username: owner, keepAccess: keep },
+                })
+                await refresh('/servers')
+                void go({ to: '/' })
+              }}
+            >
+              <Field label={t('Username')} name="username">
+                <Input value={owner} onChange={(e) => setOwner(e.target.value)} />
+              </Field>
+              <Checkbox
+                label={t('Keep my access')}
+                checked={keep}
+                onChange={(e) => setKeep(e.target.checked)}
+              />
+            </Form>
+          </Panel>
+        )}
+        {mine && (
+          <Panel
+            title={t('Delete server')}
+            description={t(
+              'It stops at once. You can restore it for a while, then its files and databases are gone. Backups are deleted with it.',
+            )}
+          >
             <Button
-              className="justify-self-start"
+              variant="danger"
               onClick={async () => {
                 if (
                   await confirm({
-                    title: t('Reinstall {name}?', { name: s.name }),
-                    body: wipe
-                      ? t('The server stops and all its files are deleted. This cannot be undone.')
-                      : t('The server stops until the installation is done.'),
-                    action: t('Reinstall'),
+                    title: t('Delete {name}?', { name: s.name }),
+                    body: t('The server stops and disappears for everyone.'),
+                    action: t('Delete'),
                     danger: true,
-                    ...(wipe ? { typed: s.name } : {}),
+                    typed: s.name,
                   })
                 ) {
-                  const r = await api
-                    .post('/servers/{serverId}/reinstall', { ...at(s), body: { wipe } })
-                    .catch((e) => {
-                      toast(String(e.message), { bad: true })
-                      return null
-                    })
-                  if (r) {
-                    await refresh('/servers/{serverId}')
-                    showJob(r.jobId)
+                  try {
+                    await api.delete('/servers/{serverId}', at(s))
+                    await go({ to: '/' })
+                    void refresh('/servers', '/deleted-servers')
+                  } catch (e) {
+                    toast(String((e as Error).message), { bad: true })
                   }
                 }
               }}
             >
-              {t('Reinstall')}
+              {t('Delete server')}
             </Button>
-          </div>
-        </Panel>
-      )}
-      {mine && (
-        <Panel title={t('Give it to someone else')} description={t('The new owner has full control.')}>
-          <Form
-            submit={t('Transfer')}
-            danger
-            disabled={!owner}
-            onSubmit={async () => {
-              if (
-                !(await confirm({
-                  title: t('Give {name} to {owner}?', { name: s.name, owner }),
-                  body: keep ? t('You keep access as an invited person.') : t('You lose access to it.'),
-                  action: t('Transfer'),
-                  danger: true,
-                  typed: s.name,
-                }))
-              )
-                return
-              await api.post('/servers/{serverId}/transfer-ownership', {
-                ...at(s),
-                body: { username: owner, keepAccess: keep },
-              })
-              await refresh('/servers')
-              void go({ to: '/' })
-            }}
-          >
-            <Field label={t('Username')} name="username">
-              <Input value={owner} onChange={(e) => setOwner(e.target.value)} />
-            </Field>
-            <Checkbox
-              label={t('Keep my access')}
-              checked={keep}
-              onChange={(e) => setKeep(e.target.checked)}
-            />
-          </Form>
-        </Panel>
-      )}
-      {mine && (
-        <Panel
-          title={t('Delete server')}
-          description={t(
-            'It stops at once. You can restore it for a while, then its files and databases are gone. Backups are deleted with it.',
-          )}
-        >
-          <Button
-            variant="danger"
-            onClick={async () => {
-              if (
-                await confirm({
-                  title: t('Delete {name}?', { name: s.name }),
-                  body: t('The server stops and disappears for everyone.'),
-                  action: t('Delete'),
-                  danger: true,
-                  typed: s.name,
-                })
-              ) {
-                try {
-                  await api.delete('/servers/{serverId}', at(s))
-                  await go({ to: '/' })
-                  void refresh('/servers', '/deleted-servers')
-                } catch (e) {
-                  toast(String((e as Error).message), { bad: true })
-                }
-              }
-            }}
-          >
-            {t('Delete server')}
-          </Button>
-        </Panel>
-      )}
-    </div>
+          </Panel>
+        )}
+      </Cards>
+    </>
   )
 }
 export function PluginView() {

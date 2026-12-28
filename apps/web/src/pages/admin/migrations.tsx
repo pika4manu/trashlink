@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from '@tanstack/react-router'
+import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { CircleAlert, Info, Trash2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { NumberInput } from '../../app/inputs.tsx'
@@ -20,7 +20,6 @@ import {
   Field,
   Form,
   Input,
-  LinkButton,
   Load,
   Menu,
   Note,
@@ -99,14 +98,9 @@ export default function Migrations() {
             {q.data?.map((m) => (
               <li key={m.id} className="flex items-center gap-4 px-4 py-2.5">
                 <span className="min-w-0 flex-1">
-                  <LinkButton
-                    variant="ghost"
-                    size="sm"
-                    className="-ms-2 font-medium!"
-                    to={`/admin/migrations/${m.id}`}
-                  >
+                  <Link className="font-medium hover:underline" to={`/admin/migrations/${m.id}`}>
                     {m.name}
-                  </LinkButton>
+                  </Link>
                   <span className="block text-sm text-dim">
                     {kinds[m.kind]} · {dateTime(m.createdAt)}
                   </span>

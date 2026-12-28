@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { type ReactNode, useMemo, useState } from 'react'
 import { Slot } from '../../app/plugins.tsx'
 import { stateText } from '../../app/servers.tsx'
@@ -338,9 +339,9 @@ function Charts({ d }: { d: Data }) {
               {d.top.map((x) => (
                 <tr key={x.id}>
                   <td className="px-4 py-2">
-                    <LinkButton variant="ghost" size="sm" className="-ms-2" to={`/servers/${x.id}`}>
+                    <Link className="font-medium hover:underline" to={`/servers/${x.id}`}>
                       {x.name}
-                    </LinkButton>
+                    </Link>
                   </td>
                   <td className="px-4 py-2 text-end tabular-nums">{percent(x.cpu)}</td>
                   <td className="px-4 py-2 text-end tabular-nums">{bytes(x.mem)}</td>

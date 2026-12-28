@@ -222,6 +222,8 @@ Each tool can be switched per installation, egg and server, and uses the phase 4
 - **The live demo needs its own host name**, because it uses addresses from the root. `pnpm --filter @airlink/web build:embed` makes a version that runs inside a page at any address, without downloads.
 - The interface was tested in Chromium only.
 - **The browser tests still describe the design of beta 2** and have to be rewritten.
+- **The helper for Windows was tried with Mono on Linux only**, not on a real Windows: editing, saving and the console work there, the setup, tray symbol and terminal window are untested.
+- The eggs for Fabric and Bedrock were installed, but no player has joined them. Bedrock needs the services of Microsoft to start, which the test machine could not reach.
 - Voice chat, automatic plugin updates and several worlds at once were not tried on a real server yet.
 - The check of files in tickets knows the signs of the scanner and VirusTotal. It is no complete virus scanner.
 - Servers on file systems without quotas can exceed their disk limit for a short time.

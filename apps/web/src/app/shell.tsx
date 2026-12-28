@@ -12,6 +12,7 @@ import {
   CloudUpload,
   Cpu,
   Database,
+  EyeOff,
   FileClock,
   FileCog,
   Files,
@@ -382,13 +383,12 @@ const isActive = (e: Entry, path: string) =>
 const linkClass =
   'flex min-h-9 items-center gap-3 rounded-lg px-3 text-dim transition-colors duration-100 hover:bg-raise/60 hover:text-ink aria-[current=page]:bg-raise aria-[current=page]:font-medium aria-[current=page]:text-ink pointer-coarse:min-h-11'
 function NavLink({ e, path, onPick }: { e: Entry; path: string; onPick?: (() => void) | undefined }) {
-  const settings = e.to.endsWith('/settings') && path === e.to.replace(/settings$/, 'git')
   return (
     <Link
       to={e.to}
       activeOptions={{ exact: true }}
       {...(onPick ? { onClick: onPick } : {})}
-      aria-current={isActive(e, path) || settings ? 'page' : undefined}
+      aria-current={isActive(e, path) ? 'page' : undefined}
       className={linkClass}
     >
       <e.icon aria-hidden className="size-[18px] flex-none" strokeWidth={1.75} />
@@ -410,7 +410,9 @@ function useFold(name: string | undefined, start: boolean): [boolean, () => void
   ]
 }
 function NavGroup({ g, path, onPick }: { g: Group; path: string; onPick?: (() => void) | undefined }) {
-  const [open, flip] = useFold(g.fold, true)
+  const inside = !!g.fold && [...g.items, ...(g.more ?? [])].some((e) => isActive(e, path))
+  const [wanted, flip] = useFold(g.fold, false)
+  const open = !g.fold || wanted || inside
   const [more, flipMore] = useFold(`${g.fold}.more`, false)
   const inMore = !!g.more?.some((e) => isActive(e, path))
   const title = 'px-3 pt-5 pb-1.5 text-xs font-semibold tracking-wide text-dim uppercase'
@@ -577,6 +579,7 @@ function AccountMenu() {
         },
         '-',
         {
+          icon: <EyeOff />,
           label: t('Privacy blur'),
           checked: prefs.blur,
           onClick: () => void savePrefs({ privacyBlur: !prefs.blur }),
@@ -816,13 +819,13 @@ export function Shell() {
   )
   const tools = (
     <div className="flex items-center gap-1">
+      <Bell_ />
+      <TaskButton />
       <IconButton
         label={t('Search')}
         icon={<Search className="size-4" />}
         onClick={() => paletteOpen.set(true)}
       />
-      <TaskButton />
-      <Bell_ />
     </div>
   )
   const side = TSide ? (
@@ -844,7 +847,7 @@ export function Shell() {
       <div className="flex h-(--topbar) flex-none items-center px-2">
         <Brand />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4 [scrollbar-width:thin]">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
         <NavList groups={nav.groups} path={nav.path} />
       </div>
       <div className="border-t p-2">
@@ -890,6 +893,8 @@ export function Shell() {
         {nav.title && <span className="text-dim">{nav.title} / </span>}
         {here?.label ?? look.name}
       </p>
+      <Bell_ />
+      <TaskButton />
       <button
         type="button"
         onClick={() => paletteOpen.set(true)}
@@ -899,8 +904,6 @@ export function Shell() {
         <span className="flex-1 truncate text-start">{t('Search')}</span>
         <kbd className="font-mono text-xs">{/Mac/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K'}</kbd>
       </button>
-      <TaskButton />
-      <Bell_ />
     </header>
   )
   const page = (
@@ -938,7 +941,12 @@ export function Shell() {
               <Banners />
               {account && (
                 <Tabs
-                  items={accountNav()[0]!.items.map((e) => ({ to: e.to, label: e.label, exact: true }))}
+                  items={accountNav()[0]!.items.map((e) => ({
+                    to: e.to,
+                    label: e.label,
+                    icon: <e.icon aria-hidden className="size-4" strokeWidth={1.75} />,
+                    exact: true,
+                  }))}
                 />
               )}
               {page}

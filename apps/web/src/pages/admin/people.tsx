@@ -1,5 +1,5 @@
 import { useNavigate, useParams } from '@tanstack/react-router'
-import { Trash2 } from 'lucide-react'
+import { Ban, CircleCheck, Copy, Eye, KeyRound, Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Avatar } from '../../app/avatar.tsx'
 import { NumberInput, ServerPicker, SizeInput, type UserRow } from '../../app/inputs.tsx'
@@ -318,6 +318,7 @@ export function UserPage() {
               <Menu
                 items={[
                   can('admin.users.impersonate') && {
+                    icon: <Eye />,
                     label: t('View the panel as {name}', { name: u.username }),
                     onClick: async () => {
                       if (
@@ -334,6 +335,7 @@ export function UserPage() {
                     },
                   },
                   u.twoFactor && {
+                    icon: <KeyRound />,
                     label: t('Turn off two-step login'),
                     onClick: async () => {
                       if (
@@ -351,10 +353,11 @@ export function UserPage() {
                   },
                   u.suspended
                     ? {
+                        icon: <CircleCheck />,
                         label: t('Lift suspension'),
                         onClick: () => void act.run(() => api.post('/admin/users/{userId}/unsuspend', p)),
                       }
-                    : { label: t('Suspend'), onClick: () => setSuspend(true) },
+                    : { icon: <Ban />, label: t('Suspend'), onClick: () => setSuspend(true) },
                   '-',
                   {
                     label: t('Delete account'),
@@ -712,8 +715,9 @@ export function Roles() {
                   <Menu
                     label={t('Actions for {name}', { name: r.name })}
                     items={[
-                      { label: t('Change'), onClick: () => setEdit(r) },
+                      { icon: <Pencil />, label: t('Change'), onClick: () => setEdit(r) },
                       {
+                        icon: <Copy />,
                         label: t('Copy'),
                         onClick: () =>
                           setEdit({

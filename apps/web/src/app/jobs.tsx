@@ -301,7 +301,6 @@ export function TaskTray() {
   const row = (j: Job) => <Row key={j.id} j={j} open={id === j.id} onFlip={() => flip(j.id)} />
   return (
     <section
-      ref={makeRoom}
       aria-label={t('Tasks')}
       className="fixed end-5 bottom-5 z-30 flex max-h-[70dvh] w-96 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border bg-panel shadow-float max-md:end-4 max-md:bottom-[calc(4.75rem+env(safe-area-inset-bottom))]"
     >
@@ -351,15 +350,4 @@ export function TaskTray() {
       )}
     </section>
   )
-}
-/** Makes the page as much longer as the list is high, so buttons at the very end can be scrolled out from under it. */
-const makeRoom = (el: HTMLElement) => {
-  const o = new ResizeObserver(() => {
-    document.body.style.paddingBlockEnd = `${el.offsetHeight}px`
-  })
-  o.observe(el)
-  return () => {
-    o.disconnect()
-    document.body.style.paddingBlockEnd = ''
-  }
 }

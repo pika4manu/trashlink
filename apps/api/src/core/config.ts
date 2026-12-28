@@ -48,9 +48,14 @@ export const config = {
   secure: env.AIRLINK_URL.startsWith('https:'),
   masterKeyFile: env.AIRLINK_MASTER_KEY_FILE,
 }
-export const version: string = JSON.parse(
+const own: { version: string; daemonVersion?: string } = JSON.parse(
   readFileSync(
     new URL(process.env.AIRLINK_BUNDLED ? './package.json' : '../../package.json', import.meta.url),
     'utf8',
   ),
-).version
+)
+export const version = own.version
+/** The daemon that belongs to this panel. Built from source, it only counts up when the daemon itself changed. */
+export const daemonVersion = own.daemonVersion ?? own.version
+/** The commit of a panel that was built from source. */
+export const commit = /\.g([0-9a-f]{9})$/.exec(own.version)?.[1] ?? null

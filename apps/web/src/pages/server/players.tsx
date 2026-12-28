@@ -3,6 +3,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Gamepad2,
   LogOut,
   MessageSquare,
   ShieldCheck,
@@ -531,6 +532,7 @@ function Detail({
                       </Button>
                     }
                     items={gamemodes.map((g) => ({
+                      icon: <Gamepad2 />,
                       label: t(modes[g]!),
                       checked: g === d.gamemode,
                       onClick: () => void edit.run({ do: 'gamemode', value: g }),

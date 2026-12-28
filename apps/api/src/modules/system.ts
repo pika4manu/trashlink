@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { audit } from '../core/audit.ts'
-import { config, version } from '../core/config.ts'
+import { commit, config, daemonVersion, version } from '../core/config.ts'
 import { decrypt, keyFingerprint } from '../core/crypto.ts'
 import { ApiError, conflict, notFound } from '../core/errors.ts'
 import { command, isOnline } from '../core/gateway.ts'
@@ -15,7 +15,7 @@ import { log } from '../core/log.ts'
 import { notifyAdmins } from '../core/notify.ts'
 import { backupDir, createPanelBackup, NAME, readHeader } from '../core/panel-backup.ts'
 import { type Actor, isFullAdmin } from '../core/policy.ts'
-import { type Channel, isNewer, latestRelease } from '../core/release.ts'
+import { type Channel, isNewer, latestCode, latestRelease } from '../core/release.ts'
 import { getSetting } from '../core/settings.ts'
 import { type Storage, s3Config, s3Storage, sftpConfig, sftpStorage } from '../core/storage.ts'
 import { db } from '../db/index.ts'
@@ -79,6 +79,14 @@ defineCron('panel-backup', '7 * * * *', async () => {
 /** The panel cannot replace itself. It leaves a request for the updater service, which runs with the rights to do so. */
 let known: { at: Date; stable: Channel | null; beta: Channel | null; error: string | null } | null = null
 export async function checkReleases() {
+  if (commit) {
+    const r = await latestCode().then(
+      (c) => ({ stable: c, error: null }),
+      (e: Error) => ({ stable: known?.stable ?? null, error: e.message }),
+    )
+    known = { at: new Date(), beta: null, ...r }
+    return known
+  }
   const r = await Promise.allSettled([latestRelease('stable'), latestRelease('beta')])
   const v = (i: number) =>
     r[i]!.status === 'fulfilled' ? (r[i] as PromiseFulfilledResult<Channel | null>).value : null
@@ -92,6 +100,7 @@ export async function checkReleases() {
   return known
 }
 const offered = async () => {
+  if (commit) return known?.stable && known.stable.version !== commit ? known.stable : null
   const { channel } = await getSetting('updates')
   const c = known
   const best = !c
@@ -115,7 +124,11 @@ async function requestPanel(v: string) {
   // The updater watches for the final name, so it never sees half a file.
   await writeFile(
     `${f}.tmp`,
-    JSON.stringify({ component: 'panel', version: v, requestedAt: new Date().toISOString() }),
+    JSON.stringify({
+      component: 'panel',
+      version: commit ? 'source' : v,
+      requestedAt: new Date().toISOString(),
+    }),
   )
   await rename(`${f}.tmp`, f)
 }
@@ -145,7 +158,8 @@ defineCron('updates', '41 * * * *', async () => {
   // The panel goes first. Nodes follow once it runs the new version, so both sides speak a protocol the other knows.
   if (next) {
     const last = await lastRun()
-    if (last?.to === next.version && last.state !== 'succeeded') return
+    const tried = commit ? last?.to?.endsWith(`.g${next.version}`) : last?.to === next.version
+    if (tried && last.state !== 'succeeded') return
     return requestPanel(next.version).catch((err) =>
       log.warn({ err: (err as Error).message }, 'automatic update not possible'),
     )
@@ -155,8 +169,8 @@ defineCron('updates', '41 * * * *', async () => {
     .select(['id', 'version'])
     .where('status', '=', 'online')
     .execute())
-    if (n.version && isNewer(version, n.version))
-      await requestNode(n.id, version).catch((err) =>
+    if (n.version && isNewer(daemonVersion, n.version))
+      await requestNode(n.id, daemonVersion).catch((err) =>
         log.warn({ node: n.id, err: (err as Error).message }, 'node was not updated'),
       )
 })
@@ -323,7 +337,7 @@ export default function system(app: FastifyInstance) {
       automatic: canUpdate(),
       last: await lastRun(),
       nodes: (await db.selectFrom('nodes').select(['id', 'name', 'version']).orderBy('name').execute()).map(
-        (n) => ({ ...n, online: isOnline(n.id), outdated: !!n.version && isNewer(version, n.version) }),
+        (n) => ({ ...n, online: isOnline(n.id), outdated: !!n.version && isNewer(daemonVersion, n.version) }),
       ),
     }),
   })
@@ -354,7 +368,7 @@ export default function system(app: FastifyInstance) {
     status: 202,
     handler: async ({ actor, params }) => {
       const id = (params as any).nodeId
-      await requestNode(id, version)
+      await requestNode(id, daemonVersion)
       await audit(actor, {
         action: 'node.update',
         targetType: 'node',

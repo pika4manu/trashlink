@@ -251,8 +251,9 @@ setup_panel() {
 # Caddy has its own version, so panel updates do not replace it without need.
 fetch_caddy() {
   [[ -x $ROOT/caddy/$1/caddy ]] || {
-    local t; t=$ROOT/caddy/$AIRLINK_VERSION
-    fetch caddy "$AIRLINK_VERSION"; rm -rf "${ROOT:?}/caddy/$1"; mv "$t" "$ROOT/caddy/$1"
+    local v=$AIRLINK_VERSION
+    ! from_source "$v" || v=$(latest beta)
+    fetch caddy "$v"; rm -rf "${ROOT:?}/caddy/$1"; mv "$ROOT/caddy/$v" "$ROOT/caddy/$1"
   }
   link caddy "$1"
 }
@@ -347,6 +348,7 @@ cmd_setup() {
   local mem; mem=$(awk '/MemTotal/{print int($2/1024)}' /proc/meminfo); ((mem > 900)) || warn "This machine has only $mem MB of memory. Airlink itself needs about 512 MB."
   if [[ -n $panel ]]; then setup_panel; fi
   if [[ -n $daemon ]]; then
+    if from_source "$AIRLINK_VERSION"; then [[ -n ${SOURCE_DAEMON:-} ]] || get_code; AIRLINK_VERSION=$SOURCE_DAEMON; fi
     fetch daemon "$AIRLINK_VERSION"
     local url=${O[panel]:-} token=${O[token]:-}
     if [[ -n $panel && ! -f $ETC/daemon.toml ]]; then
@@ -397,7 +399,7 @@ allow_plugin_roles() {
 update_panel() {
   local to=$1 from backup; from=$(current panel)
   allow_plugin_roles
-  step "Downloading panel $to"
+  from_source "$to" || step "Downloading panel $to"
   fetch panel "$to"
   step "Saving a backup"
   install -d -m 700 -o airlink -g airlink "$PANEL_DATA/updates"
@@ -429,7 +431,7 @@ update_panel() {
 }
 update_daemon() {
   local to=$1 from; from=$(current daemon)
-  step "Downloading daemon $to"
+  from_source "$to" || step "Downloading daemon $to"
   fetch daemon "$to"
   "$ROOT/daemon/$to/airlinkd" check || die "Daemon $to does not accept this machine or its configuration, so nothing was changed."
   step "Starting daemon $to"
@@ -461,21 +463,25 @@ update_one() {
   case $code in 0) status_file "$c" "$v" succeeded ;; 3) status_file "$c" "$v" rolled_back "$RESULT" ;; *) status_file "$c" "$v" failed "$RESULT" ;; esac
   CODE=$code
 }
+# The daemon may be the program of an older release. The scripts next to it still have to know how to follow the code.
+own_scripts() { ! has_daemon || install -m 755 "$ROOT/source/code/deploy/airlink" "$ROOT/source/code/deploy/install.sh" "$ROOT/daemon/$(current daemon)/"; }
 cmd_update() {
   root
   local to='' check='' c
-  while (($#)); do case $1 in --check) check=1 ;; --channel) CHANNEL=${2:-}; [[ $CHANNEL == stable || $CHANNEL == beta ]] || die "The channel is stable or beta."; keep CHANNEL "$CHANNEL"; shift ;; --version) to=${2:-}; shift ;; *) die "Unknown option $1." ;; esac; shift; done
-  [[ -n $to ]] || to=$(latest "${CHANNEL:-stable}")
-  valid_version "$to" || die "$to is not a version."
+  while (($#)); do case $1 in --check) check=1 ;; --channel) CHANNEL=${2:-}; [[ $CHANNEL == stable || $CHANNEL == beta || $CHANNEL == source ]] || die "The channel is stable, beta or source."; keep CHANNEL "$CHANNEL"; shift ;; --version) to=${2:-}; shift ;; *) die "Unknown option $1." ;; esac; shift; done
   exec 9>/run/airlink-setup.lock; flock -n 9 || die "Another installation or update is running."
-  local any='' CODE=0
+  local any='' CODE=0 daemon_to
+  if [[ -n $to ]]; then daemon_to=$to; elif [[ ${CHANNEL:-} == source ]]; then get_code; to=$SOURCE_VERSION daemon_to=$SOURCE_DAEMON; own_scripts; else to=$(latest "${CHANNEL:-stable}") daemon_to=$to; fi
+  valid_version "$to" && valid_version "$daemon_to" || die "$to is not a version."
   for c in panel daemon; do
     "has_$c" || continue
+    [[ $c == panel ]] || to=$daemon_to
     if ! newer "$to" "$(current "$c")"; then ok "The $c is up to date ($(current "$c"))."; continue; fi
     any=1
     if [[ -n $check ]]; then echo "The $c can be updated from $(current "$c") to $to."; continue; fi
     update_one "$c" "$to"
     ((CODE == 0)) || break
+    [[ ${CHANNEL:-} != source ]] || own_scripts
   done
   [[ -n $any && -z $check ]] || return 0
   exit "$CODE"
@@ -500,6 +506,8 @@ cmd__request() {
     return 0
   fi
   v=$(jq -r '.version // empty' <<<"$body" 2>/dev/null || true)
+  # A panel that follows the code cannot know the next version. Which code that is, is decided here and not by the panel.
+  if [[ $kind == "$c" && $v == source && ${CHANNEL:-} == source ]]; then get_code; v=$SOURCE_VERSION; [[ $c == panel ]] || v=$SOURCE_DAEMON; fi
   if [[ $kind != "$c" ]] || ! valid_version "$v"; then warn "Ignored a request that makes no sense."; return 0; fi
   # A taken over panel must not be able to bring back an old version with known problems.
   if ! newer "$v" "$(current "$c")"; then status_file "$c" "$v" succeeded; return 0; fi

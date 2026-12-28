@@ -319,6 +319,10 @@ Passkeys need a domain, because WebAuthn does not allow an IP address as its ide
 
 **Updates.** Check the signature → back up database and settings → start the new version, which migrates the database → check its health. If that fails, the old version and the backup come back. Updating the daemon does not stop game servers. The panel only writes a wish into a folder; a separate systemd service with the needed rights carries it out.
 
+**Channel `source`.** `deploy/build.sh` builds a commit of the main branch as the account `airlink-build`, and the result goes through the same update. Versions are `<version of the changelog>.<number of commits>.g<commit>`, so they sort like releases. The daemon keeps its version while `daemon/` and `proto/` do not change, and uses the binary of a release with the same code. The panel asks GitHub for the newest commit but only requests "source"; the updater decides what is built. Releases also reuse an unchanged daemon (`deploy/reuse-daemon.sh`).
+
+**Programs on the PC.** `deploy/windows/` holds a helper for Windows that the setup compiles on the PC. `airlink://` links carry a ticket for one use, which the helper exchanges for a short-lived key (`modules/desktop.ts`).
+
 ## 17. Testing and CI
 
 | Layer               | How                                                                                                                                         |

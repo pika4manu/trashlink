@@ -19434,6 +19434,367 @@
     }
    }
   },
+  "/api/v1/servers/{serverId}/desktop/edit": {
+   "post": {
+    "operationId": "postServersServerIdDesktopEdit",
+    "summary": "Link that opens a file in the editor of the computer. It works once.",
+    "tags": [
+     "Desktop"
+    ],
+    "description": "Requires `server.files.read`.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+         }
+        },
+        "required": [
+         "path"
+        ]
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "pattern": "^([0-9a-f]{8}|[0-9a-f-]{36})$"
+      },
+      "in": "path",
+      "name": "serverId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "url": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "url"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/servers/{serverId}/desktop/console": {
+   "post": {
+    "operationId": "postServersServerIdDesktopConsole",
+    "summary": "Link that opens the console in a terminal window of the computer. It works once.",
+    "tags": [
+     "Desktop"
+    ],
+    "description": "Requires `server.console.read`.",
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "pattern": "^([0-9a-f]{8}|[0-9a-f-]{36})$"
+      },
+      "in": "path",
+      "name": "serverId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "url": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "url"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/desktop/open": {
+   "post": {
+    "operationId": "postDesktopOpen",
+    "summary": "Exchange a link for a key that only reaches files or the console and ends after 12 hours",
+    "tags": [
+     "Desktop"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "ticket": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 100
+         }
+        },
+        "required": [
+         "ticket"
+        ]
+       }
+      }
+     }
+    },
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "key": {
+           "type": "string"
+          },
+          "serverId": {
+           "type": "string"
+          },
+          "serverName": {
+           "type": "string"
+          },
+          "kind": {
+           "type": "string",
+           "enum": [
+            "edit",
+            "console"
+           ]
+          },
+          "path": {
+           "type": "string"
+          },
+          "write": {
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "key",
+          "serverId",
+          "serverName",
+          "kind",
+          "path",
+          "write"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/desktop/setup": {
+   "get": {
+    "operationId": "getDesktopSetup",
+    "summary": "Setup for Windows, prepared for this panel",
+    "tags": [
+     "Desktop"
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/servers/{serverId}/backups": {
    "get": {
     "operationId": "getServersServerIdBackups",

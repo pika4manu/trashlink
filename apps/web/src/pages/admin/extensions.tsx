@@ -1,4 +1,4 @@
-import { Trash2, Upload } from 'lucide-react'
+import { Settings, Shield, Trash2, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { NumberInput } from '../../app/inputs.tsx'
 import { Markdown } from '../../app/markdown.tsx'
@@ -238,10 +238,12 @@ function InstalledList({
                   label={t('Actions for {name}', { name: x.name })}
                   items={[
                     (x.manifest as any).settings?.length > 0 && {
+                      icon: <Settings />,
                       label: t('Settings'),
                       onClick: () => setEdit(x),
                     },
                     {
+                      icon: <Shield />,
                       label: t('Rights'),
                       onClick: () =>
                         onGrant({ id: x.id, name: x.name, permissions: (x.manifest as any).permissions }),
@@ -432,7 +434,7 @@ function Store({
   )
   const l = q.data?.items ?? []
   return (
-    <div className="max-w-6xl">
+    <div>
       <div className="mb-4 flex flex-wrap gap-3">
         <Input
           type="search"

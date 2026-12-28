@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { FolderPlus, LayoutGrid, List, Plus } from 'lucide-react'
+import { FolderPlus, LayoutGrid, List, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ImagePick } from '../app/image-pick.tsx'
 import { Slot } from '../app/plugins.tsx'
@@ -188,8 +188,13 @@ export default function Dashboard() {
                   <Menu
                     label={t('Folder {name}', { name: g.name })}
                     items={[
-                      { label: t('Rename'), onClick: () => setFolder(g) },
-                      { label: t('Delete folder'), danger: true, onClick: () => void remove.run(g.id) },
+                      { icon: <Pencil />, label: t('Rename'), onClick: () => setFolder(g) },
+                      {
+                        icon: <Trash2 />,
+                        label: t('Delete folder'),
+                        danger: true,
+                        onClick: () => void remove.run(g.id),
+                      },
                     ]}
                   />
                 )}

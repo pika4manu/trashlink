@@ -15,7 +15,8 @@
       "!daemon",
       "!pnpm-lock.yaml",
       "!packages/client/openapi.json",
-      "!packages/client/src/schema.ts"
+      "!packages/client/src/schema.ts",
+      "!registry/*.json"
     ]
   },
   "formatter": {

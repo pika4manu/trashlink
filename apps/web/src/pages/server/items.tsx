@@ -92,7 +92,9 @@ export function Framed({
   const own = !!src && !bad
   const icons = useIcons(own ? [] : [item])
   return (
-    <span className={clsx('mc-slot grid flex-none place-items-center p-[3px]', className)}>
+    <span
+      className={clsx('grid flex-none place-items-center overflow-hidden rounded-lg bg-raise', className)}
+    >
       {own ? (
         <img
           src={src}

@@ -121,7 +121,7 @@ const tree = root.addChildren([
       page(server, '/network', manage, 'NetworkPage'),
       page(server, '/users', manage, 'People'),
       page(server, '/activity', manage, 'ActivityPage'),
-      page(server, '/git', manage, 'Git'),
+      page(server, '/git', manage, 'SettingsPage'),
       page(server, '/settings', manage, 'SettingsPage'),
       page(server, '/players', () => import('../pages/server/players.tsx'), 'Players'),
       page(server, '/content', mc, 'Content'),

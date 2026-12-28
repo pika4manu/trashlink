@@ -12,6 +12,10 @@ RELEASES="${AIRLINK_RELEASES:-@RELEASES@}"
 # Filled in by panels with a self-signed certificate. The command they show pins the hash of this file.
 PANEL_CA='@PANEL_CA@'
 ROOT=/opt/airlink
+# Read directly from the repository, the script has no release filled in. Then it uses the official one.
+[[ $RELEASE_KEY != @* ]] || RELEASE_KEY=y4QzLGylBHmVCD2djHb7aOwlKkoxR74NmnTYCFlHsuM
+[[ $RELEASES != @* ]] || RELEASES=https://github.com/pika4manu/trashlink/releases/download
+REPOSITORY=${AIRLINK_REPOSITORY:-https://github.com/pika4manu/trashlink.git}
 
 if [[ -t 1 ]]; then B=$'\e[1m' G=$'\e[32m' Y=$'\e[33m' R=$'\e[31m' N=$'\e[0m'; else B='' G='' Y='' R='' N=''; fi
 step() { printf '%s\n' "${B}→${N} $*"; }
@@ -53,6 +57,7 @@ Other
   --sftp-port N           SFTP port of this node, default 2022
   --data DIR              folder for game servers, default /var/lib/airlink
   --channel stable|beta   default stable
+  --channel source        follow the newest code on GitHub and build it on this machine
   --version X             install exactly this version
   --releases URL          where releases are downloaded from
   --skip-checks           continue on an unsupported system
@@ -88,6 +93,7 @@ latest() {
 fetch() {
   local c=$1 v=$2 dir="$ROOT/$1/$2" t file
   [[ -f $dir/.complete ]] && return 0
+  if from_source "$v"; then build "$c" "$v"; return; fi
   mkdir -p "$ROOT/$c"
   t=$(mktemp -d "$ROOT/$c/.new-XXXXXX")
   file="airlink-$c-$v-linux-$(arch).tar.gz"
@@ -105,6 +111,53 @@ fetch() {
   rm -rf "$dir"
   mv "$t/x" "$dir"
   rm -rf "$t"
+}
+
+# ── Source code ─────────────────────────────────────────────────────────────
+# Versions built here end with the commit, for example 1.0.0-beta.3.121.g0a1b2c3d4. They count up with every commit, so they sort like releases.
+from_source() { [[ $1 =~ \.g[0-9a-f]{9}$ ]]; }
+# The code and its tools belong to an account of their own, so build scripts of libraries never run as root.
+builder() { (cd "$ROOT/source" && runuser -u airlink-build -- env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME="$ROOT/source" LANG=C.UTF-8 ${HTTPS_PROXY:+HTTPS_PROXY="$HTTPS_PROXY"} ${SSL_CERT_FILE:+SSL_CERT_FILE="$SSL_CERT_FILE"} ${NODE_EXTRA_CA_CERTS:+NODE_EXTRA_CA_CERTS="$NODE_EXTRA_CA_CERTS"} AIRLINK_TOOLS="$ROOT/source/tools" "$@"); }
+code() { builder git -C "$ROOT/source/code" "$@"; }
+# get_code: brings the newest code and sets SOURCE_VERSION and SOURCE_DAEMON.
+get_code() {
+  need_packages git xz-utils
+  id airlink-build >/dev/null 2>&1 || useradd --system --user-group --home-dir "$ROOT/source" --no-create-home --shell /usr/sbin/nologin airlink-build
+  install -d -m 755 "$ROOT"; install -d -m 755 -o airlink-build -g airlink-build "$ROOT/source"
+  step "Getting the newest code"
+  [[ -d $ROOT/source/code/.git ]] || { rm -rf "$ROOT/source/code"; builder git clone -q --filter=blob:none --no-checkout "$REPOSITORY" "$ROOT/source/code" || die "The code could not be downloaded."; }
+  code remote set-url origin "$REPOSITORY"
+  code fetch -q --tags --force origin "+refs/heads/main:refs/remotes/origin/main" || die "The code could not be downloaded."
+  code checkout -q --force --detach origin/main
+  SOURCE_VERSION=$(source_version HEAD) SOURCE_DAEMON=$(daemon_version HEAD)
+}
+source_version() { # source_version COMMIT
+  local base; base=$(code show "$1:CHANGELOG.md" | sed -n 's/^## \[\([0-9][^]]*\)\].*/\1/p' | head -1)
+  # After a finished release the count goes on towards the next one.
+  [[ $base == *-* ]] || base="${base%.*}.$((${base##*.} + 1))-dev"
+  valid_version "$base" || die "The code does not say which version it is."
+  echo "$base.$(code rev-list --count "$1").g$(code rev-parse "$1" | cut -c1-9)"
+}
+# The daemon only gets a new version when its own code changed. If a release has the same code, its finished program is used.
+daemon_version() { # daemon_version COMMIT
+  local last tag; last=$(code log -1 --format=%H "$1" -- daemon proto)
+  tag=$(code tag --list 'v*' --contains "$last" --sort=-v:refname | head -1)
+  if [[ -n $tag ]] && valid_version "${tag#v}"; then echo "${tag#v}"; else source_version "$last"; fi
+}
+build() { # build COMPONENT VERSION
+  local c=$1 v=$2 out="$ROOT/source/out-$1" dir="$ROOT/$1/$2" commit=${2##*.g}
+  [[ $c != caddy ]] || die "Caddy comes from a release."
+  [[ -n ${SOURCE_VERSION:-} ]] || get_code
+  # Only code that is part of the main branch is ever built.
+  code merge-base --is-ancestor "$commit" origin/main 2>/dev/null && [[ $(source_version "$commit") == "$v" ]] || die "The code has no version $v."
+  code checkout -q --force --detach "$commit"
+  [[ $c != daemon ]] || need_packages build-essential pkg-config
+  step "Building $c $v on this machine"
+  builder env DAEMON_VERSION="$(daemon_version "$commit")" bash "$ROOT/source/code/deploy/build.sh" "$c" "$v" "$out" || die "The $c could not be built, so nothing was changed."
+  code checkout -q --force --detach origin/main
+  rm -rf "$dir"; mkdir -p "$ROOT/$c"
+  cp -r --no-preserve=ownership "$out" "$dir"
+  rm -rf "$out"; touch "$dir/.complete"
 }
 
 # ── Questions ───────────────────────────────────────────────────────────────
@@ -222,7 +275,7 @@ main() {
       *) die "Unknown option $a. Use --help to see all options." ;;
     esac
   done
-  [[ $channel == stable || $channel == beta ]] || die "--channel is stable or beta."
+  [[ $channel == stable || $channel == beta || $channel == source ]] || die "--channel is stable, beta or source."
   RELEASES=${RELEASES%/}
   [[ $RELEASES != @* ]] || die "Use --releases to say where Airlink is downloaded from."
   [[ $EUID == 0 ]] || die "Run this as root, for example with sudo."
@@ -235,20 +288,29 @@ main() {
     *) [[ -n $skip ]] || die "${name:-This system} is not supported. Airlink runs on Ubuntu 24.04 and 26.04 and Debian 12 and 13. To try it anyway, add --skip-checks." ;;
   esac
   [[ -d /run/systemd/system ]] || die "systemd is not running on this machine. Use the Docker Compose files instead."
+  # What is there already is updated, with a backup and a way back.
+  if [[ $channel == source && ( -L $ROOT/panel/current || -L $ROOT/daemon/current ) ]]; then
+    need_packages ca-certificates curl openssl jq tar
+    get_code
+    AIRLINK_RELEASES=$RELEASES AIRLINK_RELEASE_KEY=$RELEASE_KEY exec bash "$ROOT/source/code/deploy/airlink" update --channel source
+  fi
   if [[ -z $yes ]] && { exec 3<>/dev/tty; } 2>/dev/null; then questions "$given"; exec 3>&-; fi
   [[ $PARTS != daemon ]] || first=daemon
   virt=$(systemd-detect-virt -c 2>/dev/null || true)
   [[ $PARTS == panel || -n $skip || -z $virt || $virt == none ]] || die "This machine is a $virt container. Game servers need a real or virtual machine. Use --panel-only here, or --skip-checks to try it."
   local free; free=$(df -Pm /opt 2>/dev/null | awk 'NR==2{print $4}')
   ((${free:-99999} > 2048)) || die "Only $free MB are free in /opt. Airlink needs 2 GB."
+  [[ $channel != source ]] || ((${free:-99999} > 6144)) || die "Only $free MB are free in /opt. Building Airlink here needs 6 GB."
   need_packages ca-certificates curl openssl jq tar
 
   if [[ -z $version ]]; then
     # Running the installer again keeps the version. Updates are a decision of their own.
-    [[ -L $ROOT/$first/current ]] && version=$(basename "$(readlink "$ROOT/$first/current")") || version=$(latest "$channel")
+    if [[ $channel == source ]]; then
+      get_code; version=$SOURCE_VERSION; [[ $first == panel ]] || version=$SOURCE_DAEMON
+    elif [[ -L $ROOT/$first/current ]]; then version=$(basename "$(readlink "$ROOT/$first/current")"); else version=$(latest "$channel"); fi
   fi
   valid_version "$version" || die "$version is not a version."
-  step "Downloading Airlink $version"
+  from_source "$version" || step "Downloading Airlink $version"
   fetch "$first" "$version"
   export RELEASE_KEY RELEASES
   [[ $PANEL_CA == @* ]] && PANEL_CA=''

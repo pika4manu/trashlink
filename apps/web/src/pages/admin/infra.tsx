@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react'
+import { Cloud, Pencil, Server, Star, Trash2 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Lines, NumberInput } from '../../app/inputs.tsx'
 import { api, type Result, refresh, useApi } from '../../lib/api.ts'
@@ -69,8 +69,8 @@ export function BackupTargets() {
           <Menu
             trigger={<Button variant="primary">{t('Add storage')}</Button>}
             items={[
-              { label: t('S3 or compatible'), onClick: () => setEdit('s3') },
-              { label: 'SFTP', onClick: () => setEdit('sftp') },
+              { icon: <Cloud />, label: t('S3 or compatible'), onClick: () => setEdit('s3') },
+              { icon: <Server />, label: 'SFTP', onClick: () => setEdit('sftp') },
             ]}
           />
         }
@@ -99,6 +99,7 @@ export function BackupTargets() {
                       label={t('Actions for {name}', { name: x.name })}
                       items={[
                         !x.isDefault && {
+                          icon: <Star />,
                           label: t('Make default'),
                           onClick: () =>
                             void act.run(() =>
@@ -108,7 +109,7 @@ export function BackupTargets() {
                               }),
                             ),
                         },
-                        { label: t('Change'), onClick: () => setEdit(x) },
+                        { icon: <Pencil />, label: t('Change'), onClick: () => setEdit(x) },
                         x.kind !== 'local' && {
                           label: t('Delete'),
                           danger: true,
@@ -333,7 +334,7 @@ export function DatabaseHosts() {
                   <Menu
                     label={t('Actions for {name}', { name: x.name })}
                     items={[
-                      { label: t('Change'), onClick: () => setEdit(x) },
+                      { icon: <Pencil />, label: t('Change'), onClick: () => setEdit(x) },
                       {
                         label: t('Delete'),
                         danger: true,
@@ -523,7 +524,7 @@ export function Domains() {
                   <Menu
                     label={t('Actions for {name}', { name: x.name })}
                     items={[
-                      { label: t('Change'), onClick: () => setEdit(x) },
+                      { icon: <Pencil />, label: t('Change'), onClick: () => setEdit(x) },
                       {
                         label: t('Disconnect'),
                         danger: true,
@@ -665,7 +666,7 @@ export function Mounts() {
                   <Menu
                     label={t('Actions for {name}', { name: x.name })}
                     items={[
-                      { label: t('Change'), onClick: () => setEdit(x) },
+                      { icon: <Pencil />, label: t('Change'), onClick: () => setEdit(x) },
                       {
                         label: t('Delete'),
                         danger: true,

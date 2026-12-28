@@ -18,6 +18,7 @@ import {
   Server,
   Skull,
   Terminal,
+  Trash2,
   Users,
   Webhook,
   X,
@@ -431,6 +432,7 @@ function Build({ r, start, others }: { r: Row | null; start: AutomationGraph; ot
               <Menu
                 items={[
                   {
+                    icon: <Trash2 />,
                     label: t('Delete'),
                     danger: true,
                     onClick: async () => {

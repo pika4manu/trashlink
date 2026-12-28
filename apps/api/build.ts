@@ -41,6 +41,7 @@ copy('./migrations', 'migrations')
 copy('./locales', 'api-locales')
 copy('./rules', 'rules')
 copy('../../registry', 'registry')
+copy('../../deploy/windows', 'windows')
 copy('./src/plugins/host.mjs', 'host.mjs')
 const geo = './node_modules/@ip-location-db/geo-whois-asn-country-mmdb/'
 for (const v of ['ipv4', 'ipv6'])

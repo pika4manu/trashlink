@@ -1,24 +1,32 @@
 import { Link } from '@tanstack/react-router'
 import {
+  AlignLeft,
+  AppWindow,
   ArrowDown,
   ChevronDown,
   ChevronUp,
+  CircleX,
+  Clock,
   Copy,
   Download,
   Ellipsis,
+  Eraser,
+  ListFilter,
   Pause,
+  Pencil,
   PictureInPicture2,
   Play,
   Search,
   Send,
   Share2,
-  SlidersHorizontal,
+  Terminal,
+  TriangleAlert,
   X,
 } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Slot } from '../../app/plugins.tsx'
 import { isOn } from '../../app/servers.tsx'
-import { canPop, popConsole } from '../../app/windows.tsx'
+import { canNative, canPop, NativeSetup, openConsole, setNative, useNative } from '../../app/windows.tsx'
 import { api, type Result, raw, refresh, useApi } from '../../lib/api.ts'
 import { suggest, treeFor } from '../../lib/commands.ts'
 import { ConsoleSocket, type Line, type Link as State, type Stats } from '../../lib/console.ts'
@@ -69,15 +77,15 @@ export default function Console({ full }: { full?: boolean }) {
   const [link, setLink] = useState<State>('connecting')
   const [cause, setCause] = useState<Cause | null>(null)
   const [view, setView] = useState<View>({
-    filter: '',
     level: 'all',
     times: localStorage.getItem('airlink.times') === '1',
     paused: false,
   })
-  const [find, setFind] = useState<string | null>(null)
+  const [find, setFind] = useState('')
   const [end, setEnd] = useState(true)
   const [share, setShare] = useState(false)
-  const [filters, setFilters] = useState(false)
+  const native = useNative()
+  const [setup, setSetup] = useState(false)
   const read = s.can('server.console.read')
   useEffect(() => {
     if (!read) return
@@ -147,6 +155,7 @@ export default function Console({ full }: { full?: boolean }) {
       : [t('Uptime'), on && stats?.startedAt ? duration(Date.now() / 1000 - stats.startedAt) : '–', '', []],
   ]
   if (!read) return <Note kind="warn">{codeText('forbidden')}</Note>
+  const levels = { all: t('Everything'), warn: t('Warnings'), error: t('Errors') }
   const set = (p: Partial<View>) => setView({ ...view, ...p })
   return (
     <div className={full ? 'flex min-h-0 flex-1 flex-col' : 'grid gap-4'}>
@@ -198,72 +207,76 @@ export default function Console({ full }: { full?: boolean }) {
         )}
       >
         <div className="flex min-h-10 items-center gap-1 border-b bg-panel px-2">
-          <span className="me-auto truncate px-1 text-sm text-dim">
-            {link === 'connecting'
-              ? t('Connecting')
-              : link === 'offline'
-                ? t('Connection lost. Trying again.')
-                : link === 'relay'
-                  ? t('Live, through the panel')
-                  : t('Live')}
-          </span>
-          <Slot name="server.console.toolbar" server={s} />
-          {find !== null && (
-            <>
-              <Input
-                autoFocus
-                aria-label={t('Search in the console')}
-                placeholder={t('Search')}
-                className="w-44! min-h-7!"
-                value={find}
-                onChange={(e) => {
-                  setFind(e.target.value)
-                  term.current?.search(e.target.value)
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') term.current?.search(find, !e.shiftKey)
-                  if (e.key === 'Escape') {
-                    setFind(null)
+          <div className="relative flex min-w-0 flex-1 items-center">
+            <Search aria-hidden className="pointer-events-none absolute start-2.5 size-4 text-dim" />
+            <Input
+              aria-label={t('Search in the console')}
+              placeholder={t('Search')}
+              className="min-h-7! ps-8! pe-24!"
+              value={find}
+              onChange={(e) => {
+                setFind(e.target.value)
+                term.current?.search(e.target.value)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') term.current?.search(find, !e.shiftKey)
+                if (e.key === 'Escape') {
+                  setFind('')
+                  term.current?.search('')
+                }
+              }}
+            />
+            {find && (
+              <span className="absolute end-1 flex">
+                <IconButton
+                  size="sm"
+                  label={t('Previous match')}
+                  icon={<ChevronUp className="size-4" />}
+                  onClick={() => term.current?.search(find, true)}
+                />
+                <IconButton
+                  size="sm"
+                  label={t('Next match')}
+                  icon={<ChevronDown className="size-4" />}
+                  onClick={() => term.current?.search(find)}
+                />
+                <IconButton
+                  size="sm"
+                  label={t('Close search')}
+                  icon={<X className="size-4" />}
+                  onClick={() => {
+                    setFind('')
                     term.current?.search('')
-                  }
-                }}
-              />
-              <IconButton
-                size="sm"
-                label={t('Previous match')}
-                icon={<ChevronUp className="size-4" />}
-                onClick={() => term.current?.search(find, true)}
-              />
-              <IconButton
-                size="sm"
-                label={t('Next match')}
-                icon={<ChevronDown className="size-4" />}
-                onClick={() => term.current?.search(find)}
-              />
-            </>
+                  }}
+                />
+              </span>
+            )}
+          </div>
+          {(link === 'connecting' || link === 'offline') && (
+            <span role="status" className="truncate px-1 text-sm text-dim">
+              {link === 'connecting' ? t('Connecting') : t('Connection lost. Trying again.')}
+            </span>
           )}
-          <IconButton
-            size="sm"
-            label={find === null ? t('Search') : t('Close search')}
-            icon={find === null ? <Search className="size-4" /> : <X className="size-4" />}
-            onClick={() => {
-              setFind(find === null ? '' : null)
-              term.current?.search('')
-            }}
-          />
-          <IconButton
-            size="sm"
+          <Slot name="server.console.toolbar" server={s} />
+          <Menu
             label={t('Filter')}
-            aria-pressed={filters}
-            icon={
-              <SlidersHorizontal
-                className={clsx('size-4', (view.filter || view.level !== 'all') && 'text-info')}
-              />
+            trigger={
+              <Button size="sm" variant="ghost">
+                <ListFilter className={clsx('size-4', view.level !== 'all' && 'text-info')} />
+                <span className="max-sm:sr-only">{levels[view.level]}</span>
+                <ChevronDown className="size-3.5" />
+              </Button>
             }
-            onClick={() => {
-              if (filters) set({ filter: '', level: 'all' })
-              setFilters(!filters)
-            }}
+            items={[
+              { icon: <AlignLeft />, value: 'all' as const },
+              { icon: <TriangleAlert />, value: 'warn' as const },
+              { icon: <CircleX />, value: 'error' as const },
+            ].map(({ icon, value }) => ({
+              icon,
+              label: levels[value],
+              checked: view.level === value,
+              onClick: () => set({ level: value }),
+            }))}
           />
           <IconButton
             size="sm"
@@ -274,10 +287,10 @@ export default function Console({ full }: { full?: boolean }) {
           {canPop && !full && (
             <IconButton
               size="sm"
-              label={t('Open in its own window')}
+              label={native ? t('Open in a terminal on this PC') : t('Open in its own window')}
               icon={<PictureInPicture2 className="size-4" />}
               onClick={() => {
-                if (!popConsole(s.shortId))
+                if (!openConsole(s))
                   toast(t('The browser blocked the window. Allow pop-ups for this page.'), { bad: true })
               }}
             />
@@ -294,6 +307,7 @@ export default function Console({ full }: { full?: boolean }) {
             }
             items={[
               {
+                icon: <Clock />,
                 label: t('Show times'),
                 checked: view.times,
                 onClick: () => {
@@ -312,8 +326,16 @@ export default function Console({ full }: { full?: boolean }) {
                 onClick: () => void saveLog(s.id, s.name).catch(toastError),
               },
               { label: t('Share log'), icon: <Share2 />, onClick: () => setShare(true) },
+              canNative &&
+                !full && {
+                  label: t('Open windows as programs of this PC'),
+                  icon: <AppWindow />,
+                  checked: native,
+                  onClick: () => (native ? setNative(false) : setSetup(true)),
+                },
               '-',
               {
+                icon: <Eraser />,
                 label: t('Clear the view'),
                 onClick: () => {
                   buffer.current = []
@@ -323,28 +345,6 @@ export default function Console({ full }: { full?: boolean }) {
             ]}
           />
         </div>
-        {filters && (
-          <div className="flex flex-wrap items-center gap-2 border-b bg-panel px-3 py-2">
-            <Input
-              autoFocus
-              aria-label={t('Only lines with')}
-              placeholder={t('Only lines with')}
-              className="w-60! min-h-7!"
-              value={view.filter}
-              onChange={(e) => set({ filter: e.target.value })}
-            />
-            <Segmented
-              label={t('Level')}
-              value={view.level}
-              onChange={(level) => set({ level })}
-              options={[
-                { value: 'all', label: t('Everything') },
-                { value: 'warn', label: t('Warnings') },
-                { value: 'error', label: t('Errors') },
-              ]}
-            />
-          </div>
-        )}
         <div className="relative min-h-0 flex-1">
           <Suspense fallback={null}>
             <TerminalView handle={term} buffer={buffer} view={view} onScroll={setEnd} />
@@ -372,6 +372,7 @@ export default function Console({ full }: { full?: boolean }) {
       </section>
       {!full && <History />}
       {!full && <Slot name="server.overview" server={s} />}
+      {setup && <NativeSetup onClose={() => setSetup(false)} />}
       {share && <Share onClose={() => setShare(false)} />}
     </div>
   )
@@ -533,9 +534,18 @@ function Command({ on, send }: { on: boolean; send: (x: string) => boolean }) {
           </Button>
         }
         items={[
-          ...favorites.map((f) => ({ label: f.name, disabled: !on, onClick: () => run(f.command) })),
+          ...favorites.map((f) => ({
+            icon: <Terminal />,
+            label: f.name,
+            disabled: !on,
+            onClick: () => run(f.command),
+          })),
           favorites.length > 0 && '-',
-          s.can('server.console.send') && { label: t('Edit saved commands'), onClick: () => setEdit(true) },
+          s.can('server.console.send') && {
+            icon: <Pencil />,
+            label: t('Edit saved commands'),
+            onClick: () => setEdit(true),
+          },
           !favorites.length &&
             !s.can('server.console.send') && { label: t('No saved commands'), disabled: true },
         ]}
@@ -672,6 +682,7 @@ function Share({ onClose }: { onClose: () => void }) {
 function History() {
   const s = useServer()
   const [range, setRange] = useState('1h')
+  const span = { '1h': 3600, '24h': 86_400, '7d': 604_800, '30d': 2_592_000 }[range]!
   const q = useApi(
     '/servers/{serverId}/metrics',
     { ...at(s), query: { range } as any },
@@ -713,6 +724,7 @@ function History() {
             <Chart
               label="CPU"
               at={x}
+              span={span}
               series={one('CPU', 'cpu')}
               format={(n) => percent(n)}
               {...(s.limits.cpu ? { max: s.limits.cpu } : {})}
@@ -720,6 +732,7 @@ function History() {
             <Chart
               label={t('Memory')}
               at={x}
+              span={span}
               steps="bytes"
               series={one(t('Memory'), 'mem')}
               format={(n) => bytes(n)}
@@ -729,6 +742,7 @@ function History() {
               label={t('Network')}
               steps="bytes"
               at={x}
+              span={span}
               series={[
                 { label: t('Received'), data: d.map((p) => p.netRx) },
                 { label: t('Sent'), data: d.map((p) => p.netTx) },
@@ -740,6 +754,7 @@ function History() {
                 label={t('Players')}
                 steps="whole"
                 at={x}
+                span={span}
                 series={[{ label: t('Players'), data: d.map((p) => p.players) }]}
                 format={(n) => number(n)}
               />
@@ -747,6 +762,7 @@ function History() {
               <Chart
                 label={t('Disk')}
                 at={x}
+                span={span}
                 steps="bytes"
                 series={one(t('Disk'), 'disk')}
                 format={(n) => bytes(n)}

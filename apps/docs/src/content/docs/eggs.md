@@ -4,7 +4,11 @@ title: Eggs
 description: Import, update and write descriptions of games.
 ---
 
-An egg says how a game is installed, how it starts, and which settings it has. Airlink reads and writes the format of Pterodactyl (`PTDL_v1`, `PTDL_v2`) and Pelican (`PLCN_v1` to `PLCN_v3`), as JSON or YAML.
+An egg says how a game is installed, how it starts, and which settings it has. Airlink reads the formats of Pterodactyl (`PTDL_v1`, `PTDL_v2`) and Pelican (`PLCN_v1` to `PLCN_v3`), as JSON or YAML.
+
+## From the store
+
+**Administration → Extensions → Eggs** has ready eggs: Paper, Purpur, Fabric, Vanilla Minecraft, Velocity, Minecraft Bedrock, Node.js and Python. One click adds them.
 
 ## Import
 

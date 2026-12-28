@@ -1,5 +1,15 @@
-import { useNavigate, useParams } from '@tanstack/react-router'
-import { Check, Trash2, X } from 'lucide-react'
+import { Link, useNavigate, useParams } from '@tanstack/react-router'
+import {
+  Archive,
+  ArrowRightLeft,
+  Check,
+  CircleCheck,
+  FileText,
+  Pencil,
+  Trash2,
+  Wrench,
+  X,
+} from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { NumberInput, SizeInput } from '../../app/inputs.tsx'
 import { showJob } from '../../app/jobs.tsx'
@@ -106,7 +116,7 @@ export function Nodes() {
                 <div className="min-w-0">
                   <LinkButton
                     variant="ghost"
-                    className="-ms-2 px-2! text-base! font-semibold!"
+                    className="px-0! text-base! font-semibold! hover:bg-transparent! hover:underline"
                     to={`/admin/nodes/${n.id}`}
                   >
                     {n.name}
@@ -200,7 +210,7 @@ function Locations({ onClose }: { onClose: () => void }) {
                   <Menu
                     label={t('Actions for {name}', { name: l.name })}
                     items={[
-                      { label: t('Change'), onClick: () => setF(l) },
+                      { icon: <Pencil />, label: t('Change'), onClick: () => setF(l) },
                       {
                         label: t('Delete'),
                         danger: true,
@@ -465,25 +475,29 @@ export function NodePage() {
                 <Menu
                   items={[
                     {
+                      icon: <Wrench />,
                       label: n.maintenance ? t('End maintenance') : t('Start maintenance'),
                       onClick: () => void patch({ maintenance: !n.maintenance }),
                     },
                     n.draining
                       ? {
+                          icon: <CircleCheck />,
                           label: t('Allow new servers again'),
                           onClick: () => void patch({ draining: false }),
                         }
                       : {
+                          icon: <ArrowRightLeft />,
                           label: t('Move all servers away'),
                           disabled: n.status !== 'online',
                           onClick: () => void drain(),
                         },
                     can('admin.backups.manage') && {
+                      icon: <Archive />,
                       label: t('Back up the whole node'),
                       disabled: n.status !== 'online',
                       onClick: () => setBackup(true),
                     },
-                    { label: t('New install command'), onClick: () => void enroll() },
+                    { icon: <FileText />, label: t('New install command'), onClick: () => void enroll() },
                     '-',
                     {
                       label: t('Remove'),
@@ -814,9 +828,9 @@ function Ports({ id, manage }: { id: string; manage: boolean }) {
                   <td className="px-4 py-1.5 font-mono">{a.port}</td>
                   <td className="px-4 py-1.5">
                     {a.server ? (
-                      <LinkButton variant="ghost" size="sm" className="-ms-2" to={`/servers/${a.server.id}`}>
+                      <Link className="font-medium hover:underline" to={`/servers/${a.server.id}`}>
                         {a.server.name}
-                      </LinkButton>
+                      </Link>
                     ) : (
                       <span className="text-dim">{t('free')}</span>
                     )}

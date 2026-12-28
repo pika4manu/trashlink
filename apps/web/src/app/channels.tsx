@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react'
+import { Pencil, Send, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { api, refresh, useApi } from '../lib/api.ts'
 import { t } from '../lib/i18n.ts'
@@ -152,6 +152,7 @@ export function Channels({ admin }: { admin?: boolean }) {
                   label={t('Actions for {name}', { name: c.name })}
                   items={[
                     {
+                      icon: <Send />,
                       label: t('Send a test'),
                       onClick: () =>
                         void act.run(async () => {
@@ -159,7 +160,7 @@ export function Channels({ admin }: { admin?: boolean }) {
                           toast(t('Test sent.'))
                         }),
                     },
-                    { label: t('Change'), onClick: () => setEdit(c) },
+                    { icon: <Pencil />, label: t('Change'), onClick: () => setEdit(c) },
                     {
                       label: t('Delete'),
                       danger: true,

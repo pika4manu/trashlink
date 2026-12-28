@@ -1,4 +1,4 @@
-import { Download, Folder, MapIcon, Plus, Settings2, Trash2 } from 'lucide-react'
+import { Download, Folder, MapIcon, Plus, RotateCcw, Settings2, Star, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { showJob } from '../../app/jobs.tsx'
 import { isOn, power } from '../../app/servers.tsx'
@@ -278,6 +278,7 @@ function WorldGrid({ more, onMap }: { more: boolean; onMap: (w: string) => void 
                         },
                         write &&
                           !w.active && {
+                            icon: <Star />,
                             label: t('Use as main world'),
                             onClick: async () => {
                               if (
@@ -297,7 +298,11 @@ function WorldGrid({ more, onMap }: { more: boolean; onMap: (w: string) => void 
                                 )
                             },
                           },
-                        write && { label: t('Start from the beginning'), onClick: () => setReset(w) },
+                        write && {
+                          icon: <RotateCcw />,
+                          label: t('Start from the beginning'),
+                          onClick: () => setReset(w),
+                        },
                         s.can('server.files.delete') &&
                           !w.active && {
                             label: t('Delete'),

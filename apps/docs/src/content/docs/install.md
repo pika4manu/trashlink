@@ -90,6 +90,7 @@ sudo airlink address panel.example.com
 | `--sftp-port N`                            | Port for SFTP, default 2022                                                   |
 | `--data DIR`                               | Folder for game servers, default `/var/lib/airlink`                           |
 | `--channel beta`                           | Get new versions earlier                                                      |
+| `--channel source`                         | [Build the newest code](/trashlink/updates/#channels) on this machine         |
 | `--version X`                              | Install exactly this version                                                  |
 | `--skip-checks`                            | Continue on a system that is not supported                                    |
 

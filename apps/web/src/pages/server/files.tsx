@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import {
+  AppWindow,
   Archive,
   ArchiveRestore,
   ChevronRight,
@@ -14,14 +15,17 @@ import {
   FilePlus,
   FileText,
   Folder,
+  FolderOpen,
   FolderPlus,
   Globe,
   HardDriveDownload,
+  Info as InfoIcon,
   Link2,
   MoreHorizontal,
   Pencil,
   Scissors,
   Search,
+  Shield,
   Trash2,
   Upload as Up,
   X,
@@ -31,7 +35,7 @@ import { showJob } from '../../app/jobs.tsx'
 import { Slot } from '../../app/plugins.tsx'
 import { SftpInfo } from '../../app/sftp.tsx'
 import { dropped, pickFiles, upload } from '../../app/uploads.tsx'
-import { popEditor } from '../../app/windows.tsx'
+import { canNative, NativeSetup, openText, setNative, useNative } from '../../app/windows.tsx'
 import { ApiError, api } from '../../lib/api.ts'
 import {
   canExtract,
@@ -122,6 +126,8 @@ export default function Files() {
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [focus, setFocus] = useState(0)
   const [drag, setDrag] = useState(false)
+  const native = useNative()
+  const [setup, setSetup] = useState(false)
   const [ask, setAsk] = useState<{
     kind: 'file' | 'folder' | 'fetch' | 'rename' | 'chmod' | 'archive' | 'info' | 'sftp' | 'bin'
     e?: Entry
@@ -188,7 +194,7 @@ export default function Files() {
   /** Text opens in a window of its own where the device has windows. */
   const show = (p: string) => {
     const text = kindOf(p) === 'text' || p.endsWith('?text')
-    if (!text || !popEditor(s.shortId, p.replace(/\?text$/, ''))) open(parent(p.replace(/\?text$/, '')), p)
+    if (!text || !openText(s, p.replace(/\?text$/, ''))) open(parent(p.replace(/\?text$/, '')), p)
   }
   const remove = (l: string[]) =>
     act(async () => {
@@ -297,10 +303,11 @@ export default function Files() {
         write && held?.serverId === s.id && { label: t('Paste'), icon: <ClipboardPaste />, onClick: paste },
       ]
     return [
-      !!one && { label: t('Open'), onClick: () => start(one) },
+      !!one && { icon: <FolderOpen />, label: t('Open'), onClick: () => start(one) },
       !!one &&
         one.kind !== 'dir' &&
         kindOf(one.name) !== 'text' && {
+          icon: <FileText />,
           label: t('Open as text'),
           onClick: () => show(`${join(path, one.name)}?text`),
         },
@@ -334,11 +341,15 @@ export default function Files() {
         icon: <Link2 />,
         onClick: () => void copy(`/${join(path, one.name)}`),
       },
-      !!one && { label: t('Details'), onClick: () => setAsk({ kind: 'info', e: one }) },
-      write && { label: t('Permissions'), onClick: () => setAsk({ kind: 'chmod', e: l[0]! }) },
+      !!one && { icon: <InfoIcon />, label: t('Details'), onClick: () => setAsk({ kind: 'info', e: one }) },
+      write && {
+        icon: <Shield />,
+        label: t('Permissions'),
+        onClick: () => setAsk({ kind: 'chmod', e: l[0]! }),
+      },
       del && '-',
       del && { label: t('Delete'), icon: <Trash2 />, danger: true, onClick: () => void remove(n) },
-      del && { label: t('Delete forever'), danger: true, onClick: () => void forever(n) },
+      del && { icon: <Trash2 />, label: t('Delete forever'), danger: true, onClick: () => void forever(n) },
     ]
   }
   const pick = (
@@ -557,6 +568,12 @@ export default function Files() {
                   .download(s.id, { root: parent(path), paths: [nameOf(path) || '.'] })
                   .catch(toastError),
             },
+            canNative && {
+              icon: <AppWindow />,
+              label: t('Open files in the editor of this PC'),
+              checked: native,
+              onClick: () => (native ? setNative(false) : setSetup(true)),
+            },
             s.sftp && {
               label: t('Connect with SFTP'),
               icon: <HardDriveDownload />,
@@ -674,8 +691,9 @@ export default function Files() {
           </Load>
         </div>
       ) : (
+        // The whole area takes dropped files, also the empty part below a short list.
         <div
-          className={clsx('panel relative overflow-hidden', drag && 'border-info')}
+          className="relative min-h-[calc(100dvh-240px)]"
           {...dropTo(path)}
           onDragLeave={(e) => {
             if (!e.currentTarget.contains(e.relatedTarget as Node)) {
@@ -684,164 +702,167 @@ export default function Files() {
             }
           }}
         >
-          <div className="flex items-center gap-3 border-b px-4 py-1.5 text-sm text-dim">
-            <input
-              type="checkbox"
-              aria-label={t('Select everything')}
-              className="size-4 accent-(--ink)"
-              checked={!!list.length && picked.size === list.length}
-              ref={(x) => {
-                if (x) x.indeterminate = picked.size > 0 && picked.size < list.length
-              }}
-              onChange={() =>
-                setPicked(picked.size === list.length ? new Set() : new Set(list.map((e) => e.name)))
-              }
-            />
-            {head('name', t('Name'), 'flex-1')}
-            {head('size', t('Size'), 'w-20 max-sm:hidden')}
-            {head('modified', t('Changed'), 'w-32 max-md:hidden')}
-            <span className="w-7" />
-          </div>
-          <Load
-            q={q}
-            rows={8}
-            empty={
-              list.length === 0 && (
-                <EmptyState
-                  title={term ? t('Nothing found for “{q}”.', { q: term }) : t('This folder is empty')}
-                  hint={write && !term ? t('Drop files here to upload them.') : undefined}
-                />
-              )
-            }
-          >
-            <ContextMenu items={menuFor(sel)}>
-              <div
-                ref={box}
-                tabIndex={0}
-                role="grid"
-                aria-label={t('Files')}
-                aria-multiselectable
-                aria-rowcount={list.length}
-                onKeyDown={keys}
-                className="h-[calc(100dvh-280px)] min-h-72 overflow-y-auto outline-offset-[-2px]"
-                onClick={(e) => {
-                  if (e.target === e.currentTarget) setPicked(new Set())
+          <div className="panel overflow-hidden">
+            <div className="flex items-center gap-3 border-b px-4 py-1.5 text-sm text-dim">
+              <input
+                type="checkbox"
+                aria-label={t('Select everything')}
+                className="size-4 accent-(--ink)"
+                checked={!!list.length && picked.size === list.length}
+                ref={(x) => {
+                  if (x) x.indeterminate = picked.size > 0 && picked.size < list.length
                 }}
-              >
-                <div style={{ height: rows.getTotalSize() }} className="relative">
-                  {rows.getVirtualItems().map((v) => {
-                    const e = list[v.index]!
-                    const on = picked.has(e.name)
-                    return (
-                      <div
-                        key={e.name}
-                        role="row"
-                        aria-rowindex={v.index + 1}
-                        aria-selected={on}
-                        draggable={write}
-                        style={{ height: v.size, transform: `translateY(${v.start}px)` }}
-                        className={clsx(
-                          'absolute inset-x-0 top-0 flex items-center gap-3 px-4 select-none',
-                          on ? 'bg-raise' : 'hover:bg-raise/60',
-                          over === join(path, e.name) && 'outline-2 -outline-offset-2 outline-info',
-                          held?.cut &&
-                            held.serverId === s.id &&
-                            held.root === path &&
-                            held.names.includes(e.name) &&
-                            'opacity-50',
-                        )}
-                        onDragStart={(d) => {
-                          const l = on ? names : [e.name]
-                          d.dataTransfer.setData('text/x-airlink', JSON.stringify({ root: path, names: l }))
-                          d.dataTransfer.effectAllowed = 'move'
-                        }}
-                        {...(e.kind === 'dir' ? dropTo(join(path, e.name)) : {})}
-                        onClick={(c) => {
-                          if ((c.target as HTMLElement).closest('input, button')) return
-                          pick(v.index, c)
-                        }}
-                        onDoubleClick={() => start(e)}
-                        onContextMenu={() => {
-                          if (!on) pick(v.index, {})
-                        }}
-                      >
-                        <span role="gridcell" className="flex">
-                          <input
-                            type="checkbox"
-                            tabIndex={-1}
-                            aria-label={t('Select {name}', { name: e.name })}
-                            checked={on}
-                            onChange={(c) => pick(v.index, c.nativeEvent as unknown as MouseEvent, true)}
-                            className="size-4 flex-none accent-(--ink)"
-                          />
-                        </span>
-                        <span role="gridcell" className="flex min-w-0 flex-1 items-center gap-2.5">
-                          <Icon e={e} />
-                          <button
-                            type="button"
-                            tabIndex={-1}
-                            className="min-w-0 truncate text-start hover:underline"
-                            onClick={() => start(e)}
-                          >
-                            {e.name}
-                          </button>
-                          {e.target && <span className="truncate text-sm text-dim">→ {e.target}</span>}
-                          {e.protected && <span className="text-sm text-dim">{t('protected')}</span>}
-                        </span>
-                        <span role="gridcell" className="w-20 text-sm text-dim max-sm:hidden">
-                          {e.kind === 'dir' ? '' : bytes(e.size)}
-                        </span>
-                        <span
-                          role="gridcell"
-                          className="w-32 truncate text-sm text-dim max-md:hidden"
-                          title={dateTime(e.modified)}
+                onChange={() =>
+                  setPicked(picked.size === list.length ? new Set() : new Set(list.map((e) => e.name)))
+                }
+              />
+              {head('name', t('Name'), 'flex-1')}
+              {head('size', t('Size'), 'w-20 max-sm:hidden')}
+              {head('modified', t('Changed'), 'w-32 max-md:hidden')}
+              <span className="w-7" />
+            </div>
+            <Load
+              q={q}
+              rows={8}
+              empty={
+                list.length === 0 && (
+                  <EmptyState
+                    title={term ? t('Nothing found for “{q}”.', { q: term }) : t('This folder is empty')}
+                    hint={write && !term ? t('Drop files here to upload them.') : undefined}
+                  />
+                )
+              }
+            >
+              <ContextMenu items={menuFor(sel)}>
+                <div
+                  ref={box}
+                  tabIndex={0}
+                  role="grid"
+                  aria-label={t('Files')}
+                  aria-multiselectable
+                  aria-rowcount={list.length}
+                  onKeyDown={keys}
+                  className="max-h-[calc(100dvh-280px)] overflow-y-auto outline-offset-[-2px]"
+                  onClick={(e) => {
+                    if (e.target === e.currentTarget) setPicked(new Set())
+                  }}
+                >
+                  <div style={{ height: rows.getTotalSize() }} className="relative">
+                    {rows.getVirtualItems().map((v) => {
+                      const e = list[v.index]!
+                      const on = picked.has(e.name)
+                      return (
+                        <div
+                          key={e.name}
+                          role="row"
+                          aria-rowindex={v.index + 1}
+                          aria-selected={on}
+                          draggable={write}
+                          style={{ height: v.size, transform: `translateY(${v.start}px)` }}
+                          className={clsx(
+                            'absolute inset-x-0 top-0 flex items-center gap-3 px-4 select-none',
+                            on ? 'bg-raise' : 'hover:bg-raise/60',
+                            over === join(path, e.name) && 'outline-2 -outline-offset-2 outline-info',
+                            held?.cut &&
+                              held.serverId === s.id &&
+                              held.root === path &&
+                              held.names.includes(e.name) &&
+                              'opacity-50',
+                          )}
+                          onDragStart={(d) => {
+                            const l = on ? names : [e.name]
+                            d.dataTransfer.setData('text/x-airlink', JSON.stringify({ root: path, names: l }))
+                            d.dataTransfer.effectAllowed = 'move'
+                          }}
+                          {...(e.kind === 'dir' ? dropTo(join(path, e.name)) : {})}
+                          onClick={(c) => {
+                            if ((c.target as HTMLElement).closest('input, button')) return
+                            pick(v.index, c)
+                          }}
+                          onDoubleClick={() => start(e)}
+                          onContextMenu={() => {
+                            if (!on) pick(v.index, {})
+                          }}
                         >
-                          {ago(e.modified)}
-                        </span>
-                        <span role="gridcell" className="w-7">
-                          <Menu
-                            label={t('Actions for {name}', { name: e.name })}
-                            trigger={
-                              <button
-                                type="button"
-                                tabIndex={-1}
-                                aria-label={t('Actions for {name}', { name: e.name })}
-                                className="grid size-7 place-items-center rounded text-dim hover:bg-panel hover:text-ink pointer-coarse:size-11 pointer-coarse:-ms-2"
-                                onClick={() => {
-                                  if (!on) pick(v.index, {})
-                                }}
-                              >
-                                <MoreHorizontal className="size-4" />
-                              </button>
-                            }
-                            items={menuFor(on ? sel : [e])}
-                          />
-                        </span>
-                      </div>
-                    )
-                  })}
+                          <span role="gridcell" className="flex">
+                            <input
+                              type="checkbox"
+                              tabIndex={-1}
+                              aria-label={t('Select {name}', { name: e.name })}
+                              checked={on}
+                              onChange={(c) => pick(v.index, c.nativeEvent as unknown as MouseEvent, true)}
+                              className="size-4 flex-none accent-(--ink)"
+                            />
+                          </span>
+                          <span role="gridcell" className="flex min-w-0 flex-1 items-center gap-2.5">
+                            <Icon e={e} />
+                            <button
+                              type="button"
+                              tabIndex={-1}
+                              className="min-w-0 truncate text-start hover:underline"
+                              onClick={() => start(e)}
+                            >
+                              {e.name}
+                            </button>
+                            {e.target && <span className="truncate text-sm text-dim">→ {e.target}</span>}
+                            {e.protected && <span className="text-sm text-dim">{t('protected')}</span>}
+                          </span>
+                          <span role="gridcell" className="w-20 text-sm text-dim max-sm:hidden">
+                            {e.kind === 'dir' ? '' : bytes(e.size)}
+                          </span>
+                          <span
+                            role="gridcell"
+                            className="w-32 truncate text-sm text-dim max-md:hidden"
+                            title={dateTime(e.modified)}
+                          >
+                            {ago(e.modified)}
+                          </span>
+                          <span role="gridcell" className="w-7">
+                            <Menu
+                              label={t('Actions for {name}', { name: e.name })}
+                              trigger={
+                                <button
+                                  type="button"
+                                  tabIndex={-1}
+                                  aria-label={t('Actions for {name}', { name: e.name })}
+                                  className="grid size-7 place-items-center rounded text-dim hover:bg-panel hover:text-ink pointer-coarse:size-11 pointer-coarse:-ms-2"
+                                  onClick={() => {
+                                    if (!on) pick(v.index, {})
+                                  }}
+                                >
+                                  <MoreHorizontal className="size-4" />
+                                </button>
+                              }
+                              items={menuFor(on ? sel : [e])}
+                            />
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
                 </div>
-              </div>
-            </ContextMenu>
-          </Load>
+              </ContextMenu>
+            </Load>
+            {q.data && (
+              <p className="border-t px-4 py-1.5 text-sm text-dim">
+                {t('{n, plural, one {# item} other {# items}}', { n: list.length })},{' '}
+                {q.data.disk.limit
+                  ? t('{used} of {limit} used', {
+                      used: bytes(q.data.disk.used),
+                      limit: bytes(q.data.disk.limit),
+                    })
+                  : t('{used} used', { used: bytes(q.data.disk.used) })}
+              </p>
+            )}
+          </div>
           {drag && (
-            <div className="pointer-events-none absolute inset-0 grid place-items-center bg-panel/85">
+            <div className="pointer-events-none absolute inset-0 grid place-items-center rounded-lg border border-info bg-panel/85">
               <p className="text-lg">{t('Drop to upload to {folder}', { folder: `/${over ?? path}` })}</p>
             </div>
           )}
-          {q.data && (
-            <p className="border-t px-4 py-1.5 text-sm text-dim">
-              {t('{n, plural, one {# item} other {# items}}', { n: list.length })},{' '}
-              {q.data.disk.limit
-                ? t('{used} of {limit} used', {
-                    used: bytes(q.data.disk.used),
-                    limit: bytes(q.data.disk.limit),
-                  })
-                : t('{used} used', { used: bytes(q.data.disk.used) })}
-            </p>
-          )}
         </div>
       )}
+      {setup && <NativeSetup onClose={() => setSetup(false)} />}
       {ask && (
         <Ask ask={ask} path={path} names={names} onClose={() => setAsk(null)} onOpen={(p) => open(path, p)} />
       )}

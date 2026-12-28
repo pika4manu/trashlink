@@ -30,6 +30,7 @@ import {
   toast,
   useAction,
 } from '../../ui/core.tsx'
+import { DateInput } from '../../ui/date.tsx'
 
 export function ApiKeys() {
   const q = useApi('/account/api-keys')
@@ -191,11 +192,10 @@ function NewKey({ onClose }: { onClose: () => void }) {
             <Input autoFocus required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
           <Field label={t('Valid until')} optional>
-            <Input
-              type="date"
+            <DateInput
               min={new Date().toISOString().slice(0, 10)}
               value={until}
-              onChange={(e) => setUntil(e.target.value)}
+              onChange={(v) => setUntil(v)}
             />
           </Field>
         </div>
