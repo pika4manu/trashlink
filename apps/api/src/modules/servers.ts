@@ -82,7 +82,7 @@ const summary = z.object({
   status: statuses,
   node: z.object({ id: z.string(), name: z.string(), online: z.boolean() }),
   owner: z.object({ id: z.string(), username: z.string() }),
-  image: z.object({ id: z.string(), name: z.string(), features: z.array(z.string()) }),
+  image: z.object({ id: z.string(), name: z.string(), features: z.array(z.string()), players: z.boolean() }),
   address: address.extend({ host: z.string() }).nullable(),
   limits: serverLimits,
   usage: z
@@ -200,7 +200,13 @@ const toSummary = (s: Row, actor: Actor, prefs: any = null): z.output<typeof sum
   status: status(s),
   node: { id: s.node_id, name: s.node_name, online: s.node_status === 'online' },
   owner: { id: s.owner_id, username: s.username },
-  image: { id: s.image_id, name: s.image_name, features: (s.normalized as unknown as ImageSpec).features },
+  image: {
+    id: s.image_id,
+    name: s.image_name,
+    features: (s.normalized as unknown as ImageSpec).features,
+    // Whether the egg can say who plays. Only then automations about players make sense.
+    players: (s.normalized as unknown as ImageSpec).query === 'minecraft',
+  },
   address: s.address && { ...(s.address as any), host: hostOf(s.address as any, s.node_address) },
   limits: serverLimits.parse(s.limits),
   usage: usage.get(s.id) ?? null,

@@ -1,5 +1,5 @@
 import { ExternalLink, FolderOpen, Globe, Lock, RefreshCw, Rocket, Star, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { active, JobLog, JobStatus, showJob, useJob } from '../../app/jobs.tsx'
 import { isOn } from '../../app/servers.tsx'
 import {
@@ -22,6 +22,7 @@ import {
   EmptyState,
   Field,
   Form,
+  IconButton,
   Input,
   LinkButton,
   Load,
@@ -55,6 +56,7 @@ function Overview() {
   const git = useApi('/servers/{serverId}/git', s.can('server.git.read') ? at(s) : null).data?.link
   const d = q.data
   const [log, setLog] = useState(false)
+  const [again, setAgain] = useState(0)
   const job = useJob(d?.job?.id, () => void reload())
   const busy = job ? active(job) : !!d?.job && active(d.job as { status: 'queued' })
   const failed = !busy && (job?.status ?? d?.job?.status) === 'failed'
@@ -85,11 +87,20 @@ function Overview() {
         <Panel
           title={t('Address')}
           actions={
-            s.can('server.network.read') && <LinkButton to={`${base}/domains`}>{t('Domains')}</LinkButton>
+            <>
+              {s.site?.url && on && (
+                <IconButton
+                  label={t('Reload preview')}
+                  icon={<RefreshCw className="size-4" />}
+                  onClick={() => setAgain(again + 1)}
+                />
+              )}
+              {s.can('server.network.read') && <LinkButton to={`${base}/domains`}>{t('Domains')}</LinkButton>}
+            </>
           }
         >
-          {s.site?.url ? (
-            <div className="grid gap-2">
+          {s.site?.url && (
+            <div className="mb-4 grid gap-2">
               <a
                 href={s.site.url}
                 target="_blank"
@@ -99,121 +110,173 @@ function Overview() {
                 <span className="truncate">{s.site.host}</span>
                 <ExternalLink aria-hidden className="size-4 flex-none" />
               </a>
-              <p className="flex items-center gap-1.5 text-sm text-dim">
-                {s.site.url.startsWith('https:') ? (
-                  <>
-                    <Lock aria-hidden className="size-4" />
-                    {t('HTTPS. The certificate comes and renews by itself.')}
-                  </>
-                ) : (
-                  t('The panel itself runs without HTTPS, so its websites do too.')
-                )}
-              </p>
+              {s.site.url.startsWith('https:') && (
+                <p className="flex items-center gap-1.5 text-sm text-dim">
+                  <Lock aria-hidden className="size-4" />
+                  {t('HTTPS. The certificate comes and renews by itself.')}
+                </p>
+              )}
             </div>
-          ) : (
-            <p className="text-dim">{t('This website has no address yet, so nobody can open it.')}</p>
           )}
+          <Preview url={s.site?.url ?? null} on={on} version={d ? `${d.publishedAt} ${again}` : null} />
         </Panel>
-        <Panel
-          title={t('Published version')}
-          actions={
-            may && (
-              <Button
-                variant="primary"
-                icon={<Rocket className="size-4" />}
-                busy={publish.busy || busy}
-                onClick={() => publish.run()}
-              >
-                {t('Publish now')}
-              </Button>
-            )
-          }
-        >
-          <Load q={q}>
-            {d && (
-              <div className="grid gap-3">
-                <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <Badge tone="off">{siteName(d.detected)}</Badge>
-                  {busy && job ? (
-                    <JobStatus job={job} />
-                  ) : (
-                    <span className="text-dim">
-                      {d.publishedAt
-                        ? t('Published {time}', { time: ago(d.publishedAt) })
-                        : t('Not published yet')}
-                    </span>
+        <div className="grid gap-4">
+          <Panel
+            title={t('Published version')}
+            actions={
+              may && (
+                <Button
+                  variant="primary"
+                  icon={<Rocket className="size-4" />}
+                  busy={publish.busy || busy}
+                  onClick={() => publish.run()}
+                >
+                  {t('Publish now')}
+                </Button>
+              )
+            }
+          >
+            <Load q={q}>
+              {d && (
+                <div className="grid gap-3">
+                  <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <Badge tone="off">{siteName(d.detected)}</Badge>
+                    {busy && job ? (
+                      <JobStatus job={job} />
+                    ) : (
+                      <span className="text-dim">
+                        {d.publishedAt
+                          ? t('Published {time}', { time: ago(d.publishedAt) })
+                          : t('Not published yet')}
+                      </span>
+                    )}
+                  </p>
+                  {failed && (
+                    <Note kind="bad" title={t('The last attempt failed')}>
+                      {t('The version from before stays online. The log says what went wrong.')}
+                    </Note>
                   )}
-                </p>
-                {failed && (
-                  <Note kind="bad" title={t('The last attempt failed')}>
-                    {t('The version from before stays online. The log says what went wrong.')}
-                  </Note>
-                )}
-                <p className="flex min-w-0 items-center gap-2 text-sm text-dim">
-                  <FolderOpen aria-hidden className="size-4 flex-none" />
-                  {git ? (
-                    <span className="truncate font-mono">{git.url}</span>
-                  ) : (
-                    <span>
-                      {t('From the uploaded files.')}{' '}
-                      {d.detected === 'static' || d.detected === 'php' || d.detected === 'wordpress'
-                        ? t('Changes are online at once.')
-                        : t('Publish again after a change.')}
-                    </span>
+                  <p className="flex min-w-0 items-center gap-2 text-sm text-dim">
+                    <FolderOpen aria-hidden className="size-4 flex-none" />
+                    {git ? (
+                      <span className="truncate font-mono">{git.url}</span>
+                    ) : (
+                      <span>
+                        {t('From the uploaded files.')}{' '}
+                        {d.detected === 'static' || d.detected === 'php' || d.detected === 'wordpress'
+                          ? t('Changes are online at once.')
+                          : t('Publish again after a change.')}
+                      </span>
+                    )}
+                  </p>
+                  {d.job && (
+                    <div>
+                      <Button size="sm" onClick={() => setLog(!log)}>
+                        {log ? t('Hide log') : t('Show log')}
+                      </Button>
+                    </div>
                   )}
+                </div>
+              )}
+            </Load>
+          </Panel>
+          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+            {(
+              [
+                [
+                  'CPU',
+                  on && u ? percent(u.cpu) : '–',
+                  s.limits.cpu ? percent(s.limits.cpu) : '',
+                  on ? (u?.cpu ?? 0) : 0,
+                  s.limits.cpu || 100,
+                ],
+                [
+                  t('Memory'),
+                  on && u ? bytes(u.memory) : '–',
+                  s.limits.memory ? bytes(s.limits.memory) : '',
+                  on ? (u?.memory ?? 0) : 0,
+                  s.limits.memory,
+                ],
+                [
+                  t('Disk'),
+                  u ? bytes(u.disk) : '–',
+                  s.limits.disk ? bytes(s.limits.disk) : '',
+                  u?.disk ?? 0,
+                  s.limits.disk,
+                ],
+              ] as const
+            ).map(([label, value, max, now, top]) => (
+              <div key={label} className="panel min-w-0 px-4 py-3">
+                <p className="text-sm text-dim">{label}</p>
+                <p className="mb-2 truncate text-lg font-semibold">
+                  {value}{' '}
+                  {max && <span className="text-sm font-normal text-dim">{t('of {max}', { max })}</span>}
                 </p>
-                {d.job && (
-                  <div>
-                    <Button size="sm" onClick={() => setLog(!log)}>
-                      {log ? t('Hide log') : t('Show log')}
-                    </Button>
-                  </div>
-                )}
+                <Meter label={label} value={now} max={top} />
               </div>
-            )}
-          </Load>
-        </Panel>
+            ))}
+          </div>
+        </div>
       </div>
       {(log || failed) && d?.job && <JobLog key={d.job.id} id={d.job.id} />}
-      <div className="grid grid-cols-3 gap-3 max-sm:grid-cols-1">
-        {(
-          [
-            [
-              'CPU',
-              on && u ? percent(u.cpu) : '–',
-              s.limits.cpu ? percent(s.limits.cpu) : '',
-              on ? (u?.cpu ?? 0) : 0,
-              s.limits.cpu || 100,
-            ],
-            [
-              t('Memory'),
-              on && u ? bytes(u.memory) : '–',
-              s.limits.memory ? bytes(s.limits.memory) : '',
-              on ? (u?.memory ?? 0) : 0,
-              s.limits.memory,
-            ],
-            [
-              t('Disk'),
-              u ? bytes(u.disk) : '–',
-              s.limits.disk ? bytes(s.limits.disk) : '',
-              u?.disk ?? 0,
-              s.limits.disk,
-            ],
-          ] as const
-        ).map(([label, value, max, now, top]) => (
-          <div key={label} className="panel min-w-0 px-4 py-3">
-            <p className="text-sm text-dim">{label}</p>
-            <p className="mb-2 truncate text-lg font-semibold">
-              {value} {max && <span className="text-sm font-normal text-dim">{t('of {max}', { max })}</span>}
-            </p>
-            <Meter label={label} value={now} max={top} />
-          </div>
-        ))}
-      </div>
     </div>
   )
 }
 
+const PAGE = [1280, 800] as const
+/** The page as visitors see it on a computer, made smaller. It is only a picture: nothing in it can be clicked. */
+function Preview({ url, on, version }: { url: string | null; on: boolean; version: string | null }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(0)
+  useEffect(() => {
+    const el = box.current!
+    const o = new ResizeObserver(() => setScale(el.clientWidth / PAGE[0]))
+    o.observe(el)
+    return () => o.disconnect()
+  }, [])
+  const text = !url
+    ? t('This website has no address yet, so nobody can open it.')
+    : on
+      ? null
+      : t('The website is stopped.')
+  return (
+    <div
+      ref={box}
+      className="relative aspect-[8/5] overflow-hidden rounded-lg border bg-raise"
+      aria-label={t('Preview')}
+      role="group"
+    >
+      {text ? (
+        <p className="grid h-full place-content-center px-6 text-center text-dim">{text}</p>
+      ) : (
+        <>
+          {scale > 0 && version !== null && (
+            <iframe
+              key={`${url} ${version}`}
+              src={url!}
+              title={t('Preview')}
+              sandbox="allow-scripts allow-same-origin"
+              referrerPolicy="no-referrer"
+              loading="lazy"
+              tabIndex={-1}
+              inert
+              className="pointer-events-none absolute start-0 top-0 origin-top-left border-0 rtl:origin-top-right"
+              // Pages that set no background are white in every browser.
+              style={{ background: '#fff', width: PAGE[0], height: PAGE[1], transform: `scale(${scale})` }}
+            />
+          )}
+          <a
+            href={url!}
+            target="_blank"
+            rel="noreferrer"
+            className="absolute inset-0"
+            aria-label={t('Open the website')}
+          />
+        </>
+      )}
+    </div>
+  )
+}
 const Record = ({ type, name, value }: { type: string; name: string; value: string }) => (
   <tr>
     <td className="py-1.5 pe-4 font-medium">{type}</td>

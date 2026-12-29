@@ -12515,6 +12515,7 @@ export interface operations {
                                 id: string;
                                 name: string;
                                 features: string[];
+                                players: boolean;
                             };
                             address: {
                                 id: string;
@@ -12877,6 +12878,7 @@ export interface operations {
                             id: string;
                             name: string;
                             features: string[];
+                            players: boolean;
                         };
                         address: {
                             id: string;

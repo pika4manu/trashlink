@@ -150,7 +150,7 @@ export function create(b: any, owner = self) {
     status: 'installing',
     node: { id: n.id, name: n.name, online: true },
     owner: { id: owner.id, username: owner.username },
-    image: { id: e.id, name: e.name, features: e.spec.features },
+    image: { id: e.id, name: e.name, features: e.spec.features, players: e.spec.features.includes('eula') },
     address: { ...survival.address!, id: id(), port: 25_600 + servers.length, host: `${n.name}.example.net` },
     limits: { ...survival.limits, ...b.limits },
     relation: owner.id === self.id ? 'owner' : 'admin',
@@ -433,7 +433,7 @@ on('POST /admin/sites', (c) => {
     kind: 'site',
     site: { type, host: null, url: null },
     address: null,
-    image: { id: id(), name: 'Website', features: [] },
+    image: { id: id(), name: 'Website', features: [], players: false },
     featureLimits: { ...s.featureLimits, ...c.b.featureLimits },
   })
   sites(s).type = c.b.type
@@ -852,9 +852,9 @@ const runsOf = (a: Auto): Run[] => {
   return l
 }
 get(`${S}/automations`, (c) => autos(at(c)))
-get(`${S}/automations/templates`, () => [
+get(`${S}/automations/templates`, (c) => [
   { id: 'daily_restart', graph: { ...restart, actions: [act({ type: 'power', action: 'restart' })] } },
-  { id: 'restart_with_warning', game: 'minecraft', graph: restart },
+  ...(at(c).image.players ? [{ id: 'restart_with_warning', game: 'minecraft', graph: restart }] : []),
 ])
 get(`${S}/automations/{automationId}/runs`, (c) => page(runsOf(find(autos(at(c)), c.p.automationId!)), c.q))
 on(`POST ${S}/automations`, (c) => {

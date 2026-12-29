@@ -50,6 +50,8 @@ This project follows [semantic versioning](https://semver.org). The newest relea
 - **Fixed:** heads of Bedrock players, gaps in the game settings, names that broke in server cards
 - **Fixed:** showing tasks no longer moves the page, files need no empty space below a short list
 - **Built on your server:** a release only names the signed code, and your machine builds the panel and the daemon itself. That needs 6 GB of free disk space and about 2 GB of free memory. Docker Compose builds its images as well
+- **Preview of websites:** the overview shows how the page looks
+- **Automations fit the egg:** examples, triggers, conditions and actions about players only appear for Minecraft
 
 ## [1.0.0-beta.3]
 

@@ -61,15 +61,15 @@ import {
   toast,
   useAction,
 } from '../../ui/core.tsx'
-import { at, useServer } from './context.tsx'
+import { at, type Ctx, useServer } from './context.tsx'
 
 type Row = Result<'/servers/{serverId}/automations'>[number]
 type Step = AutomationGraph['actions'][number]
 type Condition = AutomationGraph['conditions'][number]
 const triggerInfo: Record<AutomationTrigger['type'], [LucideIcon, string]> = {
   cron: [CalendarClock, msg('At a time')],
-  state: [Power, msg('Server state changes')],
-  crash: [Skull, msg('Server crashes')],
+  state: [Power, msg('Status changes')],
+  crash: [Skull, msg('Crash')],
   resource: [Gauge, msg('Resource use')],
   player_join: [Users, msg('Player joins')],
   player_leave: [Users, msg('Player leaves')],
@@ -116,6 +116,13 @@ const newAction = (type: AutomationAction['type']): AutomationAction =>
     automation: { type: 'automation', automationId: '' },
     plugin: { type: 'plugin', name: '', input: {} },
   })[type] as AutomationAction
+/** What fits the egg: players only for games that report them, commands only where something reads them. */
+const fits = (s: Ctx, type: string) =>
+  type.startsWith('player') || type === 'trigger.player'
+    ? s.image.players
+    : type === 'command'
+      ? s.kind !== 'site'
+      : type !== 'plugin'
 const metric = (m: string) => (m === 'cpu' ? 'CPU' : m === 'memory' ? t('Memory') : t('Disk'))
 const power = (a: string) =>
   ({ start: t('Start'), stop: t('Stop'), restart: t('Restart'), kill: t('Force stop') })[a] ?? a
@@ -124,7 +131,7 @@ function triggerText(x: AutomationTrigger): string {
     case 'cron':
       return cronText(x.expression)
     case 'state':
-      return t('Server becomes: {states}', { states: x.states.map(stateText).join(', ') })
+      return t('Becomes: {states}', { states: x.states.map(stateText).join(', ') })
     case 'resource':
       return t('{metric} {op} {value} for {n, plural, one {# minute} other {# minutes}}', {
         metric: metric(x.metric),
@@ -198,7 +205,7 @@ export default function Automations() {
     if (e.type === 'automation') refreshSoon('/servers/{serverId}/automations')
   })
   const names: Record<string, [string, string]> = {
-    daily_restart: [t('Daily restart'), t('Restarts the server every morning at 5.')],
+    daily_restart: [t('Daily restart'), t('Restarts every morning at 5.')],
     restart_with_warning: [
       t('Restart with a warning'),
       t('Tells players five minutes and one minute before.'),
@@ -206,7 +213,7 @@ export default function Automations() {
     nightly_backup: [t('Nightly backup'), t('Creates a backup every night at 3:30.')],
     welcome: [t('Welcome players'), t('Greets everyone who joins.')],
     crash_notice: [t('Tell me about crashes'), t('Sends a notification with the last line of the log.')],
-    memory_restart: [t('Restart when memory runs out'), t('Restarts before the server becomes slow.')],
+    memory_restart: [t('Restart when memory runs out'), t('Restarts before everything becomes slow.')],
     stop_when_empty: [t('Stop when empty'), t('Saves resources while nobody plays.')],
   }
   const cards = manage && templates.length > 0 && (
@@ -230,7 +237,7 @@ export default function Automations() {
     <>
       <PageHeader
         title={t('Automations')}
-        description={t('Something happens, and the server reacts.')}
+        description={t('Something happens, and Airlink reacts.')}
         actions={
           manage && (
             <>
@@ -506,7 +513,7 @@ function Build({ r, start, others }: { r: Row | null; start: AutomationGraph; ot
           add={
             <Add
               label={t('Add trigger')}
-              items={Object.entries(triggerInfo)}
+              items={Object.entries(triggerInfo).filter(([k]) => fits(s, k))}
               onAdd={(k) => set({ triggers: [...g.triggers, newTrigger(k as AutomationTrigger['type'])] })}
             />
           }
@@ -571,7 +578,14 @@ function Build({ r, start, others }: { r: Row | null; start: AutomationGraph; ot
               size="sm"
               icon={<Plus className="size-4" />}
               onClick={() =>
-                set({ conditions: [...g.conditions, { field: 'players', op: '=', value: '0' }] })
+                set({
+                  conditions: [
+                    ...g.conditions,
+                    s.image.players
+                      ? { field: 'players', op: '=', value: '0' }
+                      : { field: 'server.state', op: '=', value: 'running' },
+                  ],
+                })
               }
             >
               {t('Add condition')}
@@ -596,7 +610,7 @@ function Build({ r, start, others }: { r: Row | null; start: AutomationGraph; ot
           add={
             <Add
               label={t('Add action')}
-              items={Object.entries(actionInfo).filter(([k]) => k !== 'plugin')}
+              items={Object.entries(actionInfo).filter(([k]) => fits(s, k))}
               onAdd={(k) =>
                 set({
                   actions: [
@@ -655,7 +669,7 @@ function Build({ r, start, others }: { r: Row | null; start: AutomationGraph; ot
           ))}
           <p className="text-sm text-dim">
             {t('Texts can contain {names}.', {
-              names: '{player} {line} {players} {server} {state} {cpu} {memory} {disk}',
+              names: `${s.image.players ? '{player} {players} ' : ''}{line} {server} {state} {cpu} {memory} {disk}`,
             })}
           </p>
         </Stage>
@@ -756,7 +770,7 @@ function Trigger({ x, set }: { x: AutomationTrigger; set: (x: AutomationTrigger)
       <>
         <Schedule value={x.expression} onChange={(expression) => set({ ...x, expression })} />
         <Checkbox
-          label={t('Only while the server is online')}
+          label={t('Only while it is running')}
           checked={x.onlyWhenOnline}
           onChange={(e) => set({ ...x, onlyWhenOnline: e.target.checked })}
         />
@@ -976,6 +990,7 @@ function Schedule({ value, onChange }: { value: string; onChange: (v: string) =>
   )
 }
 function If({ c, set }: { c: Condition; set: (c: Condition) => void }) {
+  const s = useServer()
   const fields: Record<Condition['field'], string> = {
     players: t('Players online'),
     'server.state': t('Server state'),
@@ -1006,7 +1021,9 @@ function If({ c, set }: { c: Condition; set: (c: Condition) => void }) {
           const field = e.target.value as Condition['field']
           set({ field, op: '=', value: field === 'server.state' ? 'running' : '' })
         }}
-        options={Object.entries(fields).map(([value, label]) => ({ value, label }))}
+        options={Object.entries(fields)
+          .filter(([k]) => k === c.field || fits(s, k))
+          .map(([value, label]) => ({ value, label }))}
       />
       <Select
         aria-label={t('Comparison')}
@@ -1048,6 +1065,7 @@ function Action({
   set: (x: AutomationAction) => void
   others: Row[]
 }) {
+  const { players } = useServer().image
   switch (x.type) {
     case 'power':
       return (
@@ -1065,7 +1083,7 @@ function Action({
           aria-label={t('Command')}
           required
           className="font-mono"
-          placeholder="say Hello"
+          placeholder={players ? 'say Hello' : undefined}
           value={x.command}
           onChange={(e) => set({ ...x, command: e.target.value })}
         />

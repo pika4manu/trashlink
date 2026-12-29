@@ -3,6 +3,7 @@ import {
   type AutomationGraph,
   type AutomationTrigger,
   automationGraph,
+  type ImageSpec,
   type ServerPermission,
 } from '@airlink/schemas'
 import { Cron } from 'croner'
@@ -621,8 +622,12 @@ function check(g: AutomationGraph, permissions: ReadonlySet<string>, timezone: s
 }
 const cron = (expression: string): AutomationTrigger => ({ type: 'cron', expression, onlyWhenOnline: true })
 const step = (action: AutomationAction, continueOnError = false) => ({ action, continueOnError, retries: 0 })
-/** Starting points. Names and descriptions are translated by id in the web app. */
-export const automationTemplates: { id: string; game?: string; graph: z.input<typeof automationGraph> }[] = [
+/** Starting points. Names and descriptions are translated by id in the web app. With `game`, only for eggs of this game. */
+export const automationTemplates: {
+  id: string
+  game?: ImageSpec['query']
+  graph: z.input<typeof automationGraph>
+}[] = [
   {
     id: 'daily_restart',
     graph: { triggers: [cron('0 5 * * *')], actions: [step({ type: 'power', action: 'restart' })] },
@@ -673,6 +678,7 @@ export const automationTemplates: { id: string; game?: string; graph: z.input<ty
   },
   {
     id: 'stop_when_empty',
+    game: 'minecraft',
     graph: {
       triggers: [{ type: 'cron', expression: '*/30 * * * *', onlyWhenOnline: true }],
       conditions: [{ field: 'players', op: '=', value: '0' }],
@@ -745,7 +751,22 @@ export default function automations(app: FastifyInstance) {
     summary: 'Ready-made automations',
     policy: { server: 'server.automations.read' },
     response: z.array(z.object({ id: z.string(), game: z.string().optional(), graph: z.any() })),
-    handler: async () => automationTemplates.map((t) => ({ ...t, graph: automationGraph.parse(t.graph) })),
+    handler: async ({ access }) => {
+      const { normalized } = await db
+        .selectFrom('image_versions')
+        .select('normalized')
+        .where('id', '=', access.server.image_version_id)
+        .executeTakeFirstOrThrow()
+      const game = (normalized as unknown as ImageSpec).query
+      return automationTemplates
+        .filter((t) => !t.game || t.game === game)
+        .map((t) => {
+          const graph = automationGraph.parse(t.graph)
+          // Without a game nobody plays, so there is nothing to wait for.
+          if (game === 'none') graph.conditions = graph.conditions.filter((c) => c.field !== 'players')
+          return { ...t, graph }
+        })
+    },
   })
   route('POST /', {
     summary: 'Create an automation',

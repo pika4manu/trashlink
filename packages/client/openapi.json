@@ -11776,12 +11776,16 @@
                 "items": {
                  "type": "string"
                 }
+               },
+               "players": {
+                "type": "boolean"
                }
               },
               "required": [
                "id",
                "name",
-               "features"
+               "features",
+               "players"
               ],
               "additionalProperties": false
              },
@@ -12945,12 +12949,16 @@
              "items": {
               "type": "string"
              }
+            },
+            "players": {
+             "type": "boolean"
             }
            },
            "required": [
             "id",
             "name",
-            "features"
+            "features",
+            "players"
            ],
            "additionalProperties": false
           },

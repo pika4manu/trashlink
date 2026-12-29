@@ -37,6 +37,8 @@ Upload the files under **Files** or with SFTP. Static pages and PHP are online a
 
 With Git, connect the repository in the settings. Every push can publish the website: enter the address for push events at GitHub, GitLab or wherever the repository is.
 
+The overview also shows a small preview of the page. It needs a domain, because your browser opens the website itself for it.
+
 ## Domains
 
 Open **Domains** in the website and click **Add domain**. Every domain gets HTTPS by itself, and the certificate renews by itself.

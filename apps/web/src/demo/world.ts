@@ -276,7 +276,7 @@ const server = (
     status,
     node: { id: n.id, name: n.name, online: true },
     owner: { id: owner.id, username: owner.username },
-    image: { id: e.id, name: e.name, features: e.spec.features },
+    image: { id: e.id, name: e.name, features: e.spec.features, players: e.spec.features.includes('eula') },
     address: {
       id: id(),
       ip: '203.0.113.10',
@@ -380,7 +380,7 @@ const site = (name: string, type: string, host: string, n: Node, cpu: number) =>
     kind: 'site',
     site: { type, host, url: `https://${host}/` },
     address: null,
-    image: { id: id(), name: 'Website', features: [] },
+    image: { id: id(), name: 'Website', features: [], players: false },
     featureLimits: { databases: 1, backups: 5, allocations: 0, subdomains: 5, locked: [] },
   })
 servers.push(

@@ -75,13 +75,14 @@ What a compromised node **can** do: read, change and delete the data of servers 
 
 ### Websites
 
-| Threat                                  | Protection                                                                                                                                      | Proof           |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| Taking over the domain of somebody else | Users prove a domain with a TXT record, and a name counts only once proven. Connected domains only allow free, not reserved names.              | `sites.test.ts` |
-| Build steps that attack the node        | They run in a container with the same limits and network rules as servers, and values arrive as variables, never as part of the script          | `publish.ts`    |
-| Reading settings over the web           | `.site`, hidden files and the database folder are not served; variables are stored encrypted                                                    | Tried by hand   |
-| Certificates for any name               | Caddy asks the panel first, unknown names get none                                                                                              | Tried by hand   |
-| Stealing the session of the panel       | The session cookie belongs only to the address of the panel and is not passed on. Do not put websites below a name whose cookies matter to you. | Review          |
+| Threat                                  | Protection                                                                                                                                                           | Proof                   |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| Taking over the domain of somebody else | Users prove a domain with a TXT record, and a name counts only once proven. Connected domains only allow free, not reserved names.                                   | `sites.test.ts`         |
+| Build steps that attack the node        | They run in a container with the same limits and network rules as servers, and values arrive as variables, never as part of the script                               | `publish.ts`            |
+| Reading settings over the web           | `.site`, hidden files and the database folder are not served; variables are stored encrypted                                                                         | Tried by hand           |
+| Certificates for any name               | Caddy asks the panel first, unknown names get none                                                                                                                   | Tried by hand           |
+| Stealing the session of the panel       | The session cookie belongs only to the address of the panel and is not passed on. Do not put websites below a name whose cookies matter to you.                      | Review                  |
+| A website attacks through its preview   | The frame is sandboxed on the origin of the website, cannot navigate the panel or be clicked, and sends no address. Only the panel may frame websites that forbid it | `sites.test.ts`, Review |
 
 ### Virtual machines
 

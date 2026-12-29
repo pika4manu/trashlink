@@ -16,9 +16,11 @@ An automation has three parts: **When** something happens, **If** conditions are
 
 **Then** can start, stop and restart, send a command, make a backup, wait, change files, send a message, call an address, or run another automation. [Plugins](../plugins/) can add more steps.
 
+The editor only offers what fits the egg. Everything about players needs an egg for Minecraft, and websites have no commands.
+
 ## Start with a template
 
-Restart every morning, restart with a warning, nightly backup, greet players, message after a crash, restart when memory runs out, stop when nobody plays.
+Restart every morning, nightly backup, message after a crash, restart when memory runs out. Minecraft servers also get: restart with a warning, greet players, stop when nobody plays.
 
 ## Names in texts
 

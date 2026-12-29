@@ -158,6 +158,27 @@ async function webTarget(host: string) {
   return hit
 }
 
+/** The panel shows a small preview of a website, also if the website forbids frames. Everybody else stays locked out. */
+export function allowPreview(h: Record<string, string | string[] | undefined>) {
+  const csp = [h['content-security-policy'] ?? []].flat()
+  const me = config.url.origin
+  if (csp.some((x) => /frame-ancestors/i.test(x)))
+    h['content-security-policy'] = csp.map((x) =>
+      x.replace(
+        /(frame-ancestors)([^;,]*)/gi,
+        (_, k, l) => `${k}${l.replace(/\s*'none'/i, '').trimEnd()} ${me}`,
+      ),
+    )
+  else if (h['x-frame-options'])
+    h['content-security-policy'] = [
+      ...csp,
+      `frame-ancestors ${/sameorigin/i.test(String(h['x-frame-options'])) ? "'self' " : ''}${me}`,
+    ]
+  else return
+  // Browsers follow the newer header, but an old one next to it only confuses.
+  delete h['x-frame-options']
+}
+
 export default function domains(app: FastifyInstance) {
   // Runs before anything else: pages of servers must never reach the panel's own routes.
   app.addHook('onRequest', async (req, reply) => {
@@ -200,6 +221,7 @@ export default function domains(app: FastifyInstance) {
           return fail(upgrade ? 502 : 503, 'This page is not available right now.')
         }
         const { connection: _x, 'x-airlink-web': _w, 'strict-transport-security': _s, ...h } = r.headers
+        allowPreview(h)
         res.writeHead(r.statusCode!, h)
         r.pipe(res).on('error', () => res.destroy())
       })

@@ -197,7 +197,8 @@ async function serveWeb(app: FastifyInstance) {
         `connect-src 'self' ${origins.list.join(' ')}`,
         `worker-src 'self'`,
         `manifest-src 'self'`,
-        `frame-src ${cap || "'none'"}`,
+        // Previews of websites, which can have any domain.
+        `frame-src https:${config.secure ? '' : ' http:'}`,
         `base-uri 'none'`,
         `form-action 'self'`,
         `frame-ancestors 'none'`,
