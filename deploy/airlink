@@ -81,8 +81,8 @@ write_caddy() {
       if [[ -z $DOMAIN && $TLS == ip ]]; then printf '\ttls {\n\t\tissuer acme {\n\t\t\tprofile shortlived\n\t\t}\n\t}\n'; else printf '\ttls internal\n'; fi
       printf '\timport panel\n}\n'
     fi
-    # Websites under their own names. The panel decides which names get a certificate.
-    [[ $TLS == internal ]] || printf 'https://%s {\n\ttls {\n\t\ton_demand\n\t}\n\timport panel\n}\n' "$p"
+    # Websites under their own names get a trusted certificate, even if the panel has none. The panel decides which names.
+    [[ -n ${SELF_SIGNED:-} ]] || printf 'https://%s {\n\ttls {\n\t\ton_demand\n\t}\n\timport panel\n}\n' "$p"
   } >"$ETC/.Caddyfile.new"
   chmod 644 "$ETC/.Caddyfile.new"
   XDG_DATA_HOME=/tmp XDG_CONFIG_HOME=/tmp "$ROOT/caddy/current/caddy" validate --config "$ETC/.Caddyfile.new" --adapter caddyfile >/tmp/airlink-caddy.log 2>&1 || { tail -3 /tmp/airlink-caddy.log >&2; die "The web server configuration is not valid."; }

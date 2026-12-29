@@ -4,6 +4,7 @@ This project follows [semantic versioning](https://semver.org). The newest relea
 
 ## [Unreleased]
 
+- **HTTPS for websites:** works even if the panel itself has no domain
 - **Smaller releases:** the web server Caddy comes straight from its own project, checked against a fixed checksum
 
 ## [1.0.0-beta.4]

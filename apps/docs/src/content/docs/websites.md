@@ -66,7 +66,7 @@ Under **Administration → Websites** you change the owner and limits, suspend, 
 ## Good to know
 
 - Visitors reach a website through the panel. While the panel restarts, its websites cannot be reached for a moment.
-- Ports 80 and 443 of the panel must be reachable from the internet. With a certificate that only your own computers trust (`internal`), domains for websites do not work.
+- Ports 80 and 443 of the panel must be reachable from the internet. The panel itself needs no domain for that. Only with `--self-signed`, which never asks a certificate authority, domains for websites do not work.
 - Let's Encrypt gives out a limited number of certificates for each domain and week.
 - Websites cannot receive mail, and sending it needs an outside mail service.
 - The images for Node.js and Python are small. Packages that have to be compiled can fail.
