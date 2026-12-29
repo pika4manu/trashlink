@@ -216,7 +216,16 @@ export interface Features {
   subdomains: number
   locked?: ServerPermission[]
 }
-export function FeatureFields({ value: f, onChange }: { value: Features; onChange: (f: Features) => void }) {
+export function FeatureFields({
+  value: f,
+  onChange,
+  site,
+}: {
+  value: Features
+  onChange: (f: Features) => void
+  /** Websites have domains instead of ports. */
+  site?: boolean
+}) {
   const locked = f.locked ?? []
   return (
     <>
@@ -226,13 +235,15 @@ export function FeatureFields({ value: f, onChange }: { value: Features; onChang
             ['databases', t('Databases')],
             ['backups', t('Backups')],
             ['allocations', t('Ports')],
-            ['subdomains', t('Subdomains')],
+            ['subdomains', site ? t('Domains') : t('Subdomains')],
           ] as const
-        ).map(([k, l]) => (
-          <Field key={k} label={l} name={`featureLimits.${k}`}>
-            <NumberInput min={0} value={f[k]} onChange={(v) => onChange({ ...f, [k]: v })} />
-          </Field>
-        ))}
+        )
+          .filter(([k]) => !site || k !== 'allocations')
+          .map(([k, l]) => (
+            <Field key={k} label={l} name={`featureLimits.${k}`}>
+              <NumberInput min={0} value={f[k]} onChange={(v) => onChange({ ...f, [k]: v })} />
+            </Field>
+          ))}
       </div>
       <details>
         <summary className="text-dim">{t('Available features')}</summary>

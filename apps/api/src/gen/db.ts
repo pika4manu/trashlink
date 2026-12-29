@@ -342,6 +342,7 @@ export interface IdentityProviders {
 export interface Images {
   author: Generated<string>;
   background: Generated<string>;
+  builtin: string | null;
   created_at: Generated<Timestamp>;
   current_version_id: string | null;
   description: Generated<string>;
@@ -743,6 +744,7 @@ export interface Servers {
   id: string;
   image_version_id: string;
   install_state: Generated<string>;
+  is_site: Generated<boolean>;
   limits: Json;
   name: string;
   node_id: string;
@@ -800,6 +802,33 @@ export interface SftpPasswords {
   password_hash: string;
   server_id: string;
   user_id: string;
+}
+
+export interface SiteDomains {
+  created_at: Generated<Timestamp>;
+  domain_id: string | null;
+  host: string;
+  id: string;
+  main: Generated<boolean>;
+  records: Generated<Json>;
+  server_id: string;
+  token: string;
+  verified_at: Timestamp | null;
+}
+
+export interface Sites {
+  applied: string | null;
+  build_command: Generated<string>;
+  detected: string | null;
+  env_enc: string | null;
+  published_at: Timestamp | null;
+  redirect: Generated<boolean>;
+  root: Generated<string>;
+  server_id: string;
+  setup_enc: string | null;
+  start_command: Generated<string>;
+  type: Generated<string>;
+  version: Generated<string>;
 }
 
 export interface SshKeys {
@@ -927,6 +956,181 @@ export interface Users {
   username: string;
 }
 
+export interface VmAddresses {
+  id: string;
+  ip: string;
+  network_id: string;
+  vm_id: string;
+}
+
+export interface VmBackups {
+  automatic: Generated<boolean>;
+  created_at: Generated<Timestamp>;
+  disks: Generated<Json>;
+  error: string | null;
+  finished_at: Timestamp | null;
+  id: string;
+  name: Generated<string>;
+  pool_id: string;
+  size: Generated<Int8>;
+  status: Generated<string>;
+  vm_id: string;
+}
+
+export interface VmClusters {
+  checked_at: Timestamp | null;
+  created_at: Generated<Timestamp>;
+  id: string;
+  links: Generated<Json>;
+  name: string;
+}
+
+export interface VmDisks {
+  id: string;
+  pool_id: string;
+  position: number;
+  size: Int8;
+  vm_id: string;
+}
+
+export interface VmForwards {
+  id: string;
+  node_id: string;
+  port: number;
+  protocol: string;
+  target: number;
+  vm_id: string;
+}
+
+export interface VmHosts {
+  cluster_id: string | null;
+  created_at: Generated<Timestamp>;
+  emulation: Generated<boolean>;
+  enabled: Generated<boolean>;
+  naming: Json | null;
+  node_id: string;
+  over: Generated<Json>;
+  problems: Generated<string[]>;
+  report: Generated<Json>;
+  roles: Generated<string[]>;
+  talk_ip: string | null;
+  talk_port: Generated<number>;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface VmImageFiles {
+  error: string | null;
+  image_id: string;
+  pool_id: string;
+  status: Generated<string>;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface VmImages {
+  checksum: Generated<string>;
+  created_at: Generated<Timestamp>;
+  enabled: Generated<boolean>;
+  id: string;
+  kind: string;
+  min_disk: Generated<Int8>;
+  name: string;
+  os: Generated<string>;
+  size: Generated<Int8>;
+  url: string;
+  username: Generated<string>;
+}
+
+export interface VmNames {
+  created_at: Generated<Timestamp>;
+  domain_id: string;
+  error: string | null;
+  locked: Generated<boolean>;
+  name: string;
+  records: Generated<Json>;
+  uses: Generated<Json>;
+  vm_id: string;
+}
+
+export interface VmNetworks {
+  announce: Generated<boolean>;
+  cidr: string;
+  created_at: Generated<Timestamp>;
+  dns: Generated<string[]>;
+  first: string | null;
+  gateway: string | null;
+  id: string;
+  last: string | null;
+  name: string;
+  nat: Generated<boolean>;
+  node_id: string;
+  number: Generated<number>;
+  tunnel_id: string | null;
+}
+
+export interface VmPools {
+  created_at: Generated<Timestamp>;
+  error: string | null;
+  id: string;
+  kinds: Generated<string[]>;
+  mount: Generated<string>;
+  name: string;
+  node_id: string;
+  total: Generated<Int8>;
+  used: Generated<Int8>;
+}
+
+export interface Vms {
+  backup: Generated<Json>;
+  boot_iso: Generated<boolean>;
+  cloud_enc: string | null;
+  cloud_revision: Generated<number>;
+  cpu_percent: Generated<number>;
+  created_at: Generated<Timestamp>;
+  error: string | null;
+  firewall: Generated<Json>;
+  id: string;
+  image_id: string | null;
+  iso_image_id: string | null;
+  iso_pool_id: string | null;
+  limits: Generated<Json>;
+  mac: string;
+  memory: Int8;
+  name: string;
+  network_bps: Generated<Int8>;
+  node_id: string;
+  number: Generated<number>;
+  owner_id: string;
+  stat: Generated<Json>;
+  state: Generated<string>;
+  status: Generated<string>;
+  suspend_reason: string | null;
+  suspended_at: Timestamp | null;
+  uefi: Generated<boolean>;
+  updated_at: Generated<Timestamp>;
+  vcpus: number;
+}
+
+export interface VmTunnels {
+  addresses: Generated<string[]>;
+  allowed_ips: Generated<string[]>;
+  created_at: Generated<Timestamp>;
+  endpoint: Generated<string>;
+  gateway_key_enc: string | null;
+  gateway_node_id: string | null;
+  gateway_port: number | null;
+  id: string;
+  keepalive: Generated<number>;
+  listen_port: Generated<number>;
+  mtu: Generated<number>;
+  name: string;
+  node_id: string;
+  number: Generated<number>;
+  peer_public_key: Generated<string>;
+  preshared_key_enc: string | null;
+  private_key_enc: string;
+  public_key: string;
+}
+
 export interface WebauthnCredentials {
   created_at: Generated<Timestamp>;
   credential_id: string;
@@ -1037,6 +1241,8 @@ export interface DB {
   sessions: Sessions;
   settings: Settings;
   sftp_passwords: SftpPasswords;
+  site_domains: SiteDomains;
+  sites: Sites;
   ssh_keys: SshKeys;
   subdomains: Subdomains;
   subusers: Subusers;
@@ -1049,6 +1255,19 @@ export interface DB {
   totp_secrets: TotpSecrets;
   user_roles: UserRoles;
   users: Users;
+  vm_addresses: VmAddresses;
+  vm_backups: VmBackups;
+  vm_clusters: VmClusters;
+  vm_disks: VmDisks;
+  vm_forwards: VmForwards;
+  vm_hosts: VmHosts;
+  vm_image_files: VmImageFiles;
+  vm_images: VmImages;
+  vm_names: VmNames;
+  vm_networks: VmNetworks;
+  vm_pools: VmPools;
+  vm_tunnels: VmTunnels;
+  vms: Vms;
   webauthn_credentials: WebauthnCredentials;
   webhook_deliveries: WebhookDeliveries;
   webhooks: Webhooks;

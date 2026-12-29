@@ -553,6 +553,7 @@ export default function nodes(app: FastifyInstance) {
     handler: async ({ actor, params, body: b }) => {
       const id = (params as any).locationId
       requireAdmin(actor, 'admin.nodes.manage', { locationId: id })
+      if (b.name === undefined && b.description === undefined) return
       const r = await db
         .updateTable('locations')
         .set({ name: b.name, description: b.description })

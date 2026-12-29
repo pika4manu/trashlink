@@ -76,7 +76,7 @@ function boot(s: Server, t: number): [number, string][] {
     ]
   return [
     [0, 'Loading world "Dedicated"'],
-    [800, 'Game server connected'],
+    [800, 'Server connected'],
     [300, 'Opened Steam server'],
   ]
 }

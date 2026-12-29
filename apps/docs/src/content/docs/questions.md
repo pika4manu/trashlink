@@ -16,6 +16,6 @@ description: Short answers.
 
 **Can one panel manage nodes in different countries?** Yes. Use locations to group them.
 
-**What happens to my servers if I stop using Airlink?** Your files are normal files in `/var/lib/airlink`. Backups can be read with [restic](../backups/#without-airlink), and eggs exported for other panels.
+**What happens to my servers if I stop using Airlink?** Your files are normal files in `/var/lib/airlink`. Backups can be read with [restic](../backups/#without-airlink).
 
 **Is there a live demo?** The source code contains one: `pnpm --filter @airlink/web build:demo` creates a website without a server.

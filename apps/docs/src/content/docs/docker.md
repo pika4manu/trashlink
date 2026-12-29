@@ -8,7 +8,7 @@ Use this if you already manage everything with Docker Compose. The [normal insta
 
 1. Download these files from [`deploy/docker`](https://github.com/pika4manu/trashlink/tree/main/deploy/docker) into one folder: `compose.yaml`, `Caddyfile` and `.env.example`.
 2. Copy `.env.example` to `.env` and fill in the version, your domain and a long random database password.
-3. Start it and create your account:
+3. Start it and create your account. The first start builds the panel on your machine, which takes several minutes and needs about 2 GB of free memory:
 
 ```bash
 docker compose up -d
@@ -21,7 +21,7 @@ The panel creates its master key at the first start. Save it outside of this mac
 docker compose exec panel cat /data/master.key
 ```
 
-## Game servers on the same machine
+## Servers on the same machine
 
 1. Open **Administration → Nodes → Add node** and copy the token from the command.
 2. Put it into `.env` as `AIRLINK_TOKEN`.
@@ -31,7 +31,7 @@ docker compose exec panel cat /data/master.key
 docker compose --profile node up -d
 ```
 
-The daemon controls Docker, so its container has the rights of root on the machine. That is also true for the normal installation. The files of the game servers are in `/var/lib/airlink`. The path has to be the same inside and outside of the container.
+The daemon controls Docker, so its container has the rights of root on the machine. That is also true for the normal installation. The files of the servers are in `/var/lib/airlink`. The path has to be the same inside and outside of the container.
 
 After the node is connected, remove `AIRLINK_TOKEN` from `.env`.
 
@@ -41,8 +41,7 @@ Set the new version in `.env`, then:
 
 ```bash
 docker compose exec panel airlink-panel backup --out /data/before-update.albk
-docker compose pull
-docker compose --profile node up -d
+docker compose --profile node up -d --build
 ```
 
-Game servers keep running, because they are containers of their own.
+Without a daemon in Compose, leave out `--profile node`. Servers keep running, because they are containers of their own.

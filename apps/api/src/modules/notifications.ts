@@ -381,6 +381,19 @@ export default function notifications(app: FastifyInstance) {
         .execute()
     },
   })
+  me('DELETE /', {
+    summary: 'Remove your notifications, up to and including one of them',
+    policy: { user: true },
+    // Something that arrived in the meantime was not seen yet, so it stays.
+    query: z.object({ upTo: z.uuid() }),
+    handler: async ({ actor, query }) => {
+      await db
+        .deleteFrom('notifications')
+        .where('user_id', '=', actor.userId)
+        .where('id', '<=', query.upTo)
+        .execute()
+    },
+  })
   me('GET /push-key', {
     summary: 'Public key for browser push',
     policy: { user: true },

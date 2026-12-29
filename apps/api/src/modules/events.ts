@@ -5,6 +5,7 @@ import { getJob } from '../core/jobs.ts'
 import { type Actor, isAdmin, loadGrants, serverAccess } from '../core/policy.ts'
 import { db } from '../db/index.ts'
 import { canSeeJob } from './jobs.ts'
+import { vmAccess } from './vm/core.ts'
 
 async function allowed(a: Actor, topic: string): Promise<boolean> {
   const [kind, id = ''] = topic.split(':')
@@ -12,6 +13,7 @@ async function allowed(a: Actor, topic: string): Promise<boolean> {
   if (kind === 'user') return id === a.userId
   if (!/^[0-9a-f-]{36}$/.test(id)) return false
   if (kind === 'server') return !!(await serverAccess(a, id))
+  if (kind === 'vm') return !!(await vmAccess(a, id))
   if (kind === 'job') {
     const j = await getJob(id)
     return !!j && canSeeJob(a, j)

@@ -374,7 +374,9 @@ export default function Console({ full }: { full?: boolean }) {
             </p>
           )}
         </div>
-        {s.can('server.console.send') && <Command on={on} send={(x) => socket.current?.send(x) ?? false} />}
+        {!s.site && s.can('server.console.send') && (
+          <Command on={on} send={(x) => socket.current?.send(x) ?? false} />
+        )}
       </section>
       {!full && <History />}
       {!full && <Slot name="server.overview" server={s} />}

@@ -4,6 +4,7 @@ import { msg, t } from '../lib/i18n.ts'
 import { Checkbox, Input } from '../ui/core.tsx'
 
 const groups: Record<string, string> = {
+  vms: msg('Virtual machines'),
   console: msg('Console'),
   power: msg('Power'),
   files: msg('Files'),
@@ -93,6 +94,8 @@ const names: Record<string, string> = {
   'admin.tickets.manage': msg('Answer and assign tickets'),
   'admin.scanner.read': msg('See malware findings'),
   'admin.scanner.manage': msg('Scan and quarantine files'),
+  'admin.vms.read': msg('See virtual machines'),
+  'admin.vms.manage': msg('Manage virtual machines, their networks and storage'),
 }
 type Info = { group: string; implies?: readonly string[]; risk?: boolean }
 const all: Record<string, Info> = { ...serverPermissions, ...adminPermissions }

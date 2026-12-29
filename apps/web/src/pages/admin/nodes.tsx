@@ -71,7 +71,7 @@ export function Nodes() {
     <>
       <PageHeader
         title={t('Nodes')}
-        description={t('Machines that run game servers.')}
+        description={t('Machines that run servers.')}
         actions={
           manage && (
             <>

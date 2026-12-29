@@ -16,10 +16,18 @@ use std::time::Duration;
 pub struct Ctx {
     pub app: Arc<App>,
     pub id: String,
-    pub server: Arc<Server>,
+    pub server: Of,
     pub cancel: Arc<Stop>,
     progress: Mutex<JobUpdate>,
     dirty: AtomicBool,
+}
+/// The server a job belongs to. Jobs for virtual machines have none and run in code that never asks for it.
+pub struct Of(Option<Arc<Server>>);
+impl std::ops::Deref for Of {
+    type Target = Arc<Server>;
+    fn deref(&self) -> &Arc<Server> {
+        self.0.as_ref().expect("this job has no server")
+    }
 }
 #[derive(Default)]
 pub struct Stop {
@@ -221,9 +229,10 @@ pub fn start(app: &Arc<App>, j: StartJob) {
         }
         return;
     }
-    let Some(server) = app.server(&j.server_id) else {
+    let server = app.server(&j.server_id);
+    if server.is_none() && !matches!(j.job, Some(Job::Vm(_))) {
         return fail("server_not_found", "This node does not have the server.");
-    };
+    }
     let Some(job) = j.job else {
         return fail("unsupported", "This daemon does not know this kind of job. Update it.");
     };
@@ -234,7 +243,7 @@ pub fn start(app: &Arc<App>, j: StartJob) {
     let ctx = Arc::new(Ctx {
         app: app.clone(),
         id: j.job_id.clone(),
-        server,
+        server: Of(server),
         cancel,
         progress: Mutex::new(JobUpdate { job_id: j.job_id, status: "running".into(), ..Default::default() }),
         dirty: AtomicBool::new(true),
@@ -269,6 +278,7 @@ pub fn start(app: &Arc<App>, j: StartJob) {
 async fn run(c: Arc<Ctx>, job: Job) -> Done {
     match job {
         Job::Install(j) => install(c, j).await,
+        Job::Vm(j) => crate::vm::jobs::run(c, j).await,
         Job::Archive(j) => {
             c.clone()
                 .blocking(move |c| {
@@ -471,7 +481,7 @@ pub struct Once<'a> {
 }
 /// Runs one script in a short-lived container that sees only `files`. Returns its exit code, or -1 after four hours.
 pub async fn once(c: &Arc<Ctx>, j: Once<'_>) -> Result<i64, Fail> {
-    let (app, s) = (&c.app, &c.server);
+    let (app, s): (_, &Arc<Server>) = (&c.app, &c.server);
     c.phase("downloading_image");
     if !app.rt.has_image(j.image).await {
         c.log(format!("Downloading image {}", j.image));
@@ -580,7 +590,7 @@ async fn install(c: Arc<Ctx>, j: airlink_proto::InstallJob) -> Done {
     }
     drop(guard);
     if j.start_after {
-        let (s, app) = (s.clone(), app.clone());
+        let (s, app) = (Arc::<Server>::clone(s), app.clone());
         tokio::spawn(async move {
             let _ = s.start(&app).await;
         });

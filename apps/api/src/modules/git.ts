@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { audit } from '../core/audit.ts'
 import { config } from '../core/config.ts'
 import { decrypt, encrypt, randomToken, uuidv7 } from '../core/crypto.ts'
-import { ApiError, conflict, notFound } from '../core/errors.ts'
+import { ApiError, conflict, invalid, notFound } from '../core/errors.ts'
 import { command } from '../core/gateway.ts'
 import { iso, page, pageQuery, paginate, rateLimit, router, routes } from '../core/http.ts'
 import { defineJob, enqueue, getJob, JobError } from '../core/jobs.ts'
@@ -11,14 +11,15 @@ import { db } from '../db/index.ts'
 import { createBackup } from './backups.ts'
 import { child } from './infra.ts'
 import { assertIdle } from './servers.ts'
+import { publish } from './sites/index.ts'
 
-const load = (id: string) =>
+export const gitLink = (id: string) =>
   db.selectFrom('git_links').selectAll().where('server_id', '=', id).executeTakeFirst()
 const hostOf = (url: string) => /^(?:[a-z]+:\/\/)?(?:[^@/]+@)?([^/:]+)/i.exec(url)?.[1]?.toLowerCase()
 defineJob('git.run', {
   where: 'node',
   async build(job) {
-    const g = await load(job.server_id!)
+    const g = await gitLink(job.server_id!)
     if (!g) throw new JobError('git_not_connected')
     return {
       case: 'gitDeploy',
@@ -44,7 +45,7 @@ defineJob('git.deploy', {
       .selectAll()
       .where('id', '=', job.server_id!)
       .executeTakeFirstOrThrow()
-    const g = await load(s.id)
+    const g = await gitLink(s.id)
     if (!g) throw new JobError('git_not_connected')
     if (g.backup) {
       await progress({ phase: 'backup' })
@@ -59,6 +60,7 @@ defineJob('git.deploy', {
     }
     await progress({ phase: 'deploying' })
     const r = await child(job, 'git.run', s.node_id, { commit: (job.input as any).commit ?? '' }, signal)
+    if (s.is_site) return { ...r, ...(await publish(job, signal, progress as any)) }
     if (g.restart && s.state === 'running' && (r.written || r.removed)) {
       await progress({ phase: 'restarting' })
       await command(s.node_id, { case: 'power', value: { serverId: s.id, action: 'restart' } })
@@ -79,7 +81,13 @@ defineJob('git.deploy', {
       .execute()
   },
 })
-async function deploy(serverId: string, name: string, source: string, actorId: string | null, commit = '') {
+export async function deploy(
+  serverId: string,
+  name: string,
+  source: string,
+  actorId: string | null,
+  commit = '',
+) {
   await assertIdle(serverId)
   const id = uuidv7()
   const jobId = await enqueue({
@@ -95,6 +103,24 @@ async function deploy(serverId: string, name: string, source: string, actorId: s
     .execute()
   return { id, jobId }
 }
+const gitUrl =
+  /^(https:\/\/[^\s/@?#]+\/\S+|(?!-)[\w.-]+@(?!-)[\w.-]+:(?!\/\/)\S+|ssh:\/\/(?!-)[\w.-]+@(?!-)[\w.-]+(:\d+)?\/\S+)$/
+const gitBranch = /^((?!-)[\w./-]{1,200})?$/
+/** Connects the repository of a new website. What is in the repository wins over changes on the server. */
+export async function saveGit(id: string, g: { url: string; branch: string; secret: string }) {
+  if (g.url.length > 500 || !gitUrl.test(g.url) || !gitBranch.test(g.branch)) throw invalid('invalid_git')
+  await db
+    .insertInto('git_links')
+    .values({
+      server_id: id,
+      url: g.url,
+      branch: g.branch,
+      conflict: 'overwrite',
+      secret_enc: g.secret ? encrypt(g.secret, `git_links:secret_enc:${id}`) : null,
+      hook_token_enc: encrypt(randomToken(24), `git_links:hook_token_enc:${id}`),
+    })
+    .execute()
+}
 export default function git(app: FastifyInstance) {
   const route = router(app, '/servers/:serverId/git', 'Git')
   const rel = z
@@ -103,16 +129,8 @@ export default function git(app: FastifyInstance) {
     .refine((p) => !p.split('/').includes('..') && !/[\0\r\n]/.test(p))
     .default('')
   const link = z.object({
-    url: z
-      .string()
-      .max(500)
-      .regex(
-        /^(https:\/\/[^\s/@?#]+\/\S+|(?!-)[\w.-]+@(?!-)[\w.-]+:(?!\/\/)\S+|ssh:\/\/(?!-)[\w.-]+@(?!-)[\w.-]+(:\d+)?\/\S+)$/,
-      ),
-    branch: z
-      .string()
-      .regex(/^((?!-)[\w./-]{1,200})?$/)
-      .default(''),
+    url: z.string().max(500).regex(gitUrl),
+    branch: z.string().regex(gitBranch).default(''),
     subfolder: rel,
     target: rel,
     username: z.string().max(200).default(''),
@@ -139,7 +157,7 @@ export default function git(app: FastifyInstance) {
       link: link.extend({ hasSecret: z.boolean(), hookUrl: z.string().nullable() }).nullable(),
     }),
     handler: async ({ access }) => {
-      const g = await load(access.server.id)
+      const g = await gitLink(access.server.id)
       const manage = access.permissions.has('server.git.manage')
       return {
         link: g
@@ -174,7 +192,7 @@ export default function git(app: FastifyInstance) {
       const id = access.server.id
       if (!access.permissions.has('server.files.write'))
         throw new ApiError(403, 'forbidden', { permission: 'server.files.write' })
-      const old = await load(id)
+      const old = await gitLink(id)
       const { secret, ...rest } = b
       // A stored password never travels to another address.
       const moved = old && hostOf(old.url) !== hostOf(b.url)
@@ -228,7 +246,7 @@ export default function git(app: FastifyInstance) {
     }),
     response: z.object({ id: z.string(), jobId: z.string() }),
     handler: async ({ actor, access, body }) => {
-      if (!(await load(access.server.id))) throw notFound('git_link')
+      if (!(await gitLink(access.server.id))) throw notFound('git_link')
       const r = await deploy(
         access.server.id,
         access.server.name,
@@ -288,7 +306,7 @@ export default function git(app: FastifyInstance) {
     async (req, reply) => {
       rateLimit(`git:${req.ip}`, 30, reply)
       const p = req.params as { id: string; token: string }
-      const g = /^[0-9a-f-]{36}$/.test(p.id) ? await load(p.id) : undefined
+      const g = /^[0-9a-f-]{36}$/.test(p.id) ? await gitLink(p.id) : undefined
       if (
         !g?.hook_token_enc ||
         decrypt(g.hook_token_enc, `git_links:hook_token_enc:${g.server_id}`) !== p.token

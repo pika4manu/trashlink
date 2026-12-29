@@ -213,12 +213,30 @@ Each tool can be switched per installation, egg and server, and uses the phase 4
 - [x] 7.9 Security review against the threat model
 - [x] 7.10 Load tests: p95 below 100 ms at 1,000 servers, 50,000 files, bundle below 250 KB; published results
 - [x] 7.11 Complete documentation with tested commands
-- [~] 7.12 Signed releases, SBOM, 1.0. _Open: building, signing and the bill of materials work locally; the workflows have never run and 1.0 is not published._
+- [~] 7.12 Signed releases that every server builds itself, 1.0. _Open: 1.0 is not published; published releases have no bill of materials, the lock files of the commit list the libraries._
+
+## Phase 8: Virtual machines (experimental)
+
+- [~] 8.1 QEMU and KVM on a node, turned on in the panel, with a check and automatic installation. _Open: only tried with emulation. Real KVM, the installation and formatting a disk are untested._
+- [x] 8.2 cloud-init, ISOs, screen, start log, several disks and storages
+- [~] 8.3 Networks: private with ports, routed, WireGuard, firewall. _Open: IPv6, the kernel module of WireGuard and answering for addresses in the network of the node are untested._
+- [x] 8.4 Names with DNS records and the limit to single uses
+- [x] 8.5 Overallocation, limits for owners, suspension
+- [x] 8.6 Clusters: talk address, roles, check, moving machines, backups on another node
+- [ ] 8.7 Moving running machines, high availability, shared storage, DHCP for ISO installations, ARM nodes
+
+## Phase 9: Websites
+
+- [x] 9.1 Static pages, built apps, PHP, WordPress, Node.js and Python, recognized by their files
+- [x] 9.2 Subdomains and own domains with proof, main domain, HTTPS on demand
+- [x] 9.3 Own section on the dashboard and in the administration, Git, backups, moving and Radar as for servers
+- [~] 9.4 Next.js, Express, Vite, WordPress, Flask, Django and FastAPI were tried. _Open: certificates from Let's Encrypt for websites on a real server, projects with yarn._
 
 ## Known problems and next steps
 
 - **Direct access to a node needs a reverse proxy with a certificate.** The daemon cannot request one. Without it everything runs through the panel.
-- **One panel process per database.** Two at once are not supported. Game servers keep running while the panel restarts.
+- **Websites go through the panel.** While it restarts, they cannot be reached.
+- **One panel process per database.** Two at once are not supported. Servers keep running while the panel restarts.
 - **The live demo needs its own host name**, because it uses addresses from the root. `pnpm --filter @airlink/web build:embed` makes a version that runs inside a page at any address, without downloads.
 - The interface was tested in Chromium only.
 - **The browser tests still describe the design of beta 2** and have to be rewritten.

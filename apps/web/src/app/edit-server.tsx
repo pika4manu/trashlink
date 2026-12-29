@@ -128,21 +128,23 @@ function EditForm({ s, onClose }: { s: Result<'/servers/{serverId}'>; onClose: (
         <Field label={t('Owner')}>
           <UserPicker value={owner} onChange={setOwner} />
         </Field>
-        <Field
-          label={t('Egg')}
-          hint={same ? undefined : t('Files stay. Reinstall the server if the new egg needs other files.')}
-        >
-          <Select
-            value={image}
-            onChange={(e) => setImage(e.target.value)}
-            options={images.map((i) => ({ value: i.id, label: i.name }))}
-          />
-        </Field>
+        {!s.site && (
+          <Field
+            label={t('Egg')}
+            hint={same ? undefined : t('Files stay. Reinstall the server if the new egg needs other files.')}
+          >
+            <Select
+              value={image}
+              onChange={(e) => setImage(e.target.value)}
+              options={images.map((i) => ({ value: i.id, label: i.name }))}
+            />
+          </Field>
+        )}
       </div>
       <CardBackground value={background} egg={egg?.background} onChange={setBackground} />
       <LimitFields advanced value={limits} onChange={setLimits} />
-      <FeatureFields value={features} onChange={setFeatures} />
-      {same && start && (
+      <FeatureFields site={!!s.site} value={features} onChange={setFeatures} />
+      {!s.site && same && start && (
         <details>
           <summary className="text-dim">{t('Startup')}</summary>
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
@@ -178,7 +180,7 @@ function EditForm({ s, onClose }: { s: Result<'/servers/{serverId}'>; onClose: (
           </div>
         </details>
       )}
-      {tools && (
+      {!s.site && tools && (
         <details>
           <summary className="text-dim">{t('Minecraft tools')}</summary>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">

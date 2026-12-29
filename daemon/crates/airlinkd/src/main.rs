@@ -22,12 +22,13 @@ mod sleep;
 mod stats;
 mod store;
 mod transfer;
+mod vm;
 
 use anyhow::{Context, bail};
 use serde_json::json;
 use std::path::{Path, PathBuf};
 
-const HELP: &str = "airlinkd – runs game servers for an Airlink panel
+const HELP: &str = "airlinkd – runs servers for an Airlink panel
 
   airlinkd run                                    Start the daemon
   airlinkd enroll --panel <url> --token <token>   Connect this machine to a panel
@@ -105,6 +106,7 @@ async fn run(path: &Path) -> anyhow::Result<()> {
     tokio::spawn(stats::run(app.clone()));
     tokio::spawn(stats::upkeep(app.clone()));
     tokio::spawn(stats::players(app.clone()));
+    vm::load(&app);
     tokio::spawn(link::run(app.clone()));
     let a = app.clone();
     tokio::spawn(async move {
@@ -122,7 +124,7 @@ async fn run(path: &Path) -> anyhow::Result<()> {
     }
     let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
     tokio::select! { _ = term.recv() => {} _ = tokio::signal::ctrl_c() => {} }
-    tracing::info!("stopping; game servers keep running");
+    tracing::info!("stopping; servers keep running");
     Ok(())
 }
 /// Trades a one-time token for a permanent identity. The private key never leaves this machine.

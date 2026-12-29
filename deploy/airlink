@@ -81,7 +81,7 @@ write_caddy() {
       if [[ -z $DOMAIN && $TLS == ip ]]; then printf '\ttls {\n\t\tissuer acme {\n\t\t\tprofile shortlived\n\t\t}\n\t}\n'; else printf '\ttls internal\n'; fi
       printf '\timport panel\n}\n'
     fi
-    # Websites of game servers under their own names. The panel decides which names get a certificate.
+    # Websites under their own names. The panel decides which names get a certificate.
     [[ $TLS == internal ]] || printf 'https://%s {\n\ttls {\n\t\ton_demand\n\t}\n\timport panel\n}\n' "$p"
   } >"$ETC/.Caddyfile.new"
   chmod 644 "$ETC/.Caddyfile.new"
@@ -273,7 +273,7 @@ setup_docker() {
   need_packages gnupg
   gpg --show-keys --with-colons /etc/apt/keyrings/docker.asc 2>/dev/null | grep -q '^fpr:::::::::9DC858229FC7DD38854AE2D88D81803C0EBFCD88:' || die "The key of the Docker packages is not the expected one."
   printf 'Types: deb\nURIs: https://download.docker.com/linux/%s\nSuites: %s\nComponents: stable\nArchitectures: %s\nSigned-By: /etc/apt/keyrings/docker.asc\n' "$id" "$code" "$(dpkg --print-architecture)" >/etc/apt/sources.list.d/docker.sources
-  # Game servers survive updates of Docker itself.
+  # Servers survive updates of Docker itself.
   [[ -e /etc/docker/daemon.json ]] || { install -d /etc/docker; printf '{\n  "live-restore": true,\n  "log-driver": "local"\n}\n' >/etc/docker/daemon.json; }
   need_packages docker-ce docker-ce-cli containerd.io
   systemctl enable -q --now docker
@@ -399,7 +399,7 @@ allow_plugin_roles() {
 update_panel() {
   local to=$1 from backup; from=$(current panel)
   allow_plugin_roles
-  from_source "$to" || step "Downloading panel $to"
+  from_source "$to" || step "Getting panel $to"
   fetch panel "$to"
   step "Saving a backup"
   install -d -m 700 -o airlink -g airlink "$PANEL_DATA/updates"
@@ -431,7 +431,7 @@ update_panel() {
 }
 update_daemon() {
   local to=$1 from; from=$(current daemon)
-  from_source "$to" || step "Downloading daemon $to"
+  from_source "$to" || step "Getting daemon $to"
   fetch daemon "$to"
   "$ROOT/daemon/$to/airlinkd" check || die "Daemon $to does not accept this machine or its configuration, so nothing was changed."
   step "Starting daemon $to"
@@ -442,7 +442,7 @@ update_daemon() {
   if daemon_ready 45 && sleep 5 && daemon_ready 5 && (($(systemctl show -p NRestarts --value airlinkd) == 0)); then
     HERE="$ROOT/daemon/$to" units airlinkd.service airlink-update@.path airlink-update@.service
     prune daemon "$to" "$from"
-    ok "The daemon runs version $to. Game servers kept running."; return 0
+    ok "The daemon runs version $to. Servers kept running."; return 0
   fi
   RESULT=$(why airlinkd 1)
   warn "Daemon $to did not start: ${RESULT:-no answer}. Version $from is back."
@@ -526,7 +526,7 @@ cmd_status() {
   done
   echo
   has_panel && { printf '%-10s %s\n' Panel "$(current panel)" Address "$(env_get AIRLINK_URL)"; [[ $EUID != 0 ]] || panel_cli check 2>/dev/null | jq -r '"Nodes      \(.online) of \(.nodes) online\nServers    \(.servers)"' || warn "The database does not answer."; }
-  has_daemon && { printf '%-10s %s\n' Daemon "$(current daemon)"; have docker && printf '%-10s %s\n' Running "Game servers: $(docker ps -q --filter label=airlink.server 2>/dev/null | wc -l)"; }
+  has_daemon && { printf '%-10s %s\n' Daemon "$(current daemon)"; have docker && printf '%-10s %s\n' Running "Servers: $(docker ps -q --filter label=airlink.server 2>/dev/null | wc -l)"; }
   [[ -z $(for s in $(services); do systemctl is-active -q "$s" || echo x; done) ]]
 }
 cmd_logs() {
@@ -564,7 +564,7 @@ cmd_backup() {
   panel_cli backup --out "$t" --json >/dev/null || die "The backup failed."
   install -m 600 "$t" "$out"; rm -f "$t"
   ok "Saved $out"
-  echo "  It is encrypted. Keep $ETC/master.key too, but in another place. Files of game servers are not in it; they have their own backups."
+  echo "  It is encrypted. Keep $ETC/master.key too, but in another place. Files of servers are not in it; they have their own backups."
 }
 cmd_restore() {
   root
@@ -594,7 +594,7 @@ cmd_address() {
   exec 9>/run/airlink-setup.lock; flock -n 9 || die "Another installation or update is running."
   if [[ -n $cert ]]; then own_certificate "$cert" "$key"; change_domain "$name" own; else change_domain "$name"; fi
 }
-cmd_restart() { root; services | xargs systemctl restart; ok "Restarted. Game servers kept running."; }
+cmd_restart() { root; services | xargs systemctl restart; ok "Restarted. Servers kept running."; }
 cmd_admin() { root; panel_cli admin "$@"; }
 cmd_setup_link() { root; panel_cli setup-link; }
 cmd_safe_mode() { root; case ${1:-} in on | off) panel_cli safe-mode "$1" >/dev/null; systemctl restart airlink-panel; ok "Safe mode is $1." ;; '') panel_cli safe-mode ;; *) die "Use: airlink safe-mode on|off" ;; esac; }
@@ -606,15 +606,15 @@ cmd_uninstall() {
   local data=/var/lib/airlink; [[ ! -f $ETC/daemon.toml ]] || data=$(sed -n 's/^data_dir *= *"\(.*\)"/\1/p' "$ETC/daemon.toml"); data=${data:-/var/lib/airlink}
   if [[ -z $yes ]]; then
     [[ -t 0 ]] || die "Add --yes to confirm."
-    if [[ -n $purge ]]; then echo "${R}This deletes all game servers, their files and local backups in $data, and the database of the panel.${N}"; read -rp "Type DELETE to continue: " a; [[ $a == DELETE ]] || exit 1
-    else read -rp "This stops all game servers and removes the programs. Files, settings and the database stay. Continue? [y/N] " a; [[ $a == [yY]* ]] || exit 1; fi
+    if [[ -n $purge ]]; then echo "${R}This deletes all servers, their files and local backups in $data, and the database of the panel.${N}"; read -rp "Type DELETE to continue: " a; [[ $a == DELETE ]] || exit 1
+    else read -rp "This stops all servers and removes the programs. Files, settings and the database stay. Continue? [y/N] " a; [[ $a == [yY]* ]] || exit 1; fi
   fi
   local db; db=$(env_get DATABASE_URL)
   systemctl disable -q --now airlink-update@panel.path airlink-update@daemon.path airlink-panel airlinkd airlink-caddy 2>/dev/null || true
   if have docker; then
     # Containers hold no data. Their files are in the data folder.
     local ids; ids=$(docker ps -aq --filter label=airlink.server 2>/dev/null || true)
-    if [[ -n $ids ]]; then step "Stopping game servers"; xargs -r docker stop -t 60 >/dev/null <<<"$ids" || true; xargs -r docker rm -f >/dev/null <<<"$ids" || true; fi
+    if [[ -n $ids ]]; then step "Stopping servers"; xargs -r docker stop -t 60 >/dev/null <<<"$ids" || true; xargs -r docker rm -f >/dev/null <<<"$ids" || true; fi
     docker network ls -q --filter label=airlink.server 2>/dev/null | xargs -r docker network rm >/dev/null 2>&1 || true
   fi
   have nft && nft delete table inet airlink 2>/dev/null || true
@@ -643,7 +643,7 @@ airlink COMMAND
 
   status                           what runs, and since when
   logs [panel|daemon|web|update]   show logs; -f follows, -n 500 shows more
-  restart                          restart Airlink; game servers keep running
+  restart                          restart Airlink; servers keep running
   address [NAME]                   show or change the address, with automatic HTTPS
   update [--check]                 install the newest version, with backup and rollback
   update --channel beta            switch to another channel

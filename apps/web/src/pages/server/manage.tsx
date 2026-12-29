@@ -48,6 +48,7 @@ import {
 } from '../../ui/core.tsx'
 import { DateInput } from '../../ui/date.tsx'
 import { at, useServer } from './context.tsx'
+import { SiteSettings } from './site.tsx'
 
 /** Changes that a running server only sees after a restart. */
 const restartHint = (s: { id: string; status: string; can: (p: string) => boolean }) =>
@@ -1205,11 +1206,14 @@ export function SettingsPage() {
         title={t('Settings')}
         actions={
           s.relation === 'admin' && (
-            <LinkButton to={`/admin/servers?open=${s.id}`}>{t('Limits and owner')}</LinkButton>
+            <LinkButton to={`/admin/${s.site ? 'websites' : 'servers'}?open=${s.id}`}>
+              {t('Limits and owner')}
+            </LinkButton>
           )
         }
       />
       <Cards>
+        {s.site && s.can('server.startup.update') && <SiteSettings />}
         <Panel title={t('General')}>
           <Form
             submit={update ? t('Save') : undefined}
@@ -1249,7 +1253,7 @@ export function SettingsPage() {
             onSubmit={() => save({ crashPolicy: crash })}
           >
             <Checkbox
-              label={t('Restart the server')}
+              label={s.site ? t('Restart the website') : t('Restart the server')}
               disabled={!update}
               checked={crash.restart}
               onChange={(e) => setCrash({ ...crash, restart: e.target.checked })}
@@ -1338,7 +1342,7 @@ export function SettingsPage() {
         {update && <Webhooks server={s.id} />}
         {s.can('server.git.read') && <Git />}
         <Slot name="server.settings" server={s} />
-        {s.can('server.settings.reinstall') && (
+        {!s.site && s.can('server.settings.reinstall') && (
           <Panel
             title={t('Reinstall')}
             description={t(
@@ -1421,7 +1425,7 @@ export function SettingsPage() {
         )}
         {mine && (
           <Panel
-            title={t('Delete server')}
+            title={s.site ? t('Delete website') : t('Delete server')}
             description={t(
               'It stops at once. You can restore it for a while, then its files and databases are gone. Backups are deleted with it.',
             )}
@@ -1432,7 +1436,9 @@ export function SettingsPage() {
                 if (
                   await confirm({
                     title: t('Delete {name}?', { name: s.name }),
-                    body: t('The server stops and disappears for everyone.'),
+                    body: s.site
+                      ? t('Nobody can open it any more, and its domains are free again later.')
+                      : t('The server stops and disappears for everyone.'),
                     action: t('Delete'),
                     danger: true,
                     typed: s.name,
@@ -1448,7 +1454,7 @@ export function SettingsPage() {
                 }
               }}
             >
-              {t('Delete server')}
+              {s.site ? t('Delete website') : t('Delete server')}
             </Button>
           </Panel>
         )}

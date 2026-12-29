@@ -1,10 +1,10 @@
 ---
 
 title: Nodes
-description: Connect machines that run game servers, and take care of them.
+description: Connect machines that run servers, and take care of them.
 ---
 
-A node is a machine that runs game servers. The daemon on it, `airlinkd`, connects to the panel. The panel never connects to a node, so no port has to be open for the panel.
+A node is a machine that runs servers. The daemon on it, `airlinkd`, connects to the panel. The panel never connects to a node, so no port has to be open for the panel.
 
 ## Connect a node
 
@@ -36,7 +36,7 @@ A node has settings for how much memory, disk and CPU servers may reserve togeth
 
 ## If the panel or the daemon stops
 
-Game servers do not depend on either of them. They keep running when the panel is offline and when the daemon restarts or is updated. Without the panel, the daemon still restarts servers after a crash and keeps their limits.
+Servers do not depend on either of them. They keep running when the panel is offline and when the daemon restarts or is updated. Without the panel, the daemon still restarts servers after a crash and keeps their limits.
 
 If the **node itself** is offline, the panel shows this on every page of its servers. By default administrators get an alert.
 

@@ -1,5 +1,8 @@
 /**
- * Builds a release: `node deploy/release.ts --out release [--version 1.2.3] [--channel stable] [--key release.pem] [--arch amd64,arm64]`.
+ * Prepares a release. Servers build the panel and the daemon themselves, so a published one (`--source`) only holds the installer,
+ * Caddy and a signed list that names the commit. Without `--source` it packs finished programs too, which the installation tests use.
+ *
+ * `node deploy/release.ts --out release [--version 1.2.3] [--channel stable] [--key release.pem] [--arch amd64,arm64]`.
  * Needs the daemon binaries in daemon/target/<triple>/release (see docs/CONTRIBUTING) and Docker or the internet for Node and Caddy.
  * Without --key a key pair for tests is created next to the output. Real releases are signed in CI.
  */
@@ -33,6 +36,7 @@ const { values: o } = parseArgs({
     releases: { type: 'string', default: 'https://github.com/pika4manu/trashlink/releases/download' },
     notes: { type: 'string' },
     'skip-build': { type: 'boolean' },
+    source: { type: 'boolean' },
   },
 })
 const root = resolve(import.meta.dirname, '..')
@@ -78,7 +82,7 @@ const signFile = (f: string) =>
   writeFileSync(`${f}.sig`, `${sign(null, readFileSync(f), key).toString('base64')}\n`)
 const sha256 = (f: string) => createHash('sha256').update(readFileSync(f)).digest('hex')
 
-if (!o['skip-build']) run('pnpm', ['build'])
+if (!o['skip-build'] && !o.source) run('pnpm', ['build'])
 /** Node for one processor, checked against the list nodejs.org publishes. */
 function node(arch: string) {
   const a = arch === 'amd64' ? 'x64' : 'arm64'
@@ -143,24 +147,26 @@ for (const arch of o.arch!.split(',')) {
   if (!triple[arch]) throw new Error(`Unknown processor ${arch}`)
   const tmp = mkdtempSync(join(tmpdir(), 'airlink-release-'))
   try {
-    const panel = join(tmp, 'panel')
-    mkdirSync(panel)
-    common(panel)
-    copyFileSync(node(arch), join(panel, 'node'))
-    chmodSync(join(panel, 'node'), 0o755)
-    cpSync(join(root, 'apps/api/dist'), join(panel, 'server'), { recursive: true })
-    writeFileSync(
-      join(panel, 'server/package.json'),
-      JSON.stringify({ ...json(join(panel, 'server/package.json')), version }),
-    )
-    cpSync(join(root, 'apps/web/dist'), join(panel, 'web'), { recursive: true })
-    pack(panel, `airlink-panel-${version}-linux-${arch}.tar.gz`)
-    const daemon = join(tmp, 'daemon')
-    mkdirSync(daemon)
-    common(daemon)
-    copyFileSync(join(root, 'daemon/target', triple[arch]!, 'release/airlinkd'), join(daemon, 'airlinkd'))
-    chmodSync(join(daemon, 'airlinkd'), 0o755)
-    pack(daemon, `airlink-daemon-${version}-linux-${arch}.tar.gz`)
+    if (!o.source) {
+      const panel = join(tmp, 'panel')
+      mkdirSync(panel)
+      common(panel)
+      copyFileSync(node(arch), join(panel, 'node'))
+      chmodSync(join(panel, 'node'), 0o755)
+      cpSync(join(root, 'apps/api/dist'), join(panel, 'server'), { recursive: true })
+      writeFileSync(
+        join(panel, 'server/package.json'),
+        JSON.stringify({ ...json(join(panel, 'server/package.json')), version }),
+      )
+      cpSync(join(root, 'apps/web/dist'), join(panel, 'web'), { recursive: true })
+      pack(panel, `airlink-panel-${version}-linux-${arch}.tar.gz`)
+      const daemon = join(tmp, 'daemon')
+      mkdirSync(daemon)
+      common(daemon)
+      copyFileSync(join(root, 'daemon/target', triple[arch]!, 'release/airlinkd'), join(daemon, 'airlinkd'))
+      chmodSync(join(daemon, 'airlinkd'), 0o755)
+      pack(daemon, `airlink-daemon-${version}-linux-${arch}.tar.gz`)
+    }
     const web = join(tmp, 'caddy')
     mkdirSync(web)
     copyFileSync(caddy(arch), join(web, 'caddy'))
@@ -172,102 +178,106 @@ for (const arch of o.arch!.split(',')) {
 }
 writeFileSync(join(dir, 'install.sh'), script, { mode: 0o755 })
 
-// Bill of materials (CycloneDX) with everything that ships.
-const rust = JSON.parse(
-  run(
-    'cargo',
-    ['metadata', '--format-version', '1', '--locked', '--filter-platform', triple.amd64!],
-    join(root, 'daemon'),
-  ).toString(),
-) as {
-  packages: { id: string; name: string; version: string; license: string | null; source: string | null }[]
-  resolve: {
-    nodes: { id: string; deps: { pkg: string; dep_kinds: { kind: string | null }[] }[] }[]
-    root: string | null
+// Bill of materials (CycloneDX) with everything that ships. Without finished programs, the lock files of the commit say it.
+function bill() {
+  const rust = JSON.parse(
+    run(
+      'cargo',
+      ['metadata', '--format-version', '1', '--locked', '--filter-platform', triple.amd64!],
+      join(root, 'daemon'),
+    ).toString(),
+  ) as {
+    packages: { id: string; name: string; version: string; license: string | null; source: string | null }[]
+    resolve: {
+      nodes: { id: string; deps: { pkg: string; dep_kinds: { kind: string | null }[] }[] }[]
+      root: string | null
+    }
   }
-}
-const used = new Set<string>()
-const visit = (id: string) => {
-  if (used.has(id)) return
-  used.add(id)
-  for (const d of rust.resolve.nodes.find((n) => n.id === id)?.deps ?? [])
-    if (d.dep_kinds.some((k) => k.kind === null)) visit(d.pkg)
-}
-for (const p of rust.packages) if (p.name === 'airlinkd') visit(p.id)
-const part = (type: string, name: string, v: string, license: string | null, purl: string) => ({
-  type,
-  name,
-  version: v,
-  ...(license ? { licenses: [{ expression: license.replaceAll('/', ' OR ') }] } : {}),
-  purl,
-  'bom-ref': purl,
-})
-writeFileSync(
-  join(dir, 'sbom.cdx.json'),
-  JSON.stringify(
-    {
-      bomFormat: 'CycloneDX',
-      specVersion: '1.6',
-      version: 1,
-      metadata: {
-        timestamp: new Date(Number(epoch) * 1000).toISOString(),
-        component: { type: 'application', name: 'airlink', version },
-      },
-      components: [
-        part('application', 'node', NODE, 'MIT', `pkg:generic/node@${NODE}`),
-        part(
-          'application',
-          'caddy',
-          CADDY,
-          'Apache-2.0',
-          `pkg:golang/github.com/caddyserver/caddy/v2@v${CADDY}`,
-        ),
-        ...(
-          json(join(root, 'apps/api/dist/packages.json')) as {
-            name: string
-            version: string
-            license: string
-          }[]
-        ).map((p) =>
+  const used = new Set<string>()
+  const visit = (id: string) => {
+    if (used.has(id)) return
+    used.add(id)
+    for (const d of rust.resolve.nodes.find((n) => n.id === id)?.deps ?? [])
+      if (d.dep_kinds.some((k) => k.kind === null)) visit(d.pkg)
+  }
+  for (const p of rust.packages) if (p.name === 'airlinkd') visit(p.id)
+  const part = (type: string, name: string, v: string, license: string | null, purl: string) => ({
+    type,
+    name,
+    version: v,
+    ...(license ? { licenses: [{ expression: license.replaceAll('/', ' OR ') }] } : {}),
+    purl,
+    'bom-ref': purl,
+  })
+  writeFileSync(
+    join(dir, 'sbom.cdx.json'),
+    JSON.stringify(
+      {
+        bomFormat: 'CycloneDX',
+        specVersion: '1.6',
+        version: 1,
+        metadata: {
+          timestamp: new Date(Number(epoch) * 1000).toISOString(),
+          component: { type: 'application', name: 'airlink', version },
+        },
+        components: [
+          part('application', 'node', NODE, 'MIT', `pkg:generic/node@${NODE}`),
           part(
-            'library',
-            p.name,
-            p.version,
-            p.license === 'unknown' ? null : p.license,
-            `pkg:npm/${p.name.replace('@', '%40')}@${p.version}`,
+            'application',
+            'caddy',
+            CADDY,
+            'Apache-2.0',
+            `pkg:golang/github.com/caddyserver/caddy/v2@v${CADDY}`,
           ),
-        ),
-        ...(existsSync(join(root, 'apps/web/dist-packages.json'))
-          ? (
-              json(join(root, 'apps/web/dist-packages.json')) as {
-                name: string
-                version: string
-                license: string
-              }[]
-            ).map((p) =>
-              part(
-                'library',
-                p.name,
-                p.version,
-                p.license === 'unknown' ? null : p.license,
-                `pkg:npm/${p.name.replace('@', '%40')}@${p.version}`,
-              ),
-            )
-          : []),
-        ...rust.packages
-          .filter((p) => used.has(p.id) && p.source)
-          .map((p) => part('library', p.name, p.version, p.license, `pkg:cargo/${p.name}@${p.version}`)),
-      ].filter((c, i, all) => all.findIndex((x) => x.purl === c.purl) === i),
-    },
-    null,
-    1,
-  ),
-)
+          ...(
+            json(join(root, 'apps/api/dist/packages.json')) as {
+              name: string
+              version: string
+              license: string
+            }[]
+          ).map((p) =>
+            part(
+              'library',
+              p.name,
+              p.version,
+              p.license === 'unknown' ? null : p.license,
+              `pkg:npm/${p.name.replace('@', '%40')}@${p.version}`,
+            ),
+          ),
+          ...(existsSync(join(root, 'apps/web/dist-packages.json'))
+            ? (
+                json(join(root, 'apps/web/dist-packages.json')) as {
+                  name: string
+                  version: string
+                  license: string
+                }[]
+              ).map((p) =>
+                part(
+                  'library',
+                  p.name,
+                  p.version,
+                  p.license === 'unknown' ? null : p.license,
+                  `pkg:npm/${p.name.replace('@', '%40')}@${p.version}`,
+                ),
+              )
+            : []),
+          ...rust.packages
+            .filter((p) => used.has(p.id) && p.source)
+            .map((p) => part('library', p.name, p.version, p.license, `pkg:cargo/${p.name}@${p.version}`)),
+        ].filter((c, i, all) => all.findIndex((x) => x.purl === c.purl) === i),
+      },
+      null,
+      1,
+    ),
+  )
+}
+if (!o.source) bill()
 
 const files = readdirSync(dir).sort()
+const commit = o.source ? `# commit ${run('git', ['rev-parse', 'HEAD']).toString().trim()}\n` : ''
 writeFileSync(
   join(dir, 'SHA256SUMS'),
-  `# airlink ${version}\n${files.map((f) => `${sha256(join(dir, f))}  ${f}`).join('\n')}\n`,
+  `# airlink ${version}\n${commit}${files.map((f) => `${sha256(join(dir, f))}  ${f}`).join('\n')}\n`,
 )
 signFile(join(dir, 'SHA256SUMS'))
 const channel = join(out, `channels/${o.channel}.json`)

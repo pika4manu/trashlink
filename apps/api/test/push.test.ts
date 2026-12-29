@@ -82,3 +82,19 @@ test('a push address cannot reach internal machines', async () => {
   for (const host of ['127.0.0.1', 'localhost', '10.0.0.1', '[::1]', '169.254.169.254'])
     await expect(sendChannel(await add(u, `https://${host}/x`), note)).rejects.toThrow('blocked_address')
 })
+test('clearing removes only what the person has seen, and only their own', async () => {
+  const [a, b] = [await user(), await user()]
+  const put = async (u: typeof a, id: string) =>
+    db
+      .insertInto('notifications')
+      .values({ id, user_id: u.id, kind: 'server.ready', severity: 'info', params: '{}' } as any)
+      .execute()
+  const ids = [1, 2, 3].map((n) => `0199${n}000-0000-7000-8000-${a.id.slice(-12)}`)
+  await put(a, ids[0]!)
+  await put(a, ids[1]!)
+  await put(a, ids[2]!)
+  await put(b, `01990000-0000-7000-8000-${b.id.slice(-12)}`)
+  expect((await a.call('DELETE', `/notifications?upTo=${ids[1]}`)).status).toBeLessThan(300)
+  expect((await a.call('GET', '/notifications')).body.items.map((n: any) => n.id)).toEqual([ids[2]])
+  expect((await b.call('GET', '/notifications')).body.items).toHaveLength(1)
+})

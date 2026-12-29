@@ -456,7 +456,7 @@ export async function identify(sha512: string[]): Promise<Map<string, Version>> 
   if (!sha512.length) return new Map()
   const r = await safeFetch(`${M}/version_files`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'user-agent': 'Airlink/2 (game server panel)' },
+    headers: { 'content-type': 'application/json', 'user-agent': 'Airlink/2 (server panel)' },
     body: JSON.stringify({ hashes: sha512, algorithm: 'sha512' }),
     maxBytes: 20_000_000,
   })

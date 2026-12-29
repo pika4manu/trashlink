@@ -1,7 +1,7 @@
 ---
 
 title: Databases
-description: Databases for game servers, with a small browser for tables.
+description: Databases for servers, with a small browser for tables.
 ---
 
 ## Add a database host

@@ -152,7 +152,7 @@ export default function Overview() {
                   )
                 }
               >
-                {t('A node is a machine that runs game servers. It can be this one.')}
+                {t('A node is a machine that runs servers. It can be this one.')}
               </Note>
             )}
             {d.nodes.online < d.nodes.total && (
@@ -167,7 +167,7 @@ export default function Overview() {
                   </LinkButton>
                 }
               >
-                {t('Game servers there may still be running.')}
+                {t('Servers there may still be running.')}
               </Note>
             )}
             {up?.available && (

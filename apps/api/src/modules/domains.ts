@@ -11,6 +11,7 @@ import { router, routes } from '../core/http.ts'
 import { log } from '../core/log.ts'
 import { db } from '../db/index.ts'
 import { onPurge } from './servers.ts'
+import { sitePort } from './sites/publish.ts'
 
 export interface DnsRecord {
   type: 'A' | 'AAAA' | 'CNAME' | 'SRV'
@@ -75,14 +76,28 @@ export const providers: Record<string, DnsProvider> = {
       ).id,
     remove: (token, zone, id) => cf(token, 'DELETE', `/zones/${zone}/dns_records/${id}`),
   },
+  // A wildcard record at any provider leads every name to the panel, so there is nothing to do for each of them.
+  manual: { zone: async () => '', create: async () => '', remove: async () => {} },
 }
-const secret = (d: { id: string; token_enc: string }) => decrypt(d.token_enc, `dns_domains:token_enc:${d.id}`)
-const address = (host: string): DnsRecord['type'] =>
+export const secretOf = (d: { id: string; token_enc: string }) =>
+  decrypt(d.token_enc, `dns_domains:token_enc:${d.id}`)
+export const recordType = (host: string): DnsRecord['type'] =>
   ipaddr.isValid(host) ? (ipaddr.parse(host).kind() === 'ipv4' ? 'A' : 'AAAA') : 'CNAME'
+export const reservedName = (list: string[], name: string) =>
+  list.some((r) =>
+    new RegExp(
+      `^${r
+        .toLowerCase()
+        .split('*')
+        .map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+        .join('.*')}$`,
+    ).test(name),
+  )
 const srvNames: Record<string, string> = { minecraft: '_minecraft._tcp' }
 async function drop(s: { id: string; records: unknown; domain_id: string }) {
   const d = await db.selectFrom('dns_domains').selectAll().where('id', '=', s.domain_id).executeTakeFirst()
-  if (d) for (const id of s.records as string[]) await providers[d.provider]!.remove(secret(d), d.zone_id, id)
+  if (d)
+    for (const id of s.records as string[]) await providers[d.provider]!.remove(secretOf(d), d.zone_id, id)
   await db.deleteFrom('subdomains').where('id', '=', s.id).execute()
 }
 onPurge(async (id) => {
@@ -91,42 +106,76 @@ onPurge(async (id) => {
 })
 
 // ── Web pages of servers, for example live maps ────────────────────────────
-const web = new Map<string, { at: number; hit: { server: string; node: string; port: number } | null }>()
+interface Target {
+  server: string
+  node: string
+  port: number
+  /** Another name of the same website that visitors should see instead. */
+  main: string | null
+}
+const web = new Map<string, { at: number; hit: Target | null }>()
+export const forgetWeb = () => web.clear()
+async function find(host: string): Promise<Target | null> {
+  const site = await db
+    .selectFrom('site_domains as x')
+    .innerJoin('servers as s', 's.id', 'x.server_id')
+    .innerJoin('sites as i', 'i.server_id', 's.id')
+    .leftJoin('site_domains as m', (j) => j.onRef('m.server_id', '=', 's.id').on('m.main', '=', true))
+    .select(['s.id', 's.node_id', 'i.redirect', 'm.host as main'])
+    .where('x.host', '=', host)
+    .where('x.verified_at', 'is not', null)
+    .where('s.deleted_at', 'is', null)
+    .where('s.suspended_at', 'is', null)
+    .executeTakeFirst()
+  if (site)
+    return {
+      server: site.id,
+      node: site.node_id,
+      port: sitePort,
+      main: site.redirect && site.main && site.main !== host ? site.main : null,
+    }
+  const i = host.indexOf('.')
+  if (i < 1) return null
+  const r = await db
+    .selectFrom('subdomains as x')
+    .innerJoin('dns_domains as d', 'd.id', 'x.domain_id')
+    .innerJoin('servers as s', 's.id', 'x.server_id')
+    .select(['s.id', 's.node_id', 'x.web_port'])
+    .where('x.kind', '=', 'web')
+    .where('x.name', '=', host.slice(0, i))
+    .where('d.name', '=', host.slice(i + 1))
+    .where('s.deleted_at', 'is', null)
+    .where('s.suspended_at', 'is', null)
+    .executeTakeFirst()
+  return r?.web_port ? { server: r.id, node: r.node_id, port: r.web_port, main: null } : null
+}
 async function webTarget(host: string) {
   const c = web.get(host)
   if (c && Date.now() - c.at < 10_000) return c.hit
-  const i = host.indexOf('.')
-  const r =
-    i > 0
-      ? await db
-          .selectFrom('subdomains as x')
-          .innerJoin('dns_domains as d', 'd.id', 'x.domain_id')
-          .innerJoin('servers as s', 's.id', 'x.server_id')
-          .select(['s.id', 's.node_id', 'x.web_port'])
-          .where('x.kind', '=', 'web')
-          .where('x.name', '=', host.slice(0, i))
-          .where('d.name', '=', host.slice(i + 1))
-          .where('s.deleted_at', 'is', null)
-          .where('s.suspended_at', 'is', null)
-          .executeTakeFirst()
-      : undefined
-  const hit = r?.web_port ? { server: r.id, node: r.node_id, port: r.web_port } : null
+  const hit = await find(host)
   if (web.size > 5000) web.clear()
   web.set(host, { at: Date.now(), hit })
   return hit
 }
 
 export default function domains(app: FastifyInstance) {
-  // Runs before anything else: pages of game servers must never reach the panel's own routes.
+  // Runs before anything else: pages of servers must never reach the panel's own routes.
   app.addHook('onRequest', async (req, reply) => {
     const host = (req.headers.host ?? '').toLowerCase().replace(/:\d+$/, '')
     if (host === config.url.hostname || !host.includes('.') || ipaddr.isValid(host)) return
     const t = await webTarget(host)
     if (!t) return
-    const { host: _h, authorization: _a, connection: _c, upgrade: _u, ...headers } = req.headers
+    if (t.main)
+      return reply
+        .header('cache-control', 'no-store')
+        .redirect(`${config.secure ? 'https' : 'http'}://${t.main}${req.raw.url}`, 302)
+    const { host: _h, authorization, connection: _c, upgrade, ...headers } = req.headers
+    delete headers['x-airlink-authorization']
     reply.hijack()
     const res = reply.raw
+    const socket = req.raw.socket
     const fail = (status: number, text: string) => {
+      if (upgrade) return void socket.end(`HTTP/1.1 ${status} Unavailable\r\nconnection: close\r\n\r\n`)
       if (res.headersSent) return void res.destroy()
       res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' })
       res.end(text)
@@ -134,25 +183,47 @@ export default function domains(app: FastifyInstance) {
     try {
       const up = nodeRequest(t.node, {
         method: req.method,
-        path: `/v1/servers/${t.server}/web/${t.port}${req.url}`,
+        path: `/v1/servers/${t.server}/web/${t.port}${req.raw.url}`,
         token: nodeToken(t.node, { userId: '', serverId: t.server, permissions: ['node.web'] }),
         headers: {
           ...headers,
+          ...(authorization ? { 'x-airlink-authorization': authorization } : {}),
+          ...(upgrade ? { connection: 'upgrade', upgrade } : {}),
           'x-forwarded-for': req.ip,
           'x-forwarded-host': host,
           'x-forwarded-proto': config.secure ? 'https' : 'http',
         },
       })
       up.on('response', (r) => {
-        if (!r.headers['x-airlink-web']) {
+        if (!r.headers['x-airlink-web'] || upgrade) {
           r.resume()
-          return fail(503, 'This page is not available right now.')
+          return fail(upgrade ? 502 : 503, 'This page is not available right now.')
         }
         const { connection: _x, 'x-airlink-web': _w, 'strict-transport-security': _s, ...h } = r.headers
         res.writeHead(r.statusCode!, h)
         r.pipe(res).on('error', () => res.destroy())
       })
+      // A WebSocket: from here on both sides only pass bytes on.
+      up.on('upgrade', (r, node, head) => {
+        const { 'x-airlink-web': _w, ...h } = r.headers
+        const lines = Object.entries(h).flatMap(([k, v]) => [v].flat().map((x) => `${k}: ${x}`))
+        socket.write(`HTTP/1.1 101 Switching Protocols\r\n${lines.join('\r\n')}\r\n\r\n`)
+        if (head.length) socket.write(head)
+        const first = Object.getOwnPropertySymbols(req.raw).find((x) => x.description === 'ws-head')
+        const early = first && (req.raw as any)[first]
+        if (early?.length) node.write(early)
+        socket.setTimeout(0)
+        node.pipe(socket).pipe(node)
+        for (const [a, b] of [
+          [node, socket],
+          [socket, node],
+        ] as const) {
+          a.on('error', () => b.destroy())
+          a.on('close', () => b.destroy())
+        }
+      })
       up.on('error', () => fail(502, 'This page is not available right now.'))
+      if (upgrade) return void up.end()
       res.on('close', () => up.destroy())
       req.raw.pipe(up)
     } catch {
@@ -213,6 +284,7 @@ export default function domains(app: FastifyInstance) {
         .selectFrom('dns_domains')
         .select(['id', 'name'])
         .where('enabled', '=', true)
+        .where('provider', '!=', 'manual')
         .orderBy('name')
         .execute(),
       limit: featureLimits.parse(access.server.feature_limits).subdomains ?? 1,
@@ -242,20 +314,15 @@ export default function domains(app: FastifyInstance) {
         .where('id', '=', b.domainId)
         .where('enabled', '=', true)
         .executeTakeFirst()
-      if (!d) throw notFound('domain')
+      if (!d || d.provider === 'manual') throw notFound('domain')
+      const site = await db
+        .selectFrom('site_domains')
+        .select('id')
+        .where('host', '=', `${b.name}.${d.name}`)
+        .executeTakeFirst()
+      if (site) throw conflict('name_taken')
       // Reserved entries may use * as a wildcard and also work as a blocklist.
-      if (
-        d.reserved.some((r) =>
-          new RegExp(
-            `^${r
-              .toLowerCase()
-              .split('*')
-              .map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
-              .join('.*')}$`,
-          ).test(b.name),
-        )
-      )
-        throw conflict('name_reserved')
+      if (reservedName(d.reserved, b.name)) throw conflict('name_reserved')
       const mine = await db
         .selectFrom('subdomains')
         .select('domain_id')
@@ -308,15 +375,15 @@ export default function domains(app: FastifyInstance) {
       ).normalized as unknown as ImageSpec
       const srv = b.kind === 'game' ? srvNames[image.query] : undefined
       const records: DnsRecord[] = [
-        { type: address(host), name: full, value: host },
+        { type: recordType(host), name: full, value: host },
         ...(srv ? [{ type: 'SRV' as const, name: `${srv}.${full}`, value: full, port: a!.port }] : []),
       ]
       const made: string[] = []
       try {
-        for (const r of records) made.push(await providers[d.provider]!.create(secret(d), d.zone_id, r))
+        for (const r of records) made.push(await providers[d.provider]!.create(secretOf(d), d.zone_id, r))
       } catch (e) {
         for (const r of made)
-          await providers[d.provider]!.remove(secret(d), d.zone_id, r).catch((err) =>
+          await providers[d.provider]!.remove(secretOf(d), d.zone_id, r).catch((err) =>
             log.error({ err, record: r }, 'DNS record left behind'),
           )
         await db.deleteFrom('subdomains').where('id', '=', id).execute()
@@ -389,6 +456,13 @@ export default function domains(app: FastifyInstance) {
               .whereRef('domain_id', '=', 'd.id')
               .as('n'),
           )
+          .select((e) =>
+            e
+              .selectFrom('site_domains')
+              .select((x) => x.fn.countAll<number>().as('n'))
+              .whereRef('domain_id', '=', 'd.id')
+              .as('sites'),
+          )
           .orderBy('name')
           .execute()
       ).map((d) => ({
@@ -398,7 +472,7 @@ export default function domains(app: FastifyInstance) {
         reserved: d.reserved,
         perServer: d.per_server,
         enabled: d.enabled,
-        names: Number(d.n),
+        names: Number(d.n) + Number(d.sites),
       })),
   })
   adm('POST /', {
@@ -471,6 +545,9 @@ export default function domains(app: FastifyInstance) {
       const id = (params as any).domainId
       for (const s of await db.selectFrom('subdomains').selectAll().where('domain_id', '=', id).execute())
         await drop(s)
+      const { dropAddress } = await import('./sites/addresses.ts')
+      for (const a of await db.selectFrom('site_domains').selectAll().where('domain_id', '=', id).execute())
+        await dropAddress(a)
       await db.deleteFrom('dns_domains').where('id', '=', id).execute()
       web.clear()
       await audit(actor, { action: 'domain.delete', targetType: 'domain', targetId: id })

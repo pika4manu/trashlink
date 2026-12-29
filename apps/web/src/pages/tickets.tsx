@@ -370,7 +370,7 @@ const plain = (l: Attachment[]) => l.map(({ name, mime, data }) => ({ name, mime
 function NewTicket({ onClose }: { onClose: () => void }) {
   const go = useNavigate()
   const cats = useApi('/tickets/categories').data ?? []
-  const servers = useApi('/servers', { query: { limit: 100 } as any }).data?.items ?? []
+  const servers = useApi('/servers', { query: { limit: 100, kind: 'all' } as any }).data?.items ?? []
   const [f, setF] = useState({
     subject: '',
     body: '',
@@ -815,7 +815,7 @@ function FileCheck({
   )
 }
 function Grant({ id, server, onClose }: { id: string; server: string; onClose: () => void }) {
-  const servers = useApi('/servers', { query: { limit: 100 } as any }).data?.items ?? []
+  const servers = useApi('/servers', { query: { limit: 100, kind: 'all' } as any }).data?.items ?? []
   const [serverId, setServer] = useState(server)
   const [permissions, setPerms] = useState([
     'server.activity.read',

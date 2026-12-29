@@ -11,7 +11,7 @@ import { time } from '../../lib/format.ts'
 import { t } from '../../lib/i18n.ts'
 import { isLight, useMode } from '../../lib/prefs.ts'
 
-const dark: ITheme = {
+export const dark: ITheme = {
   background: '#0c0c0c',
   foreground: '#dededc',
   cursor: '#0000',
@@ -33,7 +33,7 @@ const dark: ITheme = {
   brightCyan: '#86dade',
   brightWhite: '#ffffff',
 }
-const light: ITheme = {
+export const light: ITheme = {
   background: '#ffffff',
   foreground: '#2a2a28',
   cursor: '#0000',

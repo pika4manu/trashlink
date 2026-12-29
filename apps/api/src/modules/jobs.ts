@@ -87,7 +87,13 @@ export default function jobs(app: FastifyInstance) {
       const rows = await db
         .selectFrom('job_logs')
         .select(['id', 'at', 'line'])
-        .where('job_id', '=', j.id)
+        // Steps of a larger job write into their own log.
+        .where((e) =>
+          e.or([
+            e('job_id', '=', j.id),
+            e('job_id', 'in', e.selectFrom('jobs').select('jobs.id as job_id').where('parent_id', '=', j.id)),
+          ]),
+        )
         .where('id', '>', query.after)
         .orderBy('id', 'desc')
         .limit(5000)

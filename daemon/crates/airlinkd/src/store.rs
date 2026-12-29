@@ -49,6 +49,8 @@ create table kv (key text primary key, value blob not null);
 impl Store {
     pub fn open(path: &Path) -> anyhow::Result<Self> {
         let c = Connection::open(path)?;
+        // Holds keys of tunnels and the first-start settings of machines.
+        std::fs::set_permissions(path, std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
         c.execute_batch(
             "pragma journal_mode = wal; pragma synchronous = normal; pragma busy_timeout = 5000;",
         )?;

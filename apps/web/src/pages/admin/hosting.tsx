@@ -47,7 +47,11 @@ import {
   useDebounced,
 } from '../../ui/core.tsx'
 
-export function Servers() {
+export const Servers = () => <List kind="server" />
+export const Websites = () => <List kind="site" />
+function List({ kind }: { kind: 'server' | 'site' }) {
+  const site = kind === 'site'
+  const home = site ? '/admin/websites' : '/admin/servers'
   const can = useCan()
   const p = new URLSearchParams(place.search)
   const [search, setSearch] = useState('')
@@ -55,6 +59,7 @@ export function Servers() {
   const nodes = useApi('/admin/nodes', can('admin.nodes.read') ? {} : null).data ?? []
   const q = usePages('/servers', {
     query: {
+      kind,
       scope: 'all',
       limit: 50,
       search: useDebounced(search),
@@ -89,13 +94,13 @@ export function Servers() {
   return (
     <>
       <PageHeader
-        title={t('Servers')}
+        title={site ? t('Websites') : t('Servers')}
         actions={
           <>
             <Button onClick={() => setDeleted(true)}>{t('Deleted')}</Button>
             {can('admin.servers.create') && (
-              <LinkButton variant="primary" to="/admin/servers/new">
-                {t('New server')}
+              <LinkButton variant="primary" to={`${home}/new`}>
+                {site ? t('New website') : t('New server')}
               </LinkButton>
             )}
           </>
@@ -138,7 +143,11 @@ export function Servers() {
         )}
       </div>
       <div className="panel">
-        <Load q={q} rows={10} empty={!l.length && <EmptyState title={t('No servers found')} />}>
+        <Load
+          q={q}
+          rows={10}
+          empty={!l.length && <EmptyState title={site ? t('No websites yet') : t('No servers found')} />}
+        >
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="border-b text-sm text-dim">
@@ -177,6 +186,7 @@ export function Servers() {
                         {s.name}
                       </Link>
                       <span className="block text-sm text-dim">
+                        {s.site?.host}
                         {s.address && <Sensitive>{addressOf(s.address)}</Sensitive>}
                       </span>
                     </td>
@@ -212,11 +222,12 @@ export function Servers() {
                               disabled: nodes.length < 2,
                               onClick: () => setMove(s),
                             },
-                            can('admin.servers.create') && {
-                              icon: <Copy />,
-                              label: t('Copy server'),
-                              onClick: () => setClone(s),
-                            },
+                            !site &&
+                              can('admin.servers.create') && {
+                                icon: <Copy />,
+                                label: t('Copy server'),
+                                onClick: () => setClone(s),
+                              },
                             s.suspended
                               ? {
                                   icon: <CircleCheck />,
@@ -268,7 +279,7 @@ export function Servers() {
           id={edit}
           onClose={() => {
             setEdit('')
-            if (p.has('open')) history.replace('/admin/servers')
+            if (p.has('open')) history.replace(home)
           }}
         />
       )}

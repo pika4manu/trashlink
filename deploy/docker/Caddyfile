@@ -13,7 +13,7 @@ https://{$AIRLINK_DOMAIN} {
 	{$AIRLINK_TLS}
 	import panel
 }
-# Websites of game servers under their own names. The panel decides which names get a certificate.
+# Websites under their own names. The panel decides which names get a certificate.
 https:// {
 	tls {
 		on_demand

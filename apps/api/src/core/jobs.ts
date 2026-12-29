@@ -240,6 +240,10 @@ export async function addLogs(id: string, lines: string[]) {
     .values(lines.map((line) => ({ job_id: id, line: line.slice(0, 4000).replaceAll('\0', '') })))
     .execute()
   bus.live({ topic: `job:${id}`, type: 'job.log', data: { id, lines } })
+  // The log of a larger job contains the ones of its steps.
+  const parent = (await db.selectFrom('jobs').select('parent_id').where('id', '=', id).executeTakeFirst())
+    ?.parent_id
+  if (parent) bus.live({ topic: `job:${parent}`, type: 'job.log', data: { id, lines } })
 }
 
 export async function finish(

@@ -5,11 +5,13 @@
 
 # Airlink
 
-Host game servers yourself: a panel for the browser and a small daemon in Rust that runs the servers in containers. Free software under the MIT licence.
+Host servers, virtual machines and websites yourself: a panel for the browser and a small daemon in Rust. Free software under the MIT licence.
 
 - **Installed with one command**, with HTTPS, automatic updates and rollback
 - **Reads eggs** of Pterodactyl and Pelican, and moves whole panels over
 - **Files, SFTP, backups, databases, automations, Git** and access for others with exact rights
+- **Websites:** static pages, React, PHP, WordPress, Node.js and Python under own domains with HTTPS
+- **Virtual machines (experimental):** KVM machines next to servers, with cloud-init, own addresses, WireGuard and clusters
 - **Minecraft tools:** players, plugins and mods, worlds, resource packs, versions, performance
 - **Plugins, themes, a REST API, webhooks and MCP** for everything else
 - English and German, light and dark, on phones too

@@ -51,7 +51,7 @@ export function ServerLayout() {
   })
   const mc = useApi(
     '/servers/{serverId}/minecraft',
-    s && can('server.files.read') && s.node.online ? { path: { serverId: s.id } } : null,
+    s?.kind === 'server' && can('server.files.read') && s.node.online ? { path: { serverId: s.id } } : null,
     { staleTime: 60_000 },
   ).data
   useEffect(() => {
@@ -61,6 +61,7 @@ export function ServerLayout() {
         name: s.name,
         permissions: s.permissions,
         relation: s.relation,
+        site: s.kind === 'site',
         minecraft: !!mc?.supported,
         proxy: mc?.info?.kind === 'proxy',
         mods: mc?.info?.kind === 'mods',
@@ -95,6 +96,11 @@ export function ServerLayout() {
                 <Sensitive copyable>{addressOf(s.address)}</Sensitive>
               </span>
             )}
+            {s.site?.url && (
+              <a className="link text-sm" href={s.site.url} target="_blank" rel="noreferrer">
+                {s.site.host}
+              </a>
+            )}
             {typeof s.usage?.players === 'number' && isOn(s.status) && (
               <span className="text-sm">
                 {t('{n, plural, one {# player} other {# players}}', { n: s.usage.players })}
@@ -104,7 +110,7 @@ export function ServerLayout() {
         </div>
         {admin('admin.servers.manage') && (
           <IconButton
-            label={t('Edit server')}
+            label={s.site ? t('Edit website') : t('Edit server')}
             icon={<Pencil className="size-4" />}
             onClick={() => setEdit(true)}
           />

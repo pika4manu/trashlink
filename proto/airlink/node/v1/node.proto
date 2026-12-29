@@ -27,6 +27,11 @@ message Envelope {
     CheckPaths check_paths = 30;
     ReadConfig read_config = 31;
     UpdateDaemon update_daemon = 32;
+    SyncVms sync_vms = 33;
+    VmPower vm_power = 34;
+    VmCheck vm_check = 35;
+    VmReach vm_reach = 36;
+    VmLog vm_log = 37;
     // Node to panel
     StateReport state_report = 40;
     ServerEvent server_event = 41;
@@ -39,6 +44,7 @@ message Envelope {
     BlobResult blob_result = 48;
     NodeInfo node_info = 49;
     ConsoleMatch console_match = 50;
+    VmReport vm_report = 51;
     // Generic answer
     Ack ack = 60;
   }
@@ -117,6 +123,7 @@ message ServerSpec {
   uint32 sleep_after_minutes = 21;
   BackupHooks backup_hooks = 22;
   string scan_policy = 23;
+  bool shell = 24;             // Run `startup` with sh, also when the image has an own entrypoint
 }
 message CrashPolicy { bool restart = 1; uint32 max_restarts = 2; uint32 window_seconds = 3; bool clean_exit_is_crash = 4; }
 message BackupHooks { repeated string before = 1; string wait_for = 2; repeated string after = 3; }
@@ -160,6 +167,7 @@ message StartJob {
     ScriptJob script = 23;
     FetchManyJob fetch_many = 24;
     ImportJob import = 25;
+    VmJob vm = 26;
   }
 }
 message InstallJob {
@@ -227,3 +235,72 @@ message ReadConfig {}
 // Asks the updater service on the node to install this version.
 message UpdateDaemon { string version = 1; }
 message Ack { bool ok = 1; string error_code = 2; string message = 3; string data_json = 4; }
+
+// Virtual machines (experimental). The panel always sends the whole wanted state of a node.
+message SyncVms { VmHost host = 1; repeated VmSpec vms = 2; }
+message VmHost {
+  bool enabled = 1;
+  bool allow_emulation = 2;     // Run without KVM. Slow, only for trying it out
+  string talk_ip = 3;           // Address for traffic between nodes, empty = off
+  uint32 talk_port = 4;
+  repeated VmPool pools = 5;
+  repeated VmNetwork networks = 6;
+  repeated VmTunnel tunnels = 7;
+  repeated string announce = 8; // Addresses this node answers for on its uplink
+}
+message VmPool { string id = 1; string mount = 2; }  // Empty mount: the data folder of the daemon
+message VmNetwork { uint32 number = 1; bool nat = 2; string cidr = 3; uint32 tunnel = 4; }
+message VmTunnel {
+  uint32 number = 1; string private_key = 2; uint32 listen_port = 3; repeated string addresses = 4; uint32 mtu = 5;
+  repeated VmTunnelPeer peers = 6;
+  repeated string routes = 7;   // Networks behind the tunnel
+}
+message VmTunnelPeer { string public_key = 1; string preshared_key = 2; string endpoint = 3; repeated string allowed_ips = 4; uint32 keepalive = 5; }
+message VmSpec {
+  string id = 1;
+  uint32 number = 2;            // Unique in the panel: names the network device and the user id
+  string name = 3;
+  uint32 vcpus = 4;
+  uint64 memory = 5;
+  uint32 cpu_percent = 6;       // 100 = one core, 0 = all of its cores
+  uint64 network_bps = 7;       // 0 = unlimited
+  string mac = 8;
+  repeated VmDisk disks = 9;
+  repeated VmAddress addresses = 10;
+  repeated VmForward forwards = 11;
+  VmFirewall firewall = 12;
+  bool uefi = 13;
+  VmDisk iso = 14;
+  bool boot_iso = 15;
+  string meta_data = 16; string user_data = 17; string network_config = 18;
+  bool suspended = 19;
+}
+message VmDisk { string id = 1; string pool_id = 2; uint64 size = 3; }
+message VmAddress { string ip = 1; string gateway = 2; }
+message VmForward { string protocol = 1; uint32 port = 2; uint32 target = 3; }
+message VmFirewall {
+  bool deny_in = 1; bool deny_out = 2;
+  repeated VmRule rules = 3;
+  bool only_open = 4;           // Nothing but `open` can be reached, whatever the rules say
+  repeated VmOpen open = 5;
+  bool block_mail = 6;
+}
+message VmRule { string direction = 1; string action = 2; string protocol = 3; string cidr = 4; uint32 from = 5; uint32 to = 6; }
+message VmOpen { string protocol = 1; uint32 port = 2; }
+message VmPower { string vm_id = 1; string action = 2; } // start, stop, restart, reset, kill
+// Answers with what this machine can do, its disks and its addresses.
+message VmCheck {}
+// Tests the way to another node over its talk address.
+message VmReach { VmPeer peer = 1; }
+message VmLog { string vm_id = 1; }
+message VmPeer { string url = 1; string fingerprint = 2; string token = 3; }
+message VmFile { string pool_id = 1; string kind = 2; string name = 3; VmPeer peer = 4; } // kind: images, disks, backups
+message VmCopy { VmFile from = 1; VmFile to = 2; uint64 size = 3; string url = 4; string checksum = 5; }
+// op: setup, prepare_disk, fetch, copy, grow, delete, backup
+message VmJob { string op = 1; string vm_id = 2; repeated VmCopy files = 3; string device = 4; }
+message VmReport { repeated VmStat vms = 1; repeated VmPoolStat pools = 2; repeated string problems = 3; }
+message VmStat {
+  string id = 1; string state = 2; double cpu_percent = 3; uint64 memory = 4; uint64 disk = 5;
+  uint64 net_rx = 6; uint64 net_tx = 7; uint64 uptime_seconds = 8; string error = 9; uint64 disk_read = 10; uint64 disk_write = 11;
+}
+message VmPoolStat { string id = 1; uint64 total = 2; uint64 used = 3; string error = 4; }

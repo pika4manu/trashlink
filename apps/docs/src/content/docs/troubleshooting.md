@@ -23,7 +23,7 @@ If the panel shows a message, [the list of messages](../errors/) explains it.
 
 **The installer says that my domain does not point to this machine.** Compare the A record at your domain provider with the public IP address of the machine. New records can take some minutes. Press Enter to check again. If a service like Cloudflare stands in front of your machine, type `c` to continue.
 
-**"This machine is a … container."** Your provider rents out containers. Game servers need a virtual machine (KVM). The panel alone works with `--panel-only`.
+**"This machine is a … container."** Your provider rents out containers. Servers need a virtual machine (KVM). The panel alone works with `--panel-only`.
 
 ## Signing in
 
@@ -58,6 +58,8 @@ If the panel shows a message, [the list of messages](../errors/) explains it.
 **SFTP refuses the password.** The password of your account does not work there. [Create one for the server](../files/#sftp).
 
 ## After an update
+
+**"The panel could not be built" or "The daemon could not be built."** Nothing was changed, and the old version still runs. The lines above say why. Usually less than 2 GB of memory or 6 GB of disk space was free, or the machine could not reach GitHub, npm or crates.io. Then run `sudo airlink update` again.
 
 **The panel does not start.** The updater goes back by itself. If it could not: `sudo airlink logs update`.
 

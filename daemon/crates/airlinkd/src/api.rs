@@ -712,6 +712,96 @@ async fn processes(a: S, e: E, h: HeaderMap, q: Q, id: P) -> Res {
     let c = ctx!(a, e, h, q, id, "server.console.read");
     Ok(Json(json!({ "list": c.run(|c| Ok(crate::stats::processes(&c.server))).await? })).into_response())
 }
+fn vm_guard(
+    a: &App,
+    h: &HeaderMap,
+    q: &Q,
+    id: &str,
+) -> Result<(crate::identity::Claims, airlink_proto::VmSpec), ApiErr> {
+    let claims = token(h, q).and_then(|t| a.verify(&t)).ok_or_else(|| ApiErr::new(401, "invalid_token"))?;
+    if claims.srv != id || !claims.can("vm.screen") {
+        return Err(ApiErr::new(403, "forbidden"));
+    }
+    let vm = a.vms.get(id).ok_or_else(|| ApiErr::new(404, "vm_missing"))?;
+    Ok((claims, vm))
+}
+/// Ends when the person loses access.
+async fn vm_gone(
+    revoked: &mut tokio::sync::broadcast::Receiver<(String, String)>,
+    c: &crate::identity::Claims,
+) {
+    while let Ok((u, s)) = revoked.recv().await {
+        if (u.is_empty() || u == c.sub) && (s.is_empty() || s == c.srv) {
+            break;
+        }
+    }
+}
+/// The screen of a virtual machine: the bytes of its VNC socket, unchanged.
+async fn vm_screen(a: S, h: HeaderMap, q: Q, id: P, up: WebSocketUpgrade) -> Res {
+    let (claims, vm) = vm_guard(&a, &h, &q, &id.0)?;
+    let s = crate::vm::qemu::connect(&vm, "vnc").await.map_err(|_| ApiErr::new(409, "vm_off"))?;
+    let mut revoked = a.revoke.subscribe();
+    Ok(up.protocols(["binary"]).on_upgrade(move |ws| async move {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let (mut tx, mut rx) = ws.split();
+        let (mut r, mut w) = s.into_split();
+        let down = async {
+            let mut buf = vec![0u8; 64 << 10];
+            while let Ok(n @ 1..) = r.read(&mut buf).await {
+                if tx.send(Message::Binary(bytes::Bytes::copy_from_slice(&buf[..n]))).await.is_err() {
+                    break;
+                }
+            }
+        };
+        let send = async {
+            while let Some(Ok(m)) = rx.next().await {
+                if let Message::Binary(b) = m
+                    && w.write_all(&b).await.is_err()
+                {
+                    break;
+                }
+            }
+        };
+        tokio::select! { _ = down => {} _ = send => {} _ = vm_gone(&mut revoked, &claims) => {} }
+    }))
+}
+/// The terminal of a virtual machine. The old output comes first, then a text message, then everything live.
+async fn vm_console(a: S, h: HeaderMap, q: Q, id: P, up: WebSocketUpgrade) -> Res {
+    let (claims, _) = vm_guard(&a, &h, &q, &id.0)?;
+    let t = crate::vm::tty::get(&a, &id.0).ok_or_else(|| ApiErr::new(409, "vm_off"))?;
+    let mut revoked = a.revoke.subscribe();
+    Ok(up.max_message_size(64 << 10).on_upgrade(move |ws| async move {
+        let (mut tx, mut rx) = ws.split();
+        let down = async {
+            let (old, mut new) = t.watch();
+            if tx.send(Message::Binary(old)).await.is_err() || tx.send(Message::Text("live".into())).await.is_err() {
+                return;
+            }
+            loop {
+                match new.recv().await {
+                    Ok(b) => {
+                        if tx.send(Message::Binary(b)).await.is_err() {
+                            return;
+                        }
+                    }
+                    // Too slow for this much output: what was missed is not worth waiting for.
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
+                    Err(_) => return,
+                }
+            }
+        };
+        let send = async {
+            while let Some(Ok(m)) = rx.next().await {
+                if let Message::Binary(b) = m
+                    && !t.send(b).await
+                {
+                    break;
+                }
+            }
+        };
+        tokio::select! { _ = down => {} _ = send => {} _ = t.closed() => {} _ = vm_gone(&mut revoked, &claims) => {} }
+    }))
+}
 async fn console(a: S, e: E, h: HeaderMap, q: Q, id: P, up: WebSocketUpgrade) -> Res {
     let c = ctx!(a, e, h, q, id, "server.console.read");
     let after = q.get("after").and_then(|n| n.parse().ok()).unwrap_or(0);
@@ -987,15 +1077,20 @@ async fn ext(a: S, e: E, h: HeaderMap, q: Q, Path(id): Path<String>, Json(b): Js
     Ok(Json(r.map_err(|m| ApiErr(StatusCode::BAD_GATEWAY, "module_failed".into(), json!({ "message": m })))?)
         .into_response())
 }
+/// The `Authorization` header that a visitor sent. The panel uses the real one for itself.
+const AUTH: &str = "x-airlink-authorization";
 async fn web_root(a: S, e: E, Path((id, port)): Path<(String, u16)>, q: Q, r: Request) -> Res {
     web(a, e, Path((id, port, String::new())), q, r).await
 }
 /// Passes a web request on to a port inside the server's own network, for live maps and similar pages.
-async fn web(a: S, e: E, Path((id, port, path)): Path<(String, u16, String)>, q: Q, r: Request) -> Res {
+async fn web(a: S, e: E, Path((id, port, path)): Path<(String, u16, String)>, q: Q, mut r: Request) -> Res {
     let c = guard(&a.0, e.0, r.headers(), &q.0, &id, "node.web")?;
     if !c.server.is_active() {
         return Err(ApiErr::new(503, "server_offline"));
     }
+    // A WebSocket. Once the page agrees, both sides talk to each other directly.
+    let upgrade = r.headers().get(header::UPGRADE).cloned();
+    let client = upgrade.is_some().then(|| hyper::upgrade::on(&mut r));
     let (parts, body) = r.into_parts();
     let query = parts.uri.query().map(|q| format!("?{q}")).unwrap_or_default();
     let mut up = c.app.web.request(parts.method, format!("http://{}:{port}/{path}{query}", c.server.net.ip));
@@ -1008,23 +1103,42 @@ async fn web(a: S, e: E, Path((id, port, path)): Path<(String, u16, String)>, q:
             header::UPGRADE,
         ]
         .contains(k)
+            && k != AUTH
         {
             up = up.header(k, v);
         }
     }
-    let res = up
-        .body(reqwest::Body::wrap_stream(body.into_data_stream()))
-        .send()
-        .await
-        .map_err(|_| ApiErr::new(502, "service_unreachable"))?;
+    // Pages build links from the name in the address bar, and may ask for a password of their own.
+    if let Some(h) = parts.headers.get("x-forwarded-host") {
+        up = up.header(header::HOST, h);
+    }
+    if let Some(v) = parts.headers.get(AUTH) {
+        up = up.header(header::AUTHORIZATION, v);
+    }
+    up = match upgrade {
+        Some(u) => up.header(header::CONNECTION, "upgrade").header(header::UPGRADE, u),
+        None => up.body(reqwest::Body::wrap_stream(body.into_data_stream())),
+    };
+    let res = up.send().await.map_err(|_| ApiErr::new(502, "service_unreachable"))?;
+    let switched = res.status() == StatusCode::SWITCHING_PROTOCOLS;
     let mut out = Response::builder().status(res.status());
     for (k, v) in res.headers() {
-        if ![header::CONNECTION, header::TRANSFER_ENCODING].contains(k) {
+        if switched || ![header::CONNECTION, header::TRANSFER_ENCODING].contains(k) {
             out = out.header(k, v);
         }
     }
     // Tells the panel that these headers are the page's own.
-    out = out.header("x-airlink-web", "1").header(
+    out = out.header("x-airlink-web", "1");
+    if let (true, Some(client)) = (switched, client) {
+        tokio::spawn(async move {
+            if let (Ok(a), Ok(mut b)) = (client.await, res.upgrade().await) {
+                let mut a = hyper_util::rt::TokioIo::new(a);
+                let _ = tokio::io::copy_bidirectional(&mut a, &mut b).await;
+            }
+        });
+        return out.body(Body::empty()).map_err(|_| ApiErr::new(502, "service_unreachable"));
+    }
+    out = out.header(
         header::CONTENT_SECURITY_POLICY,
         res.headers()
             .get(header::CONTENT_SECURITY_POLICY)
@@ -1042,6 +1156,8 @@ pub fn router(app: Arc<App>) -> Router {
     let cors = HeaderValue::from_str(&app.cfg.origin()).unwrap_or(HeaderValue::from_static("null"));
     let node = app.cfg.panel.node_id.clone();
     Router::new()
+        .route("/v1/vms/{id}/screen", any(vm_screen))
+        .route("/v1/vms/{id}/console", any(vm_console))
         .route("/v1/ping", get(move || async move { Json(json!({ "node": node })) }))
         .nest(
             "/v1/servers/{id}",

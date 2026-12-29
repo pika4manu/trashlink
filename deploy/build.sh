@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds one part of Airlink from this checkout, for this machine: deploy/build.sh panel|daemon VERSION FOLDER
-# Used by installations that follow the source code (airlink update --channel source). Needs no root.
+# Installations and the container images use it. Needs no root.
 # Node, pnpm and Rust are downloaded once into $AIRLINK_TOOLS and reused.
 set -Eeuo pipefail
 part=$1 version=$2 out=$3

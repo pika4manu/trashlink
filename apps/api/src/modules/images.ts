@@ -334,6 +334,7 @@ export default function images(app: FastifyInstance) {
               .where('servers.deleted_at', 'is', null)
               .as('outdated'),
           ])
+          .where('i.builtin', 'is', null)
           .$if(!!query.search, (q) => q.where('i.name', 'ilike', like(query.search!)))
           .orderBy('i.name')
           .execute()

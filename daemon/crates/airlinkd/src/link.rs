@@ -161,7 +161,7 @@ async fn session(app: &Arc<App>) -> anyhow::Result<()> {
                 );
                 let signature = identity::answer(&app.key, &c.nonce, &c.panel_id, &app.cfg.panel.node_id);
                 let capabilities =
-                    ["files", "sftp", "backup", "transfer", "firewall", "scan", "git", "sleep"]
+                    ["files", "sftp", "backup", "transfer", "firewall", "scan", "git", "sleep", "kvm"]
                         .map(String::from)
                         .to_vec();
                 ws.send(bin(&Envelope {
@@ -288,6 +288,7 @@ async fn handle(app: &Arc<App>, e: Envelope) {
                 }
                 crate::net::apply(&app).await;
                 report(&app).await;
+                crate::vm::report(&app).await;
             });
         }
         Body::ApplyServer(a) => {
@@ -298,6 +299,19 @@ async fn handle(app: &Arc<App>, e: Envelope) {
             reply(app, ack(r.map(|()| None)));
             let app = app.clone();
             tokio::spawn(async move { crate::net::apply(&app).await });
+        }
+        Body::SyncVms(s) => {
+            let old = crate::vm::accept(app, s);
+            let app = app.clone();
+            tokio::spawn(async move {
+                match old {
+                    Ok(old) => {
+                        crate::vm::settle(&app, old).await;
+                        reply(&app, ack(Ok(None)));
+                    }
+                    Err(e) => reply(&app, ack::<Option<String>>(Err(e))),
+                }
+            });
         }
         Body::StartJob(j) => {
             crate::jobs::start(app, j);
@@ -323,6 +337,10 @@ async fn handle(app: &Arc<App>, e: Envelope) {
                     Body::ReadConfig(_) => toml::to_string_pretty(&app.cfg)
                         .map(|t| Some(serde_json::json!({ "config": t }).to_string()))
                         .map_err(Into::into),
+                    Body::VmPower(p) => crate::vm::power(&app, &p.vm_id, &p.action).await.map(|()| None),
+                    Body::VmCheck(_) => Ok(Some(crate::vm::host::check(&app).await.to_string())),
+                    Body::VmReach(r) => crate::vm::peer::reach(&r.peer.unwrap_or_default()).await.map(Some),
+                    Body::VmLog(l) => crate::vm::log(&app, &l.vm_id).map(Some),
                     Body::UpdateDaemon(u) => request_update(&app.cfg, &u.version).map(|()| None),
                     Body::OpenTunnel(t) => {
                         if let Err(e) = tunnel(&app, &t.tunnel_id, &t.secret).await {

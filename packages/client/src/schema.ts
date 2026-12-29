@@ -3509,7 +3509,8 @@ export interface paths {
         get: operations["getNotifications"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Remove your notifications, up to and including one of them */
+        delete: operations["deleteNotifications"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4672,6 +4673,191 @@ export interface paths {
         get: operations["getServersServerIdGitDeploys"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{serverId}/site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How the website is built and published */
+        get: operations["getServersServerIdSite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change how the website is built. Works from the next time it is published.
+         * @description Requires `server.startup.update`.
+         */
+        patch: operations["patchServersServerIdSite"];
+        trace?: never;
+    };
+    "/api/v1/servers/{serverId}/site/env": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Environment variables of the website
+         * @description Requires `server.startup.update`.
+         */
+        get: operations["getServersServerIdSiteEnv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{serverId}/site/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Build the website and put it online. Fetches a connected repository first.
+         * @description Requires `server.startup.update`.
+         */
+        post: operations["postServersServerIdSitePublish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{serverId}/addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Addresses of a website
+         * @description Requires `server.network.read`.
+         */
+        get: operations["getServersServerIdAddresses"];
+        put?: never;
+        /**
+         * Add an address to a website
+         * @description Requires `server.network.manage`.
+         */
+        post: operations["postServersServerIdAddresses"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{serverId}/addresses/{addressId}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the DNS records of an address. An own domain works once its TXT record is found.
+         * @description Requires `server.network.manage`.
+         */
+        post: operations["postServersServerIdAddressesAddressIdCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{serverId}/addresses/{addressId}/main": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make this the main address
+         * @description Requires `server.network.manage`.
+         */
+        post: operations["postServersServerIdAddressesAddressIdMain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{serverId}/addresses/{addressId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an address
+         * @description Requires `server.network.manage`.
+         */
+        delete: operations["deleteServersServerIdAddressesAddressId"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sites/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What can be chosen for a new website
+         * @description Requires `admin.servers.create`.
+         */
+        get: operations["getAdminSitesOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a website for any user
+         * @description Requires `admin.servers.create`.
+         */
+        post: operations["postAdminSites"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6257,7 +6443,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Update the daemon of a node. Game servers keep running.
+         * Update the daemon of a node. Servers keep running.
          * @description Requires `admin.settings.manage`.
          */
         post: operations["postAdminSystemUpdatesNodesNodeId"];
@@ -6329,6 +6515,809 @@ export interface paths {
          * @description Requires `admin.nodes.manage`.
          */
         post: operations["postAdminNodeBackupsNodeBackupIdRestore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/vm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Everything about virtualization: nodes, storage, networks, tunnels, images and clusters
+         * @description Requires `admin.vms.read`.
+         */
+        get: operations["getAdminVm"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/vm/nodes/{nodeId}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a node what it can do
+         * @description Requires `admin.vms.manage`.
+         */
+        post: operations["postAdminVmNodesNodeIdCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/vm/nodes/{nodeId}/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch virtual machines on. Missing programs are installed on the node.
+         * @description Requires `admin.vms.manage`.
+         */
+        post: operations["postAdminVmNodesNodeIdEnable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/vm/nodes/{nodeId}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch virtual machines off. Only possible when none is left.
+         * @description Requires `admin.vms.manage`.
+         */
+        post: operations["postAdminVmNodesNodeIdDisable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/vm/nodes/{nodeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Tasks, talk address, cluster, overallocation and naming of a node
+         * @description Requires `admin.vms.manage`.
+         */
+        patch: operations["patchAdminVmNodesNodeId"];
+        trace?: never;
+    };
+    "/api/v1/admin/vm/nodes/{nodeId}/pools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use a mounted disk of a node as storage, or format an empty one for it
+         * @description Requires `admin.vms.manage`.
+         */
+        post: operations["postAdminVmNodesNodeIdPools"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/vm/pools/{poolId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Stop using a storage. Its files stay on the node.
+         * @description Requires `admin.vms.manage`.
+         */
+        delete: operations["deleteAdminVmPoolsPoolId"];
+        options?: never;
+        head?: never;
+        /**
+         * Change what a storage is used for
+         * @description Requires `admin.vms.manage`.
+         */
+        patch: operations["patchAdminVmPoolsPoolId"];
+        trace?: never;
+    };
+    "/api/v1/admin/vm/nodes/{nodeId}/networks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add addresses for virtual machines
+         * @description Requires `admin.vms.manage`.
+         */
+        post: operations["postAdminVmNodesNodeIdNetworks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/vm/networks/{networkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a network. Its range is fixed while machines use it.
+         * @description Requires `admin.vms.manage`.
+         */
+        put: operations["putAdminVmNetworksNetworkId"];
+        post?: never;
+        /**
+         * Remove a network that no machine uses
+         * @description Requires `admin.vms.manage`.
+         */
+        delete: operations["deleteAdminVmNetworksNetworkId"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/vm/nodes/{nodeId}/tunnels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect a node by WireGuard to the place its addresses come from
+         * @description Requires `admin.vms.manage`.
+         */
+        post: operations["postAdminVmNodesNodeIdTunnels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/vm/tunnels/{tunnelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a tunnel
+         * @description Requires `admin.vms.manage`.
+         */
+        put: operations["putAdminVmTunnelsTunnelId"];
+        post?: never;
+        /**
+         * Remove a tunnel that no network uses
+         * @description Requires `admin.vms.manage`.
+         */
+        delete: operations["deleteAdminVmTunnelsTunnelId"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/vm/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Systems that are ready to be added
+         * @description Requires `admin.vms.read`.
+         */
+        get: operations["getAdminVmCatalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/vm/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an image. Nodes load it when they need it.
+         * @description Requires `admin.vms.manage`.
+         */
+        post: operations["postAdminVmImages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/vm/images/{imageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change an image. A new address is loaded again.
+         * @description Requires `admin.vms.manage`.
+         */
+        put: operations["putAdminVmImagesImageId"];
+        post?: never;
+        /**
+         * Remove an image from the panel and all nodes
+         * @description Requires `admin.vms.manage`.
+         */
+        delete: operations["deleteAdminVmImagesImageId"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/vm/images/{imageId}/load": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Load an image to a node in advance. With `fresh` an old copy is replaced.
+         * @description Requires `admin.vms.manage`.
+         */
+        post: operations["postAdminVmImagesImageIdLoad"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/vm/clusters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a cluster
+         * @description Requires `admin.vms.manage`.
+         */
+        post: operations["postAdminVmClusters"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/vm/clusters/{clusterId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Dissolve a cluster. Nodes and machines stay as they are.
+         * @description Requires `admin.vms.manage`.
+         */
+        delete: operations["deleteAdminVmClustersClusterId"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/vm/clusters/{clusterId}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test every connection between the nodes of a cluster
+         * @description Requires `admin.vms.manage`.
+         */
+        post: operations["postAdminVmClustersClusterIdCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Virtual machines. Your own, or all you may manage. */
+        get: operations["getVms"];
+        put?: never;
+        /**
+         * Create a virtual machine
+         * @description Requires `admin.vms.manage`.
+         */
+        post: operations["postVms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vms/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Systems that can be installed */
+        get: operations["getVmsImages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vms/{vmId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One virtual machine */
+        get: operations["getVmsVmId"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a virtual machine with its disks and backups
+         * @description Requires `admin.vms.manage`.
+         */
+        delete: operations["deleteVmsVmId"];
+        options?: never;
+        head?: never;
+        /** Change a virtual machine. Owners may change its name, administrators also its size. */
+        patch: operations["patchVmsVmId"];
+        trace?: never;
+    };
+    "/api/v1/vms/{vmId}/power": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start, stop or restart */
+        post: operations["postVmsVmIdPower"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vms/{vmId}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend or release a virtual machine
+         * @description Requires `admin.vms.manage`.
+         */
+        post: operations["postVmsVmIdSuspend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vms/{vmId}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the machine wrote to its serial port since it was started */
+        get: operations["getVmsVmIdLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vms/{vmId}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Usage over time */
+        get: operations["getVmsVmIdMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vms/{vmId}/firewall": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the firewall. It works on the node, so nothing inside the machine can switch it off. */
+        put: operations["putVmsVmIdFirewall"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vms/{vmId}/forwards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open a port of the node for a machine behind its address */
+        post: operations["postVmsVmIdForwards"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vms/{vmId}/forwards/{forwardId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Close a port again */
+        delete: operations["deleteVmsVmIdForwardsForwardId"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vms/{vmId}/networks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the addresses of a machine. They are active after the next start.
+         * @description Requires `admin.vms.manage`.
+         */
+        put: operations["putVmsVmIdNetworks"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vms/{vmId}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give the machine a domain name, or remove it
+         * @description Requires `admin.vms.manage`.
+         */
+        put: operations["putVmsVmIdName"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vms/{vmId}/cloud": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** First-start settings. The password is never shown. */
+        get: operations["getVmsVmIdCloud"];
+        /** Change the first-start settings. cloud-init applies them at the next start. */
+        put: operations["putVmsVmIdCloud"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vms/{vmId}/reinstall": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Install a system from scratch. The first disk is erased, further disks and backups stay. */
+        post: operations["postVmsVmIdReinstall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vms/{vmId}/iso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Insert an installation disk, or remove it. Active after the next start. */
+        put: operations["putVmsVmIdIso"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vms/{vmId}/disks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an empty disk to a machine that is off
+         * @description Requires `admin.vms.manage`.
+         */
+        post: operations["postVmsVmIdDisks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vms/{vmId}/disks/{diskId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a further disk of a machine that is off
+         * @description Requires `admin.vms.manage`.
+         */
+        delete: operations["deleteVmsVmIdDisksDiskId"];
+        options?: never;
+        head?: never;
+        /**
+         * Make a disk larger, also while the machine runs
+         * @description Requires `admin.vms.manage`.
+         */
+        patch: operations["patchVmsVmIdDisksDiskId"];
+        trace?: never;
+    };
+    "/api/v1/vms/{vmId}/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Nodes of the cluster this machine can move to
+         * @description Requires `admin.vms.manage`.
+         */
+        get: operations["getVmsVmIdTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vms/{vmId}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a machine to another node of the cluster. It is off while its disks are copied.
+         * @description Requires `admin.vms.manage`.
+         */
+        post: operations["postVmsVmIdMove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vms/{vmId}/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Backups of a machine */
+        get: operations["getVmsVmIdBackups"];
+        put?: never;
+        /** Back up all disks. The machine keeps running. */
+        post: operations["postVmsVmIdBackups"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vms/{vmId}/backups/{backupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a backup */
+        delete: operations["deleteVmsVmIdBackupsBackupId"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vms/{vmId}/backups/{backupId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring all disks back to a backup. What was written since then is lost. */
+        post: operations["postVmsVmIdBackupsBackupIdRestore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vms/{vmId}/backup-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Back up on a schedule */
+        put: operations["putVmsVmIdBackupPlan"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7006,7 +7995,7 @@ export interface operations {
                          * @default cloudflare
                          * @enum {string}
                          */
-                        provider: "cloudflare";
+                        provider: "cloudflare" | "manual";
                         /**
                          * @default [
                          *       "www",
@@ -7061,7 +8050,7 @@ export interface operations {
                      * @default cloudflare
                      * @enum {string}
                      */
-                    provider?: "cloudflare";
+                    provider?: "cloudflare" | "manual";
                     /** @default  */
                     token?: string;
                     /**
@@ -11478,6 +12467,7 @@ export interface operations {
                 limit?: number;
                 search?: string;
                 scope?: "mine" | "all" | "others";
+                kind?: "server" | "site" | "all";
                 status?: string;
                 nodeId?: string;
                 ownerId?: string;
@@ -11501,6 +12491,13 @@ export interface operations {
                         items: {
                             id: string;
                             shortId: string;
+                            /** @enum {string} */
+                            kind: "server" | "site";
+                            site: {
+                                type: string;
+                                host: string | null;
+                                url: string | null;
+                            } | null;
                             name: string;
                             description: string;
                             /** @enum {string} */
@@ -11856,6 +12853,13 @@ export interface operations {
                     "application/json": {
                         id: string;
                         shortId: string;
+                        /** @enum {string} */
+                        kind: "server" | "site";
+                        site: {
+                            type: string;
+                            host: string | null;
+                            url: string | null;
+                        } | null;
                         name: string;
                         description: string;
                         /** @enum {string} */
@@ -18562,6 +19566,43 @@ export interface operations {
             };
         };
     };
+    deleteNotifications: {
+        parameters: {
+            query: {
+                upTo: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
     postNotificationsRead: {
         parameters: {
             query?: never;
@@ -22593,6 +23634,605 @@ export interface operations {
                             createdAt: string;
                         }[];
                         nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getServersServerIdSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        type: "auto" | "static" | "build" | "php" | "wordpress" | "node" | "python";
+                        /** @enum {string} */
+                        detected: "static" | "build" | "php" | "wordpress" | "node" | "python";
+                        suggestion: ("static" | "build" | "php" | "wordpress" | "node" | "python") | null;
+                        version: string;
+                        versions: {
+                            [key: string]: string[];
+                        };
+                        root: string;
+                        buildCommand: string;
+                        startCommand: string;
+                        redirect: boolean;
+                        publishedAt: string | null;
+                        job: {
+                            id: string;
+                            status: string;
+                            error: string | null;
+                        } | null;
+                        git: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    patchServersServerIdSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    type?: "auto" | "static" | "build" | "php" | "wordpress" | "node" | "python";
+                    version?: string;
+                    root?: string;
+                    buildCommand?: string;
+                    startCommand?: string;
+                    redirect?: boolean;
+                    env?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getServersServerIdSiteEnv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        env: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postServersServerIdSitePublish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        jobId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getServersServerIdAddresses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            host: string;
+                            url: string;
+                            main: boolean;
+                            connected: boolean;
+                            verified: boolean;
+                            proof: {
+                                name: string;
+                                value: string;
+                            } | null;
+                        }[];
+                        domains: {
+                            id: string;
+                            name: string;
+                        }[];
+                        limit: number;
+                        target: {
+                            host: string;
+                            ips: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postServersServerIdAddresses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    host: string;
+                } | {
+                    name: string;
+                    /** Format: uuid */
+                    domainId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        host: string;
+                        url: string;
+                        main: boolean;
+                        connected: boolean;
+                        verified: boolean;
+                        proof: {
+                            name: string;
+                            value: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postServersServerIdAddressesAddressIdCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: string;
+                addressId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        verified: boolean;
+                        pointsHere: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postServersServerIdAddressesAddressIdMain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: string;
+                addressId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    deleteServersServerIdAddressesAddressId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: string;
+                addressId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getAdminSitesOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        domains: {
+                            id: string;
+                            name: string;
+                        }[];
+                        nodes: {
+                            id: string;
+                            name: string;
+                            online: boolean;
+                        }[];
+                        database: boolean;
+                        target: {
+                            host: string;
+                            ips: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postAdminSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** Format: uuid */
+                    ownerId?: string;
+                    /** Format: uuid */
+                    nodeId?: string;
+                    /**
+                     * @default auto
+                     * @enum {string}
+                     */
+                    type?: "auto" | "static" | "build" | "php" | "wordpress" | "node" | "python";
+                    limits: {
+                        memory: number;
+                        /** @default 0 */
+                        swap?: number;
+                        disk: number;
+                        /** @default 0 */
+                        cpu?: number;
+                        /** @default 500 */
+                        io?: number;
+                        /** @default 512 */
+                        pids?: number;
+                        /** @default 0 */
+                        network?: number;
+                        /** @default  */
+                        cpuset?: string;
+                        /** @default true */
+                        oomKill?: boolean;
+                    };
+                    /**
+                     * @default {
+                     *       "subdomains": 5,
+                     *       "backups": 5,
+                     *       "databases": 1
+                     *     }
+                     */
+                    featureLimits?: {
+                        /** @default 0 */
+                        databases?: number;
+                        /** @default 0 */
+                        backups?: number;
+                        /** @default 1 */
+                        allocations?: number;
+                        /** @default 0 */
+                        subdomains?: number;
+                        /** @default [] */
+                        locked?: ("server.console.read" | "server.console.send" | "server.power.start" | "server.power.stop" | "server.power.restart" | "server.power.kill" | "server.files.read" | "server.files.write" | "server.files.delete" | "server.files.sftp" | "server.backups.read" | "server.backups.create" | "server.backups.delete" | "server.backups.restore" | "server.backups.download" | "server.databases.read" | "server.databases.credentials" | "server.databases.manage" | "server.databases.browse" | "server.network.read" | "server.network.manage" | "server.automations.read" | "server.automations.manage" | "server.startup.read" | "server.startup.update" | "server.users.read" | "server.users.manage" | "server.activity.read" | "server.settings.update" | "server.settings.reinstall" | "server.mounts.manage" | "server.git.read" | "server.git.manage" | "server.players.read" | "server.players.manage" | "server.content.read" | "server.content.manage")[];
+                    };
+                    address?: {
+                        host: string;
+                    } | {
+                        name: string;
+                        /** Format: uuid */
+                        domainId: string;
+                    };
+                    git?: {
+                        url: string;
+                        /** @default  */
+                        branch?: string;
+                        /** @default  */
+                        secret?: string;
+                    };
+                    wordpress?: {
+                        title: string;
+                        username: string;
+                        password: string;
+                        /** Format: email */
+                        email: string;
+                        /** @default false */
+                        database?: boolean;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        jobId: string | null;
                     };
                 };
             };
@@ -27234,6 +28874,2856 @@ export interface operations {
                         jobId: string;
                     };
                 };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getAdminVm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        hosts: {
+                            nodeId: string;
+                            name: string;
+                            online: boolean;
+                            supported: boolean;
+                            enabled: boolean;
+                            emulation: boolean;
+                            report: {
+                                [key: string]: unknown;
+                            };
+                            problems: string[];
+                            roles: ("compute" | "images" | "backups")[];
+                            talkIp: string | null;
+                            talkPort: number;
+                            clusterId: string | null;
+                            over: {
+                                /** @default 300 */
+                                cpu: number | null;
+                                /** @default 0 */
+                                memory: number | null;
+                                /** @default 100 */
+                                disk: number | null;
+                            };
+                            naming: {
+                                /** Format: uuid */
+                                domainId: string;
+                                pattern: string;
+                                /** @default [] */
+                                uses: {
+                                    /** @enum {string} */
+                                    protocol: "tcp" | "udp";
+                                    port: number;
+                                }[];
+                                /** @default false */
+                                locked: boolean;
+                            } | null;
+                            vms: number;
+                            room: {
+                                cpu: {
+                                    total: number;
+                                    max: number | null;
+                                    used: number;
+                                };
+                                memory: {
+                                    total: number;
+                                    max: number | null;
+                                    used: number;
+                                    games: number;
+                                };
+                            };
+                        }[];
+                        pools: {
+                            id: string;
+                            nodeId: string;
+                            name: string;
+                            mount: string;
+                            kinds: ("disks" | "images" | "backups")[];
+                            total: number;
+                            used: number;
+                            promised: number;
+                            error: string | null;
+                        }[];
+                        networks: {
+                            id: string;
+                            nodeId: string;
+                            name: string;
+                            nat: boolean;
+                            cidr: string;
+                            gateway: string | null;
+                            first: string | null;
+                            last: string | null;
+                            announce: boolean;
+                            tunnelId: string | null;
+                            dns: string[];
+                            used: number;
+                            size: number | null;
+                        }[];
+                        tunnels: {
+                            id: string;
+                            nodeId: string;
+                            number: number;
+                            name: string;
+                            publicKey: string;
+                            listenPort: number;
+                            addresses: string[];
+                            mtu: number;
+                            peerPublicKey: string;
+                            endpoint: string;
+                            allowedIps: string[];
+                            keepalive: number;
+                            gatewayNodeId: string | null;
+                        }[];
+                        clusters: {
+                            id: string;
+                            name: string;
+                            checkedAt: string | null;
+                            links: {
+                                from: string;
+                                to: string;
+                                ok: boolean;
+                                latency: number | null;
+                                speed: number | null;
+                                error: string | null;
+                            }[];
+                        }[];
+                        images: {
+                            id: string;
+                            name: string;
+                            /** @enum {string} */
+                            kind: "cloud" | "iso";
+                            url: string;
+                            checksum: string;
+                            os: string;
+                            username: string;
+                            size: number;
+                            minDisk: number;
+                            enabled: boolean;
+                            files: {
+                                poolId: string;
+                                status: string;
+                                error: string | null;
+                            }[];
+                        }[];
+                        domains: {
+                            id: string;
+                            name: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postAdminVmNodesNodeIdCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postAdminVmNodesNodeIdEnable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default false */
+                    emulation?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        jobId: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postAdminVmNodesNodeIdDisable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    patchAdminVmNodesNodeId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    roles?: ("compute" | "images" | "backups")[];
+                    talkIp?: (string) | null;
+                    talkPort?: number;
+                    clusterId?: string | null;
+                    over?: {
+                        /** @default 300 */
+                        cpu?: number | null;
+                        /** @default 0 */
+                        memory?: number | null;
+                        /** @default 100 */
+                        disk?: number | null;
+                    };
+                    naming?: {
+                        /** Format: uuid */
+                        domainId: string;
+                        pattern: string;
+                        /** @default [] */
+                        uses?: {
+                            /** @enum {string} */
+                            protocol: "tcp" | "udp";
+                            port: number;
+                        }[];
+                        /** @default false */
+                        locked?: boolean;
+                    } | null;
+                };
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postAdminVmNodesNodeIdPools: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    kinds: ("disks" | "images" | "backups")[];
+                    mount?: string;
+                    device?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        jobId: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    deleteAdminVmPoolsPoolId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                poolId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    patchAdminVmPoolsPoolId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                poolId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    kinds?: ("disks" | "images" | "backups")[];
+                };
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postAdminVmNodesNodeIdNetworks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** @default false */
+                    nat?: boolean;
+                    cidr: string;
+                    /** @default null */
+                    gateway?: (string) | null;
+                    /** @default null */
+                    first?: (string) | null;
+                    /** @default null */
+                    last?: (string) | null;
+                    /** @default false */
+                    announce?: boolean;
+                    /** @default null */
+                    tunnelId?: string | null;
+                    /** @default [] */
+                    dns?: (string)[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    putAdminVmNetworksNetworkId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                networkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** @default false */
+                    nat?: boolean;
+                    cidr: string;
+                    /** @default null */
+                    gateway?: (string) | null;
+                    /** @default null */
+                    first?: (string) | null;
+                    /** @default null */
+                    last?: (string) | null;
+                    /** @default false */
+                    announce?: boolean;
+                    /** @default null */
+                    tunnelId?: string | null;
+                    /** @default [] */
+                    dns?: (string)[];
+                };
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    deleteAdminVmNetworksNetworkId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                networkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postAdminVmNodesNodeIdTunnels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    privateKey?: string;
+                    /** @default 0 */
+                    listenPort?: number;
+                    /** @default [] */
+                    addresses?: ((string) | (string))[];
+                    /** @default 1420 */
+                    mtu?: number;
+                    /** @default  */
+                    peerPublicKey?: string | "";
+                    presharedKey?: string;
+                    /** @default  */
+                    endpoint?: string;
+                    /**
+                     * @default [
+                     *       "0.0.0.0/0",
+                     *       "::/0"
+                     *     ]
+                     */
+                    allowedIps?: (string)[];
+                    /** @default 25 */
+                    keepalive?: number;
+                    /** @default null */
+                    gatewayNodeId?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        publicKey: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    putAdminVmTunnelsTunnelId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tunnelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    privateKey?: string;
+                    /** @default 0 */
+                    listenPort?: number;
+                    /** @default [] */
+                    addresses?: ((string) | (string))[];
+                    /** @default 1420 */
+                    mtu?: number;
+                    /** @default  */
+                    peerPublicKey?: string | "";
+                    presharedKey?: string;
+                    /** @default  */
+                    endpoint?: string;
+                    /**
+                     * @default [
+                     *       "0.0.0.0/0",
+                     *       "::/0"
+                     *     ]
+                     */
+                    allowedIps?: (string)[];
+                    /** @default 25 */
+                    keepalive?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    deleteAdminVmTunnelsTunnelId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tunnelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getAdminVmCatalogue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        os: string;
+                        username: string;
+                        minDisk: number;
+                        url: string;
+                    }[];
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postAdminVmImages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** @enum {string} */
+                    kind: "cloud" | "iso";
+                    /** Format: uri */
+                    url: string;
+                    /** @default  */
+                    checksum?: string;
+                    /** @default  */
+                    os?: string;
+                    /** @default  */
+                    username?: string;
+                    /** @default 0 */
+                    minDisk?: number;
+                    /** @default true */
+                    enabled?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    putAdminVmImagesImageId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                imageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** @enum {string} */
+                    kind: "cloud" | "iso";
+                    /** Format: uri */
+                    url: string;
+                    /** @default  */
+                    checksum?: string;
+                    /** @default  */
+                    os?: string;
+                    /** @default  */
+                    username?: string;
+                    /** @default 0 */
+                    minDisk?: number;
+                    /** @default true */
+                    enabled?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    deleteAdminVmImagesImageId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                imageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postAdminVmImagesImageIdLoad: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                imageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    nodeId: string;
+                    /** @default false */
+                    fresh?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        jobId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postAdminVmClusters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    deleteAdminVmClustersClusterId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postAdminVmClustersClusterIdCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        from: string;
+                        to: string;
+                        ok: boolean;
+                        latency: number | null;
+                        speed: number | null;
+                        error: string | null;
+                    }[];
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getVms: {
+        parameters: {
+            query?: {
+                all?: string;
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        status: string;
+                        error: string | null;
+                        state: string;
+                        node: {
+                            id: string;
+                            name: string;
+                            online: boolean;
+                        };
+                        owner: {
+                            id: string;
+                            username: string;
+                        };
+                        vcpus: number;
+                        memory: number;
+                        disk: number;
+                        addresses: string[];
+                        host: string | null;
+                        image: string | null;
+                        os: string;
+                        suspended: boolean;
+                        stat: {
+                            cpu?: number;
+                            memory?: number;
+                            disk?: number;
+                            netRx?: number;
+                            netTx?: number;
+                            uptime?: number;
+                            error?: string;
+                        };
+                    }[];
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postVms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** Format: uuid */
+                    nodeId: string;
+                    /** Format: uuid */
+                    ownerId: string;
+                    vcpus: number;
+                    memory: number;
+                    /** @default 0 */
+                    cpuPercent?: number;
+                    /** @default 0 */
+                    network?: number;
+                    disks: {
+                        /** Format: uuid */
+                        poolId: string;
+                        size: number;
+                    }[];
+                    /** Format: uuid */
+                    imageId: string;
+                    networks: {
+                        /** Format: uuid */
+                        id: string;
+                        ip?: string;
+                    }[];
+                    /** @default {} */
+                    cloud?: {
+                        /** @default admin */
+                        username?: string;
+                        password?: string;
+                        /** @default [] */
+                        sshKeys?: string[];
+                        /** @default [] */
+                        packages?: string[];
+                        /** @default false */
+                        upgrade?: boolean;
+                        /** @default [] */
+                        commands?: string[];
+                        /** @default  */
+                        custom?: string;
+                    };
+                    /** @default false */
+                    uefi?: boolean;
+                    /** @default {} */
+                    firewall?: {
+                        /** @default false */
+                        denyIn?: boolean;
+                        /** @default false */
+                        denyOut?: boolean;
+                        /** @default true */
+                        blockMail?: boolean;
+                        /** @default [] */
+                        rules?: {
+                            /**
+                             * @default in
+                             * @enum {string}
+                             */
+                            direction?: "in" | "out";
+                            /** @enum {string} */
+                            action: "allow" | "deny";
+                            /**
+                             * @default any
+                             * @enum {string}
+                             */
+                            protocol?: "any" | "tcp" | "udp" | "icmp";
+                            /** @default  */
+                            cidr?: "" | string;
+                            /** @default 0 */
+                            from?: number;
+                            /** @default 0 */
+                            to?: number;
+                            /** @default  */
+                            note?: string;
+                        }[];
+                    };
+                    /** @default {} */
+                    limits?: {
+                        /** @default 3 */
+                        backups?: number;
+                        /** @default 10 */
+                        forwards?: number;
+                    };
+                    /** @default true */
+                    autoName?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        jobId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getVmsImages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        kind: string;
+                        os: string;
+                        username: string;
+                        minDisk: number;
+                    }[];
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getVmsVmId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        status: string;
+                        error: string | null;
+                        state: string;
+                        node: {
+                            id: string;
+                            name: string;
+                            online: boolean;
+                        };
+                        owner: {
+                            id: string;
+                            username: string;
+                        };
+                        vcpus: number;
+                        memory: number;
+                        disk: number;
+                        addresses: string[];
+                        host: string | null;
+                        image: string | null;
+                        os: string;
+                        suspended: boolean;
+                        stat: {
+                            cpu?: number;
+                            memory?: number;
+                            disk?: number;
+                            netRx?: number;
+                            netTx?: number;
+                            uptime?: number;
+                            error?: string;
+                        };
+                        number: number;
+                        admin: boolean;
+                        suspendReason: string | null;
+                        cpuPercent: number;
+                        network: number;
+                        uefi: boolean;
+                        mac: string;
+                        username: string | null;
+                        iso: {
+                            id: string;
+                            name: string;
+                            first: boolean;
+                        } | null;
+                        disks: {
+                            id: string;
+                            size: number;
+                            poolId: string;
+                            pool: string;
+                        }[];
+                        networks: {
+                            id: string;
+                            network: string;
+                            nat: boolean;
+                            ip: string;
+                            prefix: number;
+                            gateway: string;
+                            onLink: boolean;
+                        }[];
+                        forwards: {
+                            id: string;
+                            protocol: string;
+                            port: number;
+                            target: number;
+                        }[];
+                        nodeAddress: string | null;
+                        dns: {
+                            host: string;
+                            domainId: string;
+                            uses: {
+                                /** @enum {string} */
+                                protocol: "tcp" | "udp";
+                                port: number;
+                            }[];
+                            locked: boolean;
+                            error: string | null;
+                        } | null;
+                        firewall: {
+                            /** @default false */
+                            denyIn: boolean;
+                            /** @default false */
+                            denyOut: boolean;
+                            /** @default true */
+                            blockMail: boolean;
+                            /** @default [] */
+                            rules: {
+                                /**
+                                 * @default in
+                                 * @enum {string}
+                                 */
+                                direction: "in" | "out";
+                                /** @enum {string} */
+                                action: "allow" | "deny";
+                                /**
+                                 * @default any
+                                 * @enum {string}
+                                 */
+                                protocol: "any" | "tcp" | "udp" | "icmp";
+                                /** @default  */
+                                cidr: "" | string;
+                                /** @default 0 */
+                                from: number;
+                                /** @default 0 */
+                                to: number;
+                                /** @default  */
+                                note: string;
+                            }[];
+                        };
+                        limits: {
+                            /** @default 3 */
+                            backups: number;
+                            /** @default 10 */
+                            forwards: number;
+                        };
+                        backup: {
+                            /**
+                             * @default never
+                             * @enum {string}
+                             */
+                            every: "never" | "day" | "week";
+                            /** @default 3 */
+                            keep: number;
+                            /** @default null */
+                            poolId: string | null;
+                        };
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    deleteVmsVmId: {
+        parameters: {
+            query?: {
+                force?: string;
+            };
+            header?: never;
+            path: {
+                vmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        jobId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    patchVmsVmId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    /** Format: uuid */
+                    ownerId?: string;
+                    vcpus?: number;
+                    memory?: number;
+                    cpuPercent?: number;
+                    network?: number;
+                    uefi?: boolean;
+                    limits?: {
+                        /** @default 3 */
+                        backups?: number;
+                        /** @default 10 */
+                        forwards?: number;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postVmsVmIdPower: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "start" | "stop" | "restart" | "reset" | "kill";
+                };
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postVmsVmIdSuspend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    suspended: boolean;
+                    /** @default  */
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getVmsVmIdLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        log: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getVmsVmIdMetrics: {
+        parameters: {
+            query?: {
+                range?: "1h" | "24h" | "7d" | "30d" | "1y";
+            };
+            header?: never;
+            path: {
+                vmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        at: string;
+                        cpu: number;
+                        mem: number;
+                        disk: number;
+                        netRx: number;
+                        netTx: number;
+                    }[];
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    putVmsVmIdFirewall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default false */
+                    denyIn?: boolean;
+                    /** @default false */
+                    denyOut?: boolean;
+                    /** @default true */
+                    blockMail?: boolean;
+                    /** @default [] */
+                    rules?: {
+                        /**
+                         * @default in
+                         * @enum {string}
+                         */
+                        direction?: "in" | "out";
+                        /** @enum {string} */
+                        action: "allow" | "deny";
+                        /**
+                         * @default any
+                         * @enum {string}
+                         */
+                        protocol?: "any" | "tcp" | "udp" | "icmp";
+                        /** @default  */
+                        cidr?: "" | string;
+                        /** @default 0 */
+                        from?: number;
+                        /** @default 0 */
+                        to?: number;
+                        /** @default  */
+                        note?: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postVmsVmIdForwards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    protocol: "tcp" | "udp";
+                    target: number;
+                    port?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        port: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    deleteVmsVmIdForwardsForwardId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+                forwardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    putVmsVmIdNetworks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    networks: {
+                        /** Format: uuid */
+                        id: string;
+                        ip?: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    putVmsVmIdName: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: {
+                        /** Format: uuid */
+                        domainId: string;
+                        pattern: string;
+                        /** @default [] */
+                        uses?: {
+                            /** @enum {string} */
+                            protocol: "tcp" | "udp";
+                            port: number;
+                        }[];
+                        /** @default false */
+                        locked?: boolean;
+                    } | null;
+                };
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getVmsVmIdCloud: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @default admin */
+                        username: string;
+                        /** @default [] */
+                        sshKeys: string[];
+                        /** @default [] */
+                        packages: string[];
+                        /** @default false */
+                        upgrade: boolean;
+                        /** @default [] */
+                        commands: string[];
+                        /** @default  */
+                        custom: string;
+                        password: boolean;
+                    } | null;
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    putVmsVmIdCloud: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default admin */
+                    username?: string;
+                    password?: string;
+                    /** @default [] */
+                    sshKeys?: string[];
+                    /** @default [] */
+                    packages?: string[];
+                    /** @default false */
+                    upgrade?: boolean;
+                    /** @default [] */
+                    commands?: string[];
+                    /** @default  */
+                    custom?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postVmsVmIdReinstall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    imageId: string;
+                    cloud: {
+                        /** @default admin */
+                        username?: string;
+                        password?: string;
+                        /** @default [] */
+                        sshKeys?: string[];
+                        /** @default [] */
+                        packages?: string[];
+                        /** @default false */
+                        upgrade?: boolean;
+                        /** @default [] */
+                        commands?: string[];
+                        /** @default  */
+                        custom?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        jobId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    putVmsVmIdIso: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    imageId: string | null;
+                    /** @default true */
+                    first?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        jobId: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postVmsVmIdDisks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    poolId: string;
+                    size: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        jobId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    deleteVmsVmIdDisksDiskId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+                diskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        jobId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    patchVmsVmIdDisksDiskId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+                diskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    size: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        jobId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getVmsVmIdTargets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        ok: boolean;
+                        pools: {
+                            id: string;
+                            name: string;
+                            free: number;
+                        }[];
+                        networks: {
+                            id: string;
+                            name: string;
+                            v6: boolean;
+                        }[];
+                    }[];
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postVmsVmIdMove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    nodeId: string;
+                    /** Format: uuid */
+                    poolId: string;
+                    networkIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        jobId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getVmsVmIdBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            name: string;
+                            status: string;
+                            automatic: boolean;
+                            size: number;
+                            error: string | null;
+                            place: string;
+                            elsewhere: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        pools: {
+                            id: string;
+                            name: string;
+                            elsewhere: boolean;
+                        }[];
+                        limit: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postVmsVmIdBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default  */
+                    name?: string;
+                    /** Format: uuid */
+                    poolId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        jobId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    deleteVmsVmIdBackupsBackupId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+                backupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        jobId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postVmsVmIdBackupsBackupIdRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+                backupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        jobId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    putVmsVmIdBackupPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vmId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @default never
+                     * @enum {string}
+                     */
+                    every?: "never" | "day" | "week";
+                    /** @default 3 */
+                    keep?: number;
+                    /** @default null */
+                    poolId?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Default Response */
             "4XX": {

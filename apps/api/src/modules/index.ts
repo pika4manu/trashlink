@@ -26,8 +26,11 @@ import people from './people.ts'
 import scanner from './scanner.ts'
 import servers from './servers.ts'
 import settings from './settings.ts'
+import sites from './sites/index.ts'
 import support from './support.ts'
 import system from './system.ts'
+import vmAdmin from './vm/admin.ts'
+import vms from './vm/machines.ts'
 import webhooks from './webhooks.ts'
 
 export const modules: ((app: FastifyInstance) => void | Promise<void>)[] = [
@@ -54,10 +57,13 @@ export const modules: ((app: FastifyInstance) => void | Promise<void>)[] = [
   support,
   scanner,
   git,
+  sites,
   extensions,
   minecraft,
   mcp,
   migrate,
   system,
   nodeBackups,
+  vmAdmin,
+  vms,
 ]

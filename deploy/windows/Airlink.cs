@@ -303,7 +303,7 @@ static class Airlink {
     catch (Exception) { return false; }
     finally { sending.Release(); }
   }
-  // Colors stay. Everything else that could control the terminal is removed, because the text comes from a game server.
+  // Colors stay. Everything else that could control the terminal is removed, because the text comes from a server.
   static string Clean(string s) { return Regex.Replace(Regex.Replace(s, "\x1b\\](?:[^\x07\x1b]|\x1b(?!\\\\))*(?:\x07|\x1b\\\\)?|\x1b(?!\\[[0-9;]*m)(?:\\[[0-9;?]*[A-Za-z])?", ""), "[\x00-\x08\x0b-\x1a\x1c-\x1f\x7f-\x9f]", ""); }
   static string Plain(string s) { return Regex.Replace(s ?? "", @"\p{C}", ""); }
   static async Task Listen(string server) {

@@ -90,7 +90,7 @@ export function Boot({ children }: { children: ReactNode }) {
       <main className="grid min-h-dvh place-items-center">
         <EmptyState
           title={t('The panel cannot be reached')}
-          hint={t('Your game servers keep running. Try again in a moment.')}
+          hint={t('Your servers keep running. Try again in a moment.')}
           action={<Button onClick={start}>{t('Try again')}</Button>}
         />
       </main>

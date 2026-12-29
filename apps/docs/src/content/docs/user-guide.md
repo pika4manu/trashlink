@@ -6,11 +6,17 @@ description: The console, people, settings and your account.
 
 ## Dashboard
 
-The dashboard shows your servers as cards or as a list. Sort them by name, by what you opened last, by status or by use, and put them into folders: create one with the folder button, then drag servers onto it. Selected servers move together. On a phone, use the menu of the card. **Tags** in that menu adds your own tags, and you can filter by them. The picture of a Minecraft server is its server icon.
+The dashboard shows your servers as cards or as a list. [Websites](../websites/) and [virtual machines](../virtual-machines/) have their own sections there. Sort them by name, by what you opened last, by status or by use, and put them into folders: create one with the folder button, then drag servers onto it. Selected servers move together. On a phone, use the menu of the card. **Tags** in that menu adds your own tags, and you can filter by them. The picture of a Minecraft server is its server icon.
 
 The pages of a server are tabs at the top. What does not fit is under **More**. The server that you opened last stays at the top of the sidebar.
 
-Administrators can switch to **Servers of others**. The search with <kbd>Ctrl</kbd>+<kbd>K</kbd> shows those in a closed group below your own.
+Administrators can switch to **Servers of others**.
+
+## Search
+
+<kbd>Ctrl</kbd>+<kbd>K</kbd> or the search field at the top finds servers, websites, machines, pages and single settings. You do not need the exact name: other words, small typing mistakes, English and German all work. If you open a setting, the page scrolls to it and marks it.
+
+Inside a server, website or machine, its own pages come first, for example its files or backups. You only see what you have access to.
 
 ## Console
 
@@ -27,6 +33,12 @@ On a computer, the button with the arrow opens the console in a window of its ow
 ## Tasks
 
 Backups, installations and downloads run in the background. The button with the list at the top shows them with their progress.
+
+## Notifications
+
+The bell shows the newest messages. **Load more** shows older ones, **Mark all as read** and **Clear** tidy up the list. Under **Account → Notifications** you choose what else reaches you.
+
+A server that you deleted is also in the bell until it is gone for good. You can restore it there.
 
 ## People
 
@@ -46,7 +58,7 @@ You can also choose single rights and a date when the access ends. When you remo
 - **Startup**: the command and variables of the egg, and the Docker image. For Minecraft the image decides the Java version, and Airlink chooses it for you.
 - **After a crash**: whether the server starts again. After several crashes in a row Airlink stops trying and tells you.
 - **Sleep when empty**: the server stops when nobody has played for some minutes, and wakes up when a player joins. The first player has to wait for the start.
-- **Reinstall** runs the install script again. **Delete server** can be undone for a day under **Administration → Servers → Deleted servers**.
+- **Reinstall** runs the install script again. **Delete server** can be undone for a day: the bell at the top has a button to restore it.
 
 ## Your account
 
@@ -62,4 +74,4 @@ Under **Support** you write to the people who run the panel. With **Give access*
 
 ## Keyboard
 
-Press <kbd>?</kbd> to see all shortcuts. <kbd>Ctrl</kbd>+<kbd>K</kbd> searches servers, pages and actions.
+Press <kbd>?</kbd> to see all shortcuts. <kbd>Ctrl</kbd>+<kbd>K</kbd> opens the [search](#search).

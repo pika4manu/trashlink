@@ -21,7 +21,9 @@ import {
   HardDrive,
   History,
   House,
+  Layers,
   LayoutGrid,
+  Link2,
   ListTodo,
   LogOut,
   type LucideIcon,
@@ -52,14 +54,15 @@ import {
   Wrench,
 } from 'lucide-react'
 import { lazy, type ReactNode, Suspense, useEffect, useState } from 'react'
-import { api, refresh, useApi } from '../lib/api.ts'
-import { ago } from '../lib/format.ts'
+import { api, refresh, useApi, usePages } from '../lib/api.ts'
+import { ago, dateTime } from '../lib/format.ts'
 import { t, useLocale } from '../lib/i18n.ts'
 import { useConnection } from '../lib/live.ts'
 import { go, place } from '../lib/place.ts'
 import { useMode, usePrefs } from '../lib/prefs.ts'
 import { part } from '../lib/theme.ts'
 import {
+  Button,
   buttonClass,
   clsx,
   Dialog,
@@ -95,13 +98,16 @@ export interface Entry {
 export interface Group {
   label: string | null
   items: Entry[]
-  /** The group can be folded. Its state is kept in this browser. */
+  /** Has pages that are needed less often. This browser remembers under the name whether they are shown. */
   fold?: string
   /** Pages that are needed less often. */
   more?: Entry[]
 }
 /** The server that was opened last. It stays in the sidebar on other pages, so there is always a way back. */
 type CurrentServer = {
+  /** A virtual machine takes the same place as a server. */
+  vm?: boolean
+  site?: boolean
   id: string
   name: string
   permissions: string[]
@@ -175,6 +181,20 @@ const adminAll = (): (Entry & { need: string; group: string })[] => [
     need: 'admin.servers.read',
     group: t('Hosting'),
   },
+  {
+    to: '/admin/websites',
+    label: t('Websites'),
+    icon: Globe,
+    need: 'admin.servers.read',
+    group: t('Hosting'),
+  },
+  {
+    to: '/admin/vms',
+    label: t('Virtual machines'),
+    icon: Monitor,
+    need: 'admin.vms.read',
+    group: t('Hosting'),
+  },
   { to: '/admin/nodes', label: t('Nodes'), icon: Cpu, need: 'admin.nodes.read', group: t('Hosting') },
   { to: '/admin/images', label: t('Eggs'), icon: Boxes, need: 'admin.images.read', group: t('Hosting') },
   {
@@ -183,6 +203,13 @@ const adminAll = (): (Entry & { need: string; group: string })[] => [
     icon: FileCog,
     need: 'admin.servers.manage',
     group: t('Hosting'),
+  },
+  {
+    to: '/admin/virtualization',
+    label: t('Virtualization'),
+    icon: Layers,
+    need: 'admin.vms.read',
+    group: t('Infrastructure'),
   },
   {
     to: '/admin/backup-targets',
@@ -201,7 +228,7 @@ const adminAll = (): (Entry & { need: string; group: string })[] => [
   {
     to: '/admin/domains',
     label: t('Domains'),
-    icon: Globe,
+    icon: Link2,
     need: 'admin.domains.manage',
     group: t('Infrastructure'),
   },
@@ -267,7 +294,19 @@ const adminAll = (): (Entry & { need: string; group: string })[] => [
   },
   { to: '/admin/migrations', label: t('Migration'), icon: FileClock, need: '*', group: t('System') },
 ]
-const often = ['', 'servers', 'nodes', 'images', 'users', 'tickets', 'extensions', 'settings', 'system']
+const often = [
+  '',
+  'servers',
+  'websites',
+  'vms',
+  'nodes',
+  'images',
+  'users',
+  'tickets',
+  'extensions',
+  'settings',
+  'system',
+]
 export function useAdminNav(): Group[] {
   const can = useCan()
   const look = useLook()
@@ -296,7 +335,44 @@ export function useServerNav(): Group[] {
   const locale = useLocale()
   const tabs = useTabs('server.tab')
   if (!s) return []
+  if (s.vm) {
+    const b = `/vms/${s.id}`
+    return [
+      {
+        label: s.name,
+        items: [
+          { to: b, label: t('Overview'), icon: Monitor, exact: true },
+          { to: `${b}/network`, label: t('Network'), icon: Network },
+          { to: `${b}/system`, label: t('System and disks'), icon: HardDrive },
+          { to: `${b}/backups`, label: t('Backups'), icon: Archive },
+          { to: `${b}/settings`, label: t('Settings'), icon: Settings },
+        ],
+      },
+    ]
+  }
   const b = `/servers/${s.id}`
+  if (s.site)
+    return [
+      {
+        label: s.name,
+        items: [
+          { to: b, label: t('Overview'), icon: Globe, exact: true },
+          s.can('server.files.read') && { to: `${b}/files`, label: t('Files'), icon: Files },
+          s.can('server.network.read') && { to: `${b}/domains`, label: t('Domains'), icon: Link2 },
+          s.can('server.console.read') && { to: `${b}/log`, label: t('Log'), icon: Terminal },
+          s.can('server.databases.read') && { to: `${b}/databases`, label: t('Databases'), icon: Database },
+          s.can('server.backups.read') && { to: `${b}/backups`, label: t('Backups'), icon: Archive },
+          s.can('server.automations.read') && {
+            to: `${b}/automations`,
+            label: t('Automations'),
+            icon: CalendarClock,
+          },
+          s.can('server.users.read') && { to: `${b}/users`, label: t('People'), icon: Users },
+          s.can('server.activity.read') && { to: `${b}/activity`, label: t('Activity'), icon: Activity },
+          { to: `${b}/settings`, label: t('Settings'), icon: Settings },
+        ].filter((e): e is Entry => !!e),
+      },
+    ]
   const on = (tool: string) => s.minecraft && s.tools[tool] !== false
   const f = (x: (Entry | false)[]) => x.filter((e): e is Entry => !!e)
   return [
@@ -388,13 +464,33 @@ export function useNav() {
   const path = useRouterState({ select: (s) => s.location.pathname })
   const [global, admin, server] = [useGlobalNav(), useAdminNav(), useServerNav()]
   const s = currentServer.use()
-  const on = /^\/servers\/(?!new)/.test(path) && s
+  const on = (s?.vm ? /^\/vms\// : /^\/servers\/(?!new)/).test(path) && s
   return {
-    back: on && s.relation === 'admin' ? { to: '/admin/servers', label: t('Servers') } : null,
+    back:
+      on && s.relation === 'admin'
+        ? s.vm
+          ? { to: '/admin/vms', label: t('Virtual machines') }
+          : s.site
+            ? { to: '/admin/websites', label: t('Websites') }
+            : { to: '/admin/servers', label: t('Servers') }
+        : null,
     title: on ? s.name : null,
     // One entry for the server that was opened last. Its pages are tabs.
     groups: [
-      ...(s ? [{ label: null, items: [{ to: `/servers/${s.id}`, label: s.name, icon: Server }] }] : []),
+      ...(s
+        ? [
+            {
+              label: null,
+              items: [
+                {
+                  to: `/${s.vm ? 'vms' : 'servers'}/${s.id}`,
+                  label: s.name,
+                  icon: s.vm ? Monitor : s.site ? Globe : Server,
+                },
+              ],
+            },
+          ]
+        : []),
       ...global,
       ...admin,
     ],
@@ -422,9 +518,9 @@ function NavLink({ e, path, onPick }: { e: Entry; path: string; onPick?: (() => 
   )
 }
 /** Remembers in this browser whether a part of the sidebar is folded. */
-function useFold(name: string | undefined, start: boolean): [boolean, () => void] {
+function useFold(name: string): [boolean, () => void] {
   const k = `airlink.fold.${name}`
-  const [open, setOpen] = useState(() => (localStorage.getItem(k) ?? (start ? '1' : '0')) === '1')
+  const [open, setOpen] = useState(() => localStorage.getItem(k) === '1')
   return [
     open,
     () => {
@@ -434,10 +530,7 @@ function useFold(name: string | undefined, start: boolean): [boolean, () => void
   ]
 }
 function NavGroup({ g, path, onPick }: { g: Group; path: string; onPick?: (() => void) | undefined }) {
-  const inside = !!g.fold && [...g.items, ...(g.more ?? [])].some((e) => isActive(e, path))
-  const [wanted, flip] = useFold(g.fold, false)
-  const open = !g.fold || wanted || inside
-  const [more, flipMore] = useFold(`${g.fold}.more`, false)
+  const [more, flipMore] = useFold(`${g.fold}.more`)
   const inMore = !!g.more?.some((e) => isActive(e, path))
   const title = 'px-3 pt-5 pb-1.5 text-xs font-semibold tracking-wide text-dim uppercase'
   return (
@@ -447,21 +540,11 @@ function NavGroup({ g, path, onPick }: { g: Group; path: string; onPick?: (() =>
         !g.label && 'pt-3',
       )}
     >
-      {g.fold ? (
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={flip}
-          className={clsx(title, 'flex items-center text-start hover:text-ink')}
-        >
-          <span className="flex-1">{g.label}</span>
-          <ChevronDown aria-hidden className={clsx('size-4 transition-transform', !open && '-rotate-90')} />
-        </button>
-      ) : (
-        g.label && <p className={clsx(title, 'truncate')}>{g.label}</p>
-      )}
-      {open && g.items.map((e) => <NavLink key={e.to} e={e} path={path} onPick={onPick} />)}
-      {open && !!g.more?.length && (
+      {g.label && <p className={clsx(title, 'truncate')}>{g.label}</p>}
+      {g.items.map((e) => (
+        <NavLink key={e.to} e={e} path={path} onPick={onPick} />
+      ))}
+      {!!g.more?.length && (
         <>
           {(more || inMore) && g.more.map((e) => <NavLink key={e.to} e={e} path={path} onPick={onPick} />)}
           {!inMore && (
@@ -493,38 +576,76 @@ export function Brand() {
     </Link>
   )
 }
+const SEEN = 'airlink.deleted.seen'
 function Bell_() {
   const [open, setOpen] = useState(false)
   const go = useNavigate()
-  const q = useApi('/notifications', { query: { limit: 15 } as any })
+  const q = usePages('/notifications', { query: { limit: 6 } as any })
+  const [full, setFull] = useState(false)
   const read = useAction(async (ids?: string[]) => {
     await api.post('/notifications/read', { body: ids ? { ids } : {} })
     await refresh('/notifications')
   })
-  const unread = q.data?.unread ?? 0
+  // Deleted servers stay here until they are gone for good, so they can be brought back.
+  const gone = useApi('/deleted-servers', {}).data ?? []
+  const [seen, setSeen] = useState(() => localStorage.getItem(SEEN) ?? '')
+  const undo = useAction(
+    async (id: string) => {
+      await api.post('/deleted-servers/{id}/restore', { path: { id } })
+      await refresh('/servers', '/deleted-servers')
+    },
+    { done: t('The server is back.') },
+  )
+  const clear = useAction(async () => {
+    const upTo = q.items[0]?.id
+    if (!upTo) return
+    await api.delete('/notifications', { query: { upTo } })
+    await refresh('/notifications')
+  })
+  const unread = q.first?.unread ?? 0
+  const shown = full ? gone : gone.slice(0, 3)
+  const more = q.more || shown.length < gone.length
+  const news = unread + gone.filter((s) => !seen.includes(s.id)).length
+  const show = () => {
+    setOpen(true)
+    const ids = gone.map((s) => s.id).join()
+    localStorage.setItem(SEEN, ids)
+    setSeen(ids)
+  }
   return (
     <>
       <IconButton
         label={
-          unread
-            ? t('{n, plural, one {# new notification} other {# new notifications}}', { n: unread })
+          news
+            ? t('{n, plural, one {# new notification} other {# new notifications}}', { n: news })
             : t('Notifications')
         }
-        onClick={() => setOpen(true)}
+        onClick={show}
         icon={
           <span className="relative">
             <Bell className="size-4" />
-            {unread > 0 && (
-              <span aria-hidden className="absolute -end-1 -top-1 size-2 rounded-full bg-info" />
-            )}
+            {news > 0 && <span aria-hidden className="absolute -end-1 -top-1 size-2 rounded-full bg-info" />}
           </span>
         }
       />
       <Dialog open={open} onClose={() => setOpen(false)} title={t('Notifications')}>
-        {q.data?.items.length ? (
+        {q.items.length || gone.length ? (
           <>
             <ul className="rows -mx-5 border-y">
-              {q.data.items.map((n) => {
+              {shown.map((s) => (
+                <li key={s.id} className="flex items-center gap-3 px-5 py-2.5">
+                  <span className="grid min-w-0 flex-1 gap-0.5">
+                    <span className="truncate font-medium">{t('{name} is deleted', { name: s.name })}</span>
+                    <span className="text-sm text-dim">
+                      {t('You can restore it until {date}.', { date: dateTime(s.purgeAt) })}
+                    </span>
+                  </span>
+                  <Button size="sm" busy={undo.busy} onClick={() => undo.run(s.id)}>
+                    {t('Restore')}
+                  </Button>
+                </li>
+              ))}
+              {q.items.map((n) => {
                 const x = notificationText(n)
                 return (
                   <li key={n.id}>
@@ -550,7 +671,20 @@ function Bell_() {
                 )
               })}
             </ul>
-            <div className="mt-3 flex justify-between gap-2">
+            {more && (
+              <Button
+                variant="ghost"
+                className="mt-2 w-full"
+                busy={q.loadingMore}
+                onClick={() => {
+                  setFull(true)
+                  q.more?.()
+                }}
+              >
+                {t('Load more')}
+              </Button>
+            )}
+            <div className="mt-3 flex flex-wrap gap-2">
               <Link
                 to="/account/notifications"
                 onClick={() => setOpen(false)}
@@ -558,10 +692,16 @@ function Bell_() {
               >
                 {t('Settings')}
               </Link>
+              <span className="flex-1" />
+              {q.items.length > 0 && (
+                <Button busy={clear.busy} onClick={() => clear.run()}>
+                  {t('Clear')}
+                </Button>
+              )}
               {unread > 0 && (
-                <button type="button" className={buttonClass()} onClick={() => read.run()}>
+                <Button busy={read.busy} onClick={() => read.run()}>
                   {t('Mark all as read')}
-                </button>
+                </Button>
               )}
             </div>
           </>
@@ -686,7 +826,7 @@ function Banners() {
   return (
     <div className="grid gap-2 empty:hidden [&:not(:empty)]:mb-4">
       {conn === 'offline' && (
-        <Note kind="warn">{t('No live connection. Values may be old. Your game servers keep running.')}</Note>
+        <Note kind="warn">{t('No live connection. Values may be old. Your servers keep running.')}</Note>
       )}
       {me.impersonator && (
         <Note
@@ -766,7 +906,7 @@ function useShortcuts() {
       } else if (e.key === 'g') g = Date.now()
       else if (Date.now() - g < 1200) {
         const s = currentServer.get()
-        const base = s && place.pathname.startsWith('/servers/') ? `/servers/${s.id}` : null
+        const base = s && !s.vm && place.pathname.startsWith('/servers/') ? `/servers/${s.id}` : null
         const to = {
           s: '/',
           a: '/admin',

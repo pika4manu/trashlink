@@ -2,8 +2,24 @@
 
 This project follows [semantic versioning](https://semver.org). The newest release is on top.
 
+## [Unreleased]
+
 ## [1.0.0-beta.4]
 
+- **Websites:** static pages, React and similar, PHP, WordPress, Node.js and Python, recognized by their files. They come from an upload or from Git
+- **Domains for websites:** subdomains or own domains with HTTPS that renews by itself. Connected domains also work without Cloudflare, with one wildcard record
+- **Separate places:** servers, websites and virtual machines each have an own section on the dashboard and in the administration. Only administrators create them, and Radar scans websites too
+- **Search:** finds single settings, also by other words, with typing mistakes and in English or German, and points them out on the page. Inside a server, website or machine, its own pages come first
+- **Names:** "game servers" are now just "servers", because they run bots and other programs as well
+- **Virtual machines (experimental):** a node can run KVM machines next to servers. You turn it on for each node in the panel, and the daemon installs QEMU if the node fits
+- **Machines:** cloud-init, ISOs, a console and a screen in the browser, several disks, backups while they run, a firewall and limits for owners
+- **Dashboard:** machines appear next to the servers and look the same. Only administrators create them, under **Administration → Virtual machines**
+- **Deleted servers:** restore them from the bell instead of boxes on the dashboard
+- **Notifications:** the bell shows the newest ones, with buttons to load more, mark all as read and clear the list
+- **Addresses for machines:** IPv4 and IPv6, routed, in the network of the node, private with open ports, or through WireGuard from another server
+- **Names for machines:** every machine can get one, such as `ssh-01.node-01.example.com`, if you like only for SSH
+- **Clusters:** nodes exchange images, disks and backups over an own address, and machines move between them
+- **Overallocation:** how much more processor, memory and disk a node may give out
 - **Updates from source:** `airlink update --channel source` builds the newest code on your machine in seconds
 - **Free hosting:** a plugin in the store. Everyone gets free servers with a fixed size, with a start page, a queue, a countdown when nobody plays, own texts and pages, categories, names and pictures for eggs, and a search for miners and foreign programs
 - **Queue by resources:** you choose how much memory of each node free servers may use, the rest waits. Other servers can wait too, if you turn it on
@@ -21,17 +37,19 @@ This project follows [semantic versioning](https://semver.org). The newest relea
 - **Editor:** every file has a window of its own, so several can be open at once
 - **Console:** pausing keeps the output, a wide search field with all its buttons, the filter as a menu, a clearer history
 - **Dialogs:** new tickets, invitations, repositories and all others are popups in the middle
-- **Look:** administration is folded at first, Git is part of the settings, icons in every menu, a calendar for dates, no gaps between cards
+- **Look:** the admin section shows what is needed often and the rest with one click, Git is part of the settings, icons in every menu, a calendar for dates, no gaps between cards
 - **Colors in the editor:** config files show `&c`, `§c`, hex colors and MiniMessage as in the game, gradients included
 - **Plugins:** files added by hand show their logo, and the list opens faster
 - **Sidebar:** the server you opened last stays in the sidebar on every page
 - **Support:** people who answer tickets see all tickets there
 - **Overview for administrators:** links to the Discord server, the documentation, the source code and Ko-fi
 - **Files:** on Windows, the first file asks whether files should open in the editor of the PC
+- **Fixed:** changing a location through the API without a change failed
 - **Fixed:** changing one limit through the API reset the others that were not sent
 - **Fixed:** requests of plugins to the panel failed, a stop while a game was still starting was lost
 - **Fixed:** heads of Bedrock players, gaps in the game settings, names that broke in server cards
 - **Fixed:** showing tasks no longer moves the page, files need no empty space below a short list
+- **Built on your server:** a release only names the signed code, and your machine builds the panel and the daemon itself. That needs 6 GB of free disk space and about 2 GB of free memory. Docker Compose builds its images as well
 
 ## [1.0.0-beta.3]
 

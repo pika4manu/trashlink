@@ -22,6 +22,8 @@ const names: Record<string, string> = {
   'server.install': msg('Install server'),
   'git.run': msg('Run Git'),
   'git.deploy': msg('Deploy from Git'),
+  'site.publish': msg('Publish website'),
+  'site.build': msg('Build website'),
   'transfer.send': msg('Send files'),
   'transfer.receive': msg('Receive files'),
   'server.transfer': msg('Move server'),
@@ -48,8 +50,23 @@ const names: Record<string, string> = {
   'database.export': msg('Export database'),
   'database.import': msg('Import database'),
   'automation.run': msg('Automation'),
+  'vm.create': msg('Create virtual machine'),
+  'vm.delete': msg('Delete virtual machine'),
+  'vm.move': msg('Move virtual machine'),
+  'vm.restore': msg('Restore virtual machine'),
+  'vm.backup': msg('Back up virtual machine'),
+  'vm.disk': msg('Change disk'),
+  'vm.iso': msg('Insert ISO'),
+  'vm.image': msg('Load image'),
+  'vm.setup': msg('Set up virtualization'),
+  'vm.task': msg('Virtual machine'),
 }
 const phases: Record<string, string> = {
+  building: msg('Building'),
+  checking: msg('Checking'),
+  formatting: msg('Formatting'),
+  image: msg('Getting the image'),
+  snapshot: msg('Copying while it runs'),
   backup: msg('Saving'),
   backups: msg('Backups'),
   configuring: msg('Configuring'),
@@ -185,7 +202,8 @@ const tray = store<{ open: boolean; id: string | null }>({ open: false, id: null
 /** Opens the task manager and unfolds this task there. */
 export const showJob = (id: string) => tray.set({ open: true, id })
 /** Steps of a larger task. The larger one shows the progress. */
-const step = (j: Pick<Job, 'type' | 'label'>) => j.type === 'files.fetchMany' && !j.label
+const step = (j: Pick<Job, 'type' | 'label'>) =>
+  j.type === 'site.build' || (j.type === 'files.fetchMany' && !j.label)
 
 function Row({ j: listed, open, onFlip }: { j: Job; open: boolean; onFlip: () => void }) {
   const j = useJob(open ? listed.id : null) ?? listed

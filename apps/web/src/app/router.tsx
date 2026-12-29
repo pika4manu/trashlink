@@ -93,6 +93,8 @@ const people: Mod = () => import('../pages/admin/people.tsx')
 const ops: Mod = () => import('../pages/admin/operations.tsx')
 const sys: Mod = () => import('../pages/admin/system.tsx')
 const hosting: Mod = () => import('../pages/admin/hosting.tsx')
+const vm: Mod = () => import('../pages/vm.tsx')
+const virt: Mod = () => import('../pages/admin/virtualization.tsx')
 const ext: Mod = () => import('../pages/admin/extensions.tsx')
 
 const server = page(priv, '/servers/$server', () => import('../pages/server/layout.tsx'), 'ServerLayout')
@@ -115,7 +117,9 @@ const tree = root.addChildren([
     page(priv, '/', () => import('../pages/dashboard.tsx')),
     page(priv, '/servers/new', () => import('../pages/create-server.tsx'), 'NewServer'),
     server.addChildren([
-      page(server, '/', () => import('../pages/server/console.tsx')),
+      page(server, '/', () => import('../pages/server/site.tsx')),
+      page(server, '/log', () => import('../pages/server/console.tsx')),
+      page(server, '/domains', () => import('../pages/server/site.tsx'), 'Domains'),
       page(server, '/files', () => import('../pages/server/files.tsx')),
       page(server, '/backups', () => import('../pages/server/backups.tsx')),
       page(server, '/databases', () => import('../pages/server/databases.tsx')),
@@ -149,6 +153,11 @@ const tree = root.addChildren([
     page(priv, '/tickets', support, 'Tickets'),
     page(priv, '/tickets/$ticket', support, 'TicketPage'),
     page(priv, '/x/$plugin/$page', manage, 'PluginView'),
+    page(priv, '/vms/$vm', vm, 'Overview'),
+    page(priv, '/vms/$vm/network', vm, 'NetworkPage'),
+    page(priv, '/vms/$vm/system', vm, 'SystemPage'),
+    page(priv, '/vms/$vm/backups', vm, 'BackupsPage'),
+    page(priv, '/vms/$vm/settings', vm, 'SettingsPage'),
     admin.addChildren([
       page(admin, '/', () => import('../pages/admin/overview.tsx')),
       page(admin, '/analytics', () => import('../pages/admin/overview.tsx'), 'Analytics'),
@@ -158,7 +167,11 @@ const tree = root.addChildren([
       page(admin, '/audit', ops, 'Audit'),
       page(admin, '/webhooks', () => import('./webhooks.tsx'), 'Webhooks'),
       page(admin, '/announcements', ops, 'Announcements'),
+      page(admin, '/vms', () => import('../pages/vms.tsx'), 'Vms'),
+      page(admin, '/vms/new', () => import('../pages/vms.tsx'), 'NewVm'),
       page(admin, '/servers', hosting, 'Servers'),
+      page(admin, '/websites', hosting, 'Websites'),
+      page(admin, '/websites/new', () => import('../pages/create-site.tsx'), 'NewSite'),
       page(admin, '/servers/new', () => import('../pages/create-server.tsx'), 'AdminNewServer'),
       page(admin, '/nodes', () => import('../pages/admin/nodes.tsx'), 'Nodes'),
       page(admin, '/nodes/$node', () => import('../pages/admin/nodes.tsx'), 'NodePage'),
@@ -169,6 +182,11 @@ const tree = root.addChildren([
       page(admin, '/database-hosts', infra, 'DatabaseHosts'),
       page(admin, '/domains', infra, 'Domains'),
       page(admin, '/mounts', infra, 'Mounts'),
+      page(admin, '/virtualization', virt, 'VirtualNodes'),
+      page(admin, '/virtualization/storage', virt, 'Storage'),
+      page(admin, '/virtualization/networks', virt, 'Networks'),
+      page(admin, '/virtualization/images', virt, 'VmImages'),
+      page(admin, '/virtualization/clusters', virt, 'Clusters'),
       page(admin, '/users', people, 'Users'),
       page(admin, '/users/$user', people, 'UserPage'),
       page(admin, '/roles', people, 'Roles'),

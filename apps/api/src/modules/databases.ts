@@ -231,6 +231,21 @@ export async function createDatabase(
   return { id }
 }
 
+/** The login of the first MySQL database of a server. */
+export async function databaseLogin(serverId: string) {
+  const l = await db
+    .selectFrom('databases as d')
+    .innerJoin('database_hosts as h', 'h.id', 'd.host_id')
+    .select('d.id')
+    .where('d.server_id', '=', serverId)
+    .where('h.engine', '=', 'mysql')
+    .orderBy('d.id')
+    .executeTakeFirst()
+  if (!l) return null
+  const d = await load(serverId, l.id)
+  return { host: d.host, port: d.port, name: d.name, username: d.username, password: secret(d) }
+}
+
 const allowed = z
   .string()
   .regex(/^[\w.%:/-]{1,60}$/)

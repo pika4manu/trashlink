@@ -189,7 +189,7 @@ pub async fn bandwidth(bridge: &str, bits: u64) -> Result<(), String> {
     .map(drop)
 }
 
-/// The first 10.x.0.0/16 that this machine has no route into, so game servers never collide with a VPN or other Docker networks.
+/// The first 10.x.0.0/16 that this machine has no route into, so servers never collide with a VPN or other Docker networks.
 pub fn free_subnet(routes: &str) -> Option<String> {
     let n = |s: &str| u32::from_str_radix(s, 16).ok().map(u32::from_be);
     let used: Vec<(u32, u32)> = routes

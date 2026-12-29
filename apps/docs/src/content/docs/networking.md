@@ -12,6 +12,8 @@ Each server has one main port. On its page **Network** people can add more, up t
 
 Connect a domain at Cloudflare under **Administration → Domains**. People can then choose names such as `survival.example.com` for their server. Airlink creates the DNS records, for Minecraft also the one that lets players leave out the port.
 
+A domain at another provider works for [websites](/trashlink/websites/) with one wildcard record.
+
 The API token needs only the permission _Zone, DNS, Edit_ for that domain.
 
 ## Websites of servers
@@ -38,7 +40,7 @@ allow_networks = ["192.168.1.0/24"]
 allow_host_ports = [3306]
 ```
 
-With Docker 28 or older, published ports of your own containers on the node, for example a database in Docker, also need an entry in `allow_host_ports`. Ports of game servers never do.
+With Docker 28 or older, published ports of your own containers on the node, for example a database in Docker, also need an entry in `allow_host_ports`. Ports of servers never do.
 
 The rules are in an nftables table called `airlink`. Airlink does not touch your own rules. If two daemons run on one machine, only the first manages the firewall, and the other shows a warning.
 

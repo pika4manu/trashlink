@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file airlink/node/v1/node.proto.
  */
 export const file_airlink_node_v1_node: GenFile = /*@__PURE__*/
-  fileDesc("ChphaXJsaW5rL25vZGUvdjEvbm9kZS5wcm90bxIPYWlybGluay5ub2RlLnYxIuoLCghFbnZlbG9wZRIKCgJpZBgBIAEoBBIQCghyZXBseV90bxgCIAEoBBIvCgljaGFsbGVuZ2UYCiABKAsyGi5haXJsaW5rLm5vZGUudjEuQ2hhbGxlbmdlSAASJwoFaGVsbG8YCyABKAsyFi5haXJsaW5rLm5vZGUudjEuSGVsbG9IABIrCgd3ZWxjb21lGAwgASgLMhguYWlybGluay5ub2RlLnYxLldlbGNvbWVIABIpCgZyZWplY3QYDSABKAsyFy5haXJsaW5rLm5vZGUudjEuUmVqZWN0SAASMAoKc3luY19zdGF0ZRgUIAEoCzIaLmFpcmxpbmsubm9kZS52MS5TeW5jU3RhdGVIABI0CgxhcHBseV9zZXJ2ZXIYFSABKAsyHC5haXJsaW5rLm5vZGUudjEuQXBwbHlTZXJ2ZXJIABI2Cg1yZW1vdmVfc2VydmVyGBYgASgLMh0uYWlybGluay5ub2RlLnYxLlJlbW92ZVNlcnZlckgAEicKBXBvd2VyGBcgASgLMhYuYWlybGluay5ub2RlLnYxLlBvd2VySAASNAoMc2VuZF9jb21tYW5kGBggASgLMhwuYWlybGluay5ub2RlLnYxLlNlbmRDb21tYW5kSAASLgoJc3RhcnRfam9iGBkgASgLMhkuYWlybGluay5ub2RlLnYxLlN0YXJ0Sm9iSAASMAoKY2FuY2VsX2pvYhgaIAEoCzIaLmFpcmxpbmsubm9kZS52MS5DYW5jZWxKb2JIABIyCgtvcGVuX3R1bm5lbBgbIAEoCzIbLmFpcmxpbmsubm9kZS52MS5PcGVuVHVubmVsSAASOgoPcmV2b2tlX3Nlc3Npb25zGBwgASgLMh8uYWlybGluay5ub2RlLnYxLlJldm9rZVNlc3Npb25zSAASLQoIZGlhZ25vc2UYHSABKAsyGS5haXJsaW5rLm5vZGUudjEuRGlhZ25vc2VIABIyCgtjaGVja19wYXRocxgeIAEoCzIbLmFpcmxpbmsubm9kZS52MS5DaGVja1BhdGhzSAASMgoLcmVhZF9jb25maWcYHyABKAsyGy5haXJsaW5rLm5vZGUudjEuUmVhZENvbmZpZ0gAEjYKDXVwZGF0ZV9kYWVtb24YICABKAsyHS5haXJsaW5rLm5vZGUudjEuVXBkYXRlRGFlbW9uSAASNAoMc3RhdGVfcmVwb3J0GCggASgLMhwuYWlybGluay5ub2RlLnYxLlN0YXRlUmVwb3J0SAASNAoMc2VydmVyX2V2ZW50GCkgASgLMhwuYWlybGluay5ub2RlLnYxLlNlcnZlckV2ZW50SAASMAoKam9iX3VwZGF0ZRgqIAEoCzIaLmFpcmxpbmsubm9kZS52MS5Kb2JVcGRhdGVIABIwCgdtZXRyaWNzGCsgASgLMh0uYWlybGluay5ub2RlLnYxLk1ldHJpY3NCYXRjaEgAEi4KCXNmdHBfYXV0aBgsIAEoCzIZLmFpcmxpbmsubm9kZS52MS5TZnRwQXV0aEgAEjsKEHNmdHBfYXV0aF9yZXN1bHQYLSABKAsyHy5haXJsaW5rLm5vZGUudjEuU2Z0cEF1dGhSZXN1bHRIABIyCgthdWRpdF9ldmVudBguIAEoCzIbLmFpcmxpbmsubm9kZS52MS5BdWRpdEV2ZW50SAASNAoMYmxvYl9yZXF1ZXN0GC8gASgLMhwuYWlybGluay5ub2RlLnYxLkJsb2JSZXF1ZXN0SAASMgoLYmxvYl9yZXN1bHQYMCABKAsyGy5haXJsaW5rLm5vZGUudjEuQmxvYlJlc3VsdEgAEi4KCW5vZGVfaW5mbxgxIAEoCzIZLmFpcmxpbmsubm9kZS52MS5Ob2RlSW5mb0gAEjYKDWNvbnNvbGVfbWF0Y2gYMiABKAsyHS5haXJsaW5rLm5vZGUudjEuQ29uc29sZU1hdGNoSAASIwoDYWNrGDwgASgLMhQuYWlybGluay5ub2RlLnYxLkFja0gAQgYKBGJvZHkiKAoIUHJvdG9jb2wSDQoFbWFqb3IYASABKA0SDQoFbWlub3IYAiABKA0iRgoJQ2hhbGxlbmdlEg0KBW5vbmNlGAEgASgMEhAKCHBhbmVsX2lkGAIgASgJEhgKEHN1cHBvcnRlZF9tYWpvcnMYAyADKA0irwEKBUhlbGxvEg8KB25vZGVfaWQYASABKAkSKwoIcHJvdG9jb2wYAiABKAsyGS5haXJsaW5rLm5vZGUudjEuUHJvdG9jb2wSFgoOZGFlbW9uX3ZlcnNpb24YAyABKAkSFAoMY2FwYWJpbGl0aWVzGAQgAygJEhEKCXNpZ25hdHVyZRgFIAEoDBInCgRpbmZvGAYgASgLMhkuYWlybGluay5ub2RlLnYxLk5vZGVJbmZvImwKB1dlbGNvbWUSGAoQdG9rZW5fcHVibGljX2tleRgBIAEoCRIWCg5zZXJ2ZXJfdGltZV9tcxgCIAEoAxIvCghzZXR0aW5ncxgDIAEoCzIdLmFpcmxpbmsubm9kZS52MS5Ob2RlU2V0dGluZ3MiJwoGUmVqZWN0EgwKBGNvZGUYASABKAkSDwoHbWVzc2FnZRgCIAEoCSJaCgxOb2RlU2V0dGluZ3MSFAoMbWF4X3Nlc3Npb25zGAEgASgNEh0KFXRyYXNoX3JldGVudGlvbl9ob3VycxgCIAEoDRIVCg1maWxlX3ZlcnNpb25zGAMgASgNIt8CCghOb2RlSW5mbxIKCgJvcxgBIAEoCRIOCgZrZXJuZWwYAiABKAkSDAoEYXJjaBgDIAEoCRITCgtjcHVfdGhyZWFkcxgEIAEoDRIUCgxtZW1vcnlfdG90YWwYBSABKAQSEwoLbWVtb3J5X3VzZWQYBiABKAQSEgoKZGlza190b3RhbBgHIAEoBBIRCglkaXNrX3VzZWQYCCABKAQSDQoFbG9hZDEYCSABKAESDwoHcnVudGltZRgKIAEoCRIXCg9ydW50aW1lX3ZlcnNpb24YCyABKAkSDgoGY2dyb3VwGAwgASgJEhIKCnF1b3RhX21vZGUYDSABKAkSEwoLZGlyZWN0X3BvcnQYDiABKA0SEQoJc2Z0cF9wb3J0GA8gASgNEhYKDnVwdGltZV9zZWNvbmRzGBAgASgEEhAKCHdhcm5pbmdzGBEgAygJEhMKC2NwdV9wZXJjZW50GBIgASgBIrwBCgZMaW1pdHMSFAoMbWVtb3J5X2J5dGVzGAEgASgEEhIKCnN3YXBfYnl0ZXMYAiABKAMSEwoLY3B1X3BlcmNlbnQYAyABKA0SEgoKZGlza19ieXRlcxgEIAEoBBIRCglpb193ZWlnaHQYBSABKA0SDAoEcGlkcxgGIAEoDRITCgtuZXR3b3JrX2JwcxgHIAEoBBIOCgZjcHVzZXQYCCABKAkSGQoRb29tX2tpbGxfZGlzYWJsZWQYCSABKAgiQwoEUG9ydBIKCgJpcBgBIAEoCRIMCgRwb3J0GAIgASgNEhAKCHByb3RvY29sGAMgASgJEg8KB3ByaW1hcnkYBCABKAgiOgoFTW91bnQSDgoGc291cmNlGAEgASgJEg4KBnRhcmdldBgCIAEoCRIRCglyZWFkX29ubHkYAyABKAgiTAoMRmlyZXdhbGxSdWxlEg4KBmFjdGlvbhgBIAEoCRIMCgRjaWRyGAIgASgJEgwKBHBvcnQYAyABKA0SEAoIcHJvdG9jb2wYBCABKAkiVgoKQ29uZmlnRmlsZRIMCgRwYXRoGAEgASgJEg4KBnBhcnNlchgCIAEoCRIqCgVlZGl0cxgDIAMoCzIbLmFpcmxpbmsubm9kZS52MS5Db25maWdFZGl0Ik8KCkNvbmZpZ0VkaXQSDQoFbWF0Y2gYASABKAkSEgoKdmFsdWVfanNvbhgCIAEoCRIPCgdvbmx5X2lmGAMgASgJEg0KBXJlZ2V4GAQgASgIIuMFCgpTZXJ2ZXJTcGVjEgoKAmlkGAEgASgJEhIKCmdlbmVyYXRpb24YAiABKAQSDQoFaW1hZ2UYAyABKAkSDwoHc3RhcnR1cBgEIAEoCRIxCgNlbnYYBSADKAsyJC5haXJsaW5rLm5vZGUudjEuU2VydmVyU3BlYy5FbnZFbnRyeRInCgZsaW1pdHMYBiABKAsyFy5haXJsaW5rLm5vZGUudjEuTGltaXRzEiQKBXBvcnRzGAcgAygLMhUuYWlybGluay5ub2RlLnYxLlBvcnQSJgoGbW91bnRzGAggAygLMhYuYWlybGluay5ub2RlLnYxLk1vdW50EhQKDHN0b3BfY29tbWFuZBgJIAEoCRITCgtzdG9wX3NpZ25hbBgKIAEoCRIVCg1kb25lX3BhdHRlcm5zGAsgAygJEjEKDGNvbmZpZ19maWxlcxgMIAMoCzIbLmFpcmxpbmsubm9kZS52MS5Db25maWdGaWxlEhUKDWZpbGVfZGVueWxpc3QYDSADKAkSEQoJc3VzcGVuZGVkGA4gASgIEi8KCGZpcmV3YWxsGA8gAygLMh0uYWlybGluay5ub2RlLnYxLkZpcmV3YWxsUnVsZRISCgpzdHJpcF9hbnNpGBAgASgIEisKBWNyYXNoGBEgASgLMhwuYWlybGluay5ub2RlLnYxLkNyYXNoUG9saWN5EhgKEGNvbnNvbGVfcGF0dGVybnMYEiADKAkSFAoMcGxheWVyX3F1ZXJ5GBMgASgJEhgKEHNsZWVwX3doZW5fZW1wdHkYFCABKAgSGwoTc2xlZXBfYWZ0ZXJfbWludXRlcxgVIAEoDRIyCgxiYWNrdXBfaG9va3MYFiABKAsyHC5haXJsaW5rLm5vZGUudjEuQmFja3VwSG9va3MSEwoLc2Nhbl9wb2xpY3kYFyABKAkaKgoIRW52RW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJpCgtDcmFzaFBvbGljeRIPCgdyZXN0YXJ0GAEgASgIEhQKDG1heF9yZXN0YXJ0cxgCIAEoDRIWCg53aW5kb3dfc2Vjb25kcxgDIAEoDRIbChNjbGVhbl9leGl0X2lzX2NyYXNoGAQgASgIIj4KC0JhY2t1cEhvb2tzEg4KBmJlZm9yZRgBIAMoCRIQCgh3YWl0X2ZvchgCIAEoCRINCgVhZnRlchgDIAMoCSJKCglTeW5jU3RhdGUSLAoHc2VydmVycxgBIAMoCzIbLmFpcmxpbmsubm9kZS52MS5TZXJ2ZXJTcGVjEg8KB3JlbW92ZWQYAiADKAkiOAoLQXBwbHlTZXJ2ZXISKQoEc3BlYxgBIAEoCzIbLmFpcmxpbmsubm9kZS52MS5TZXJ2ZXJTcGVjIjcKDFJlbW92ZVNlcnZlchIRCglzZXJ2ZXJfaWQYASABKAkSFAoMZGVsZXRlX2ZpbGVzGAIgASgIIioKBVBvd2VyEhEKCXNlcnZlcl9pZBgBIAEoCRIOCgZhY3Rpb24YAiABKAkiPwoLU2VuZENvbW1hbmQSEQoJc2VydmVyX2lkGAEgASgJEg8KB2NvbW1hbmQYAiABKAkSDAoEaGlkZRgDIAEoCSIbCglDYW5jZWxKb2ISDgoGam9iX2lkGAEgASgJIjQKDlJldm9rZVNlc3Npb25zEg8KB3VzZXJfaWQYASABKAkSEQoJc2VydmVyX2lkGAIgASgJIgoKCERpYWdub3NlIi8KCk9wZW5UdW5uZWwSEQoJdHVubmVsX2lkGAEgASgJEg4KBnNlY3JldBgCIAEoCSLpBgoIU3RhcnRKb2ISDgoGam9iX2lkGAEgASgJEhEKCXNlcnZlcl9pZBgCIAEoCRIPCgdhdHRlbXB0GAMgASgNEi4KB2luc3RhbGwYCiABKAsyGy5haXJsaW5rLm5vZGUudjEuSW5zdGFsbEpvYkgAEiwKBmJhY2t1cBgLIAEoCzIaLmFpcmxpbmsubm9kZS52MS5CYWNrdXBKb2JIABIuCgdyZXN0b3JlGAwgASgLMhsuYWlybGluay5ub2RlLnYxLlJlc3RvcmVKb2JIABI5Cg10cmFuc2Zlcl9zZW5kGA0gASgLMiAuYWlybGluay5ub2RlLnYxLlRyYW5zZmVyU2VuZEpvYkgAEj8KEHRyYW5zZmVyX3JlY2VpdmUYDiABKAsyIy5haXJsaW5rLm5vZGUudjEuVHJhbnNmZXJSZWNlaXZlSm9iSAASLgoHYXJjaGl2ZRgPIAEoCzIbLmFpcmxpbmsubm9kZS52MS5BcmNoaXZlSm9iSAASLgoHZXh0cmFjdBgQIAEoCzIbLmFpcmxpbmsubm9kZS52MS5FeHRyYWN0Sm9iSAASKgoFZmV0Y2gYESABKAsyGS5haXJsaW5rLm5vZGUudjEuRmV0Y2hKb2JIABIoCgRzY2FuGBIgASgLMhguYWlybGluay5ub2RlLnYxLlNjYW5Kb2JIABI3CgxkZWxldGVfZmlsZXMYEyABKAsyHy5haXJsaW5rLm5vZGUudjEuRGVsZXRlRmlsZXNKb2JIABIoCgRjb3B5GBQgASgLMhguYWlybGluay5ub2RlLnYxLkNvcHlKb2JIABIzCgpnaXRfZGVwbG95GBUgASgLMh0uYWlybGluay5ub2RlLnYxLkdpdERlcGxveUpvYkgAEjkKDWZvcmdldF9iYWNrdXAYFiABKAsyIC5haXJsaW5rLm5vZGUudjEuRm9yZ2V0QmFja3VwSm9iSAASLAoGc2NyaXB0GBcgASgLMhouYWlybGluay5ub2RlLnYxLlNjcmlwdEpvYkgAEjMKCmZldGNoX21hbnkYGCABKAsyHS5haXJsaW5rLm5vZGUudjEuRmV0Y2hNYW55Sm9iSAASLAoGaW1wb3J0GBkgASgLMhouYWlybGluay5ub2RlLnYxLkltcG9ydEpvYkgAQgUKA2pvYiLBAQoKSW5zdGFsbEpvYhINCgVpbWFnZRgBIAEoCRISCgplbnRyeXBvaW50GAIgASgJEg4KBnNjcmlwdBgDIAEoCRIxCgNlbnYYBCADKAsyJC5haXJsaW5rLm5vZGUudjEuSW5zdGFsbEpvYi5FbnZFbnRyeRIMCgR3aXBlGAUgASgIEhMKC3N0YXJ0X2FmdGVyGAYgASgIGioKCEVudkVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiPQoKQmFja3VwUmVwbxIPCgdyZXBvX2lkGAEgASgJEgwKBGtpbmQYAiABKAkSEAoIcGFzc3dvcmQYAyABKAkibQoJQmFja3VwSm9iEhEKCWJhY2t1cF9pZBgBIAEoCRIpCgRyZXBvGAIgASgLMhsuYWlybGluay5ub2RlLnYxLkJhY2t1cFJlcG8SDgoGaWdub3JlGAMgAygJEhIKCmNvbnNpc3RlbnQYBCABKAgiaQoKUmVzdG9yZUpvYhITCgtzbmFwc2hvdF9pZBgBIAEoCRIpCgRyZXBvGAIgASgLMhsuYWlybGluay5ub2RlLnYxLkJhY2t1cFJlcG8SDQoFcGF0aHMYAyADKAkSDAoEd2lwZRgEIAEoCCJRCg9Gb3JnZXRCYWNrdXBKb2ISEwoLc25hcHNob3RfaWQYASABKAkSKQoEcmVwbxgCIAEoCzIbLmFpcmxpbmsubm9kZS52MS5CYWNrdXBSZXBvIqcBCglTY3JpcHRKb2ISDQoFaW1hZ2UYASABKAkSDgoGc2NyaXB0GAIgASgJEjAKA2VudhgDIAMoCzIjLmFpcmxpbmsubm9kZS52MS5TY3JpcHRKb2IuRW52RW50cnkSDgoGb3V0cHV0GAQgASgJEg0KBXNoZWxsGAUgASgJGioKCEVudkVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiEQoPVHJhbnNmZXJTZW5kSm9iIkYKElRyYW5zZmVyUmVjZWl2ZUpvYhISCgpzb3VyY2VfdXJsGAEgASgJEg0KBXRva2VuGAIgASgJEg0KBWNsb25lGAMgASgIIkkKCkFyY2hpdmVKb2ISDAoEcm9vdBgBIAEoCRINCgVwYXRocxgCIAMoCRIOCgZ0YXJnZXQYAyABKAkSDgoGZm9ybWF0GAQgASgJIioKCkV4dHJhY3RKb2ISDAoEcGF0aBgBIAEoCRIOCgZ0YXJnZXQYAiABKAkiXQoIRmV0Y2hKb2ISCwoDdXJsGAEgASgJEg4KBnRhcmdldBgCIAEoCRIQCghjaGVja3N1bRgDIAEoCRIPCgdleHRyYWN0GAQgASgIEhEKCW1heF9ieXRlcxgFIAEoBCKIAQoMRmV0Y2hNYW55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");
+  fileDesc("ChphaXJsaW5rL25vZGUvdjEvbm9kZS5wcm90bxIPYWlybGluay5ub2RlLnYxIvwNCghFbnZlbG9wZRIKCgJpZBgBIAEoBBIQCghyZXBseV90bxgCIAEoBBIvCgljaGFsbGVuZ2UYCiABKAsyGi5haXJsaW5rLm5vZGUudjEuQ2hhbGxlbmdlSAASJwoFaGVsbG8YCyABKAsyFi5haXJsaW5rLm5vZGUudjEuSGVsbG9IABIrCgd3ZWxjb21lGAwgASgLMhguYWlybGluay5ub2RlLnYxLldlbGNvbWVIABIpCgZyZWplY3QYDSABKAsyFy5haXJsaW5rLm5vZGUudjEuUmVqZWN0SAASMAoKc3luY19zdGF0ZRgUIAEoCzIaLmFpcmxpbmsubm9kZS52MS5TeW5jU3RhdGVIABI0CgxhcHBseV9zZXJ2ZXIYFSABKAsyHC5haXJsaW5rLm5vZGUudjEuQXBwbHlTZXJ2ZXJIABI2Cg1yZW1vdmVfc2VydmVyGBYgASgLMh0uYWlybGluay5ub2RlLnYxLlJlbW92ZVNlcnZlckgAEicKBXBvd2VyGBcgASgLMhYuYWlybGluay5ub2RlLnYxLlBvd2VySAASNAoMc2VuZF9jb21tYW5kGBggASgLMhwuYWlybGluay5ub2RlLnYxLlNlbmRDb21tYW5kSAASLgoJc3RhcnRfam9iGBkgASgLMhkuYWlybGluay5ub2RlLnYxLlN0YXJ0Sm9iSAASMAoKY2FuY2VsX2pvYhgaIAEoCzIaLmFpcmxpbmsubm9kZS52MS5DYW5jZWxKb2JIABIyCgtvcGVuX3R1bm5lbBgbIAEoCzIbLmFpcmxpbmsubm9kZS52MS5PcGVuVHVubmVsSAASOgoPcmV2b2tlX3Nlc3Npb25zGBwgASgLMh8uYWlybGluay5ub2RlLnYxLlJldm9rZVNlc3Npb25zSAASLQoIZGlhZ25vc2UYHSABKAsyGS5haXJsaW5rLm5vZGUudjEuRGlhZ25vc2VIABIyCgtjaGVja19wYXRocxgeIAEoCzIbLmFpcmxpbmsubm9kZS52MS5DaGVja1BhdGhzSAASMgoLcmVhZF9jb25maWcYHyABKAsyGy5haXJsaW5rLm5vZGUudjEuUmVhZENvbmZpZ0gAEjYKDXVwZGF0ZV9kYWVtb24YICABKAsyHS5haXJsaW5rLm5vZGUudjEuVXBkYXRlRGFlbW9uSAASLAoIc3luY192bXMYISABKAsyGC5haXJsaW5rLm5vZGUudjEuU3luY1Ztc0gAEiwKCHZtX3Bvd2VyGCIgASgLMhguYWlybGluay5ub2RlLnYxLlZtUG93ZXJIABIsCgh2bV9jaGVjaxgjIAEoCzIYLmFpcmxpbmsubm9kZS52MS5WbUNoZWNrSAASLAoIdm1fcmVhY2gYJCABKAsyGC5haXJsaW5rLm5vZGUudjEuVm1SZWFjaEgAEigKBnZtX2xvZxglIAEoCzIWLmFpcmxpbmsubm9kZS52MS5WbUxvZ0gAEjQKDHN0YXRlX3JlcG9ydBgoIAEoCzIcLmFpcmxpbmsubm9kZS52MS5TdGF0ZVJlcG9ydEgAEjQKDHNlcnZlcl9ldmVudBgpIAEoCzIcLmFpcmxpbmsubm9kZS52MS5TZXJ2ZXJFdmVudEgAEjAKCmpvYl91cGRhdGUYKiABKAsyGi5haXJsaW5rLm5vZGUudjEuSm9iVXBkYXRlSAASMAoHbWV0cmljcxgrIAEoCzIdLmFpcmxpbmsubm9kZS52MS5NZXRyaWNzQmF0Y2hIABIuCglzZnRwX2F1dGgYLCABKAsyGS5haXJsaW5rLm5vZGUudjEuU2Z0cEF1dGhIABI7ChBzZnRwX2F1dGhfcmVzdWx0GC0gASgLMh8uYWlybGluay5ub2RlLnYxLlNmdHBBdXRoUmVzdWx0SAASMgoLYXVkaXRfZXZlbnQYLiABKAsyGy5haXJsaW5rLm5vZGUudjEuQXVkaXRFdmVudEgAEjQKDGJsb2JfcmVxdWVzdBgvIAEoCzIcLmFpcmxpbmsubm9kZS52MS5CbG9iUmVxdWVzdEgAEjIKC2Jsb2JfcmVzdWx0GDAgASgLMhsuYWlybGluay5ub2RlLnYxLkJsb2JSZXN1bHRIABIuCglub2RlX2luZm8YMSABKAsyGS5haXJsaW5rLm5vZGUudjEuTm9kZUluZm9IABI2Cg1jb25zb2xlX21hdGNoGDIgASgLMh0uYWlybGluay5ub2RlLnYxLkNvbnNvbGVNYXRjaEgAEi4KCXZtX3JlcG9ydBgzIAEoCzIZLmFpcmxpbmsubm9kZS52MS5WbVJlcG9ydEgAEiMKA2Fjaxg8IAEoCzIULmFpcmxpbmsubm9kZS52MS5BY2tIAEIGCgRib2R5IigKCFByb3RvY29sEg0KBW1ham9yGAEgASgNEg0KBW1pbm9yGAIgASgNIkYKCUNoYWxsZW5nZRINCgVub25jZRgBIAEoDBIQCghwYW5lbF9pZBgCIAEoCRIYChBzdXBwb3J0ZWRfbWFqb3JzGAMgAygNIq8BCgVIZWxsbxIPCgdub2RlX2lkGAEgASgJEisKCHByb3RvY29sGAIgASgLMhkuYWlybGluay5ub2RlLnYxLlByb3RvY29sEhYKDmRhZW1vbl92ZXJzaW9uGAMgASgJEhQKDGNhcGFiaWxpdGllcxgEIAMoCRIRCglzaWduYXR1cmUYBSABKAwSJwoEaW5mbxgGIAEoCzIZLmFpcmxpbmsubm9kZS52MS5Ob2RlSW5mbyJsCgdXZWxjb21lEhgKEHRva2VuX3B1YmxpY19rZXkYASABKAkSFgoOc2VydmVyX3RpbWVfbXMYAiABKAMSLwoIc2V0dGluZ3MYAyABKAsyHS5haXJsaW5rLm5vZGUudjEuTm9kZVNldHRpbmdzIicKBlJlamVjdBIMCgRjb2RlGAEgASgJEg8KB21lc3NhZ2UYAiABKAkiWgoMTm9kZVNldHRpbmdzEhQKDG1heF9zZXNzaW9ucxgBIAEoDRIdChV0cmFzaF9yZXRlbnRpb25faG91cnMYAiABKA0SFQoNZmlsZV92ZXJzaW9ucxgDIAEoDSLfAgoITm9kZUluZm8SCgoCb3MYASABKAkSDgoGa2VybmVsGAIgASgJEgwKBGFyY2gYAyABKAkSEwoLY3B1X3RocmVhZHMYBCABKA0SFAoMbWVtb3J5X3RvdGFsGAUgASgEEhMKC21lbW9yeV91c2VkGAYgASgEEhIKCmRpc2tfdG90YWwYByABKAQSEQoJZGlza191c2VkGAggASgEEg0KBWxvYWQxGAkgASgBEg8KB3J1bnRpbWUYCiABKAkSFwoPcnVudGltZV92ZXJzaW9uGAsgASgJEg4KBmNncm91cBgMIAEoCRISCgpxdW90YV9tb2RlGA0gASgJEhMKC2RpcmVjdF9wb3J0GA4gASgNEhEKCXNmdHBfcG9ydBgPIAEoDRIWCg51cHRpbWVfc2Vjb25kcxgQIAEoBBIQCgh3YXJuaW5ncxgRIAMoCRITCgtjcHVfcGVyY2VudBgSIAEoASK8AQoGTGltaXRzEhQKDG1lbW9yeV9ieXRlcxgBIAEoBBISCgpzd2FwX2J5dGVzGAIgASgDEhMKC2NwdV9wZXJjZW50GAMgASgNEhIKCmRpc2tfYnl0ZXMYBCABKAQSEQoJaW9fd2VpZ2h0GAUgASgNEgwKBHBpZHMYBiABKA0SEwoLbmV0d29ya19icHMYByABKAQSDgoGY3B1c2V0GAggASgJEhkKEW9vbV9raWxsX2Rpc2FibGVkGAkgASgIIkMKBFBvcnQSCgoCaXAYASABKAkSDAoEcG9ydBgCIAEoDRIQCghwcm90b2NvbBgDIAEoCRIPCgdwcmltYXJ5GAQgASgIIjoKBU1vdW50Eg4KBnNvdXJjZRgBIAEoCRIOCgZ0YXJnZXQYAiABKAkSEQoJcmVhZF9vbmx5GAMgASgIIkwKDEZpcmV3YWxsUnVsZRIOCgZhY3Rpb24YASABKAkSDAoEY2lkchgCIAEoCRIMCgRwb3J0GAMgASgNEhAKCHByb3RvY29sGAQgASgJIlYKCkNvbmZpZ0ZpbGUSDAoEcGF0aBgBIAEoCRIOCgZwYXJzZXIYAiABKAkSKgoFZWRpdHMYAyADKAsyGy5haXJsaW5rLm5vZGUudjEuQ29uZmlnRWRpdCJPCgpDb25maWdFZGl0Eg0KBW1hdGNoGAEgASgJEhIKCnZhbHVlX2pzb24YAiABKAkSDwoHb25seV9pZhgDIAEoCRINCgVyZWdleBgEIAEoCCLyBQoKU2VydmVyU3BlYxIKCgJpZBgBIAEoCRISCgpnZW5lcmF0aW9uGAIgASgEEg0KBWltYWdlGAMgASgJEg8KB3N0YXJ0dXAYBCABKAkSMQoDZW52GAUgAygLMiQuYWlybGluay5ub2RlLnYxLlNlcnZlclNwZWMuRW52RW50cnkSJwoGbGltaXRzGAYgASgLMhcuYWlybGluay5ub2RlLnYxLkxpbWl0cxIkCgVwb3J0cxgHIAMoCzIVLmFpcmxpbmsubm9kZS52MS5Qb3J0EiYKBm1vdW50cxgIIAMoCzIWLmFpcmxpbmsubm9kZS52MS5Nb3VudBIUCgxzdG9wX2NvbW1hbmQYCSABKAkSEwoLc3RvcF9zaWduYWwYCiABKAkSFQoNZG9uZV9wYXR0ZXJucxgLIAMoCRIxCgxjb25maWdfZmlsZXMYDCADKAsyGy5haXJsaW5rLm5vZGUudjEuQ29uZmlnRmlsZRIVCg1maWxlX2RlbnlsaXN0GA0gAygJEhEKCXN1c3BlbmRlZBgOIAEoCBIvCghmaXJld2FsbBgPIAMoCzIdLmFpcmxpbmsubm9kZS52MS5GaXJld2FsbFJ1bGUSEgoKc3RyaXBfYW5zaRgQIAEoCBIrCgVjcmFzaBgRIAEoCzIcLmFpcmxpbmsubm9kZS52MS5DcmFzaFBvbGljeRIYChBjb25zb2xlX3BhdHRlcm5zGBIgAygJEhQKDHBsYXllcl9xdWVyeRgTIAEoCRIYChBzbGVlcF93aGVuX2VtcHR5GBQgASgIEhsKE3NsZWVwX2FmdGVyX21pbnV0ZXMYFSABKA0SMgoMYmFja3VwX2hvb2tzGBYgASgLMhwuYWlybGluay5ub2RlLnYxLkJhY2t1cEhvb2tzEhMKC3NjYW5fcG9saWN5GBcgASgJEg0KBXNoZWxsGBggASgIGioKCEVudkVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiaQoLQ3Jhc2hQb2xpY3kSDwoHcmVzdGFydBgBIAEoCBIUCgxtYXhfcmVzdGFydHMYAiABKA0SFgoOd2luZG93X3NlY29uZHMYAyABKA0SGwoTY2xlYW5fZXhpdF9pc19jcmFzaBgEIAEoCCI+CgtCYWNrdXBIb29rcxIOCgZiZWZvcmUYASADKAkSEAoId2FpdF9mb3IYAiABKAkSDQoFYWZ0ZXIYAyADKAkiSgoJU3luY1N0YXRlEiwKB3NlcnZlcnMYASADKAsyGy5haXJsaW5rLm5vZGUudjEuU2VydmVyU3BlYxIPCgdyZW1vdmVkGAIgAygJIjgKC0FwcGx5U2VydmVyEikKBHNwZWMYASABKAsyGy5haXJsaW5rLm5vZGUudjEuU2VydmVyU3BlYyI3CgxSZW1vdmVTZXJ2ZXISEQoJc2VydmVyX2lkGAEgASgJEhQKDGRlbGV0ZV9maWxlcxgCIAEoCCIqCgVQb3dlchIRCglzZXJ2ZXJfaWQYASABKAkSDgoGYWN0aW9uGAIgASgJIj8KC1NlbmRDb21tYW5kEhEKCXNlcnZlcl9pZBgBIAEoCRIPCgdjb21tYW5kGAIgASgJEgwKBGhpZGUYAyABKAkiGwoJQ2FuY2VsSm9iEg4KBmpvYl9pZBgBIAEoCSI0Cg5SZXZva2VTZXNzaW9ucxIPCgd1c2VyX2lkGAEgASgJEhEKCXNlcnZlcl9pZBgCIAEoCSIKCghEaWFnbm9zZSIvCgpPcGVuVHVubmVsEhEKCXR1bm5lbF9pZBgBIAEoCRIOCgZzZWNyZXQYAiABKAkijwcKCFN0YXJ0Sm9iEg4KBmpvYl9pZBgBIAEoCRIRCglzZXJ2ZXJfaWQYAiABKAkSDwoHYXR0ZW1wdBgDIAEoDRIuCgdpbnN0YWxsGAogASgLMhsuYWlybGluay5ub2RlLnYxLkluc3RhbGxKb2JIABIsCgZiYWNrdXAYCyABKAsyGi5haXJsaW5rLm5vZGUudjEuQmFja3VwSm9iSAASLgoHcmVzdG9yZRgMIAEoCzIbLmFpcmxpbmsubm9kZS52MS5SZXN0b3JlSm9iSAASOQoNdHJhbnNmZXJfc2VuZBgNIAEoCzIgLmFpcmxpbmsubm9kZS52MS5UcmFuc2ZlclNlbmRKb2JIABI/ChB0cmFuc2Zlcl9yZWNlaXZlGA4gASgLMiMuYWlybGluay5ub2RlLnYxLlRyYW5zZmVyUmVjZWl2ZUpvYkgAEi4KB2FyY2hpdmUYDyABKAsyGy5haXJsaW5rLm5vZGUudjEuQXJjaGl2ZUpvYkgAEi4KB2V4dHJhY3QYECABKAsyGy5haXJsaW5rLm5vZGUudjEuRXh0cmFjdEpvYkgAEioKBWZldGNoGBEgASgLMhkuYWlybGluay5ub2RlLnYxLkZldGNoSm9iSAASKAoEc2NhbhgSIAEoCzIYLmFpcmxpbmsubm9kZS52MS5TY2FuSm9iSAASNwoMZGVsZXRlX2ZpbGVzGBMgASgLMh8uYWlybGluay5ub2RlLnYxLkRlbGV0ZUZpbGVzSm9iSAASKAoEY29weRgUIAEoCzIYLmFpcmxpbmsubm9kZS52MS5Db3B5Sm9iSAASMwoKZ2l0X2RlcGxveRgVIAEoCzIdLmFpcmxpbmsubm9kZS52MS5HaXREZXBsb3lKb2JIABI5Cg1mb3JnZXRfYmFja3VwGBYgASgLMiAuYWlybGluay5ub2RlLnYxLkZvcmdldEJhY2t1cEpvYkgAEiwKBnNjcmlwdBgXIAEoCzIaLmFpcmxpbmsubm9kZS52MS5TY3JpcHRKb2JIABIzCgpmZXRjaF9tYW55GBggASgLMh0uYWlybGluay5ub2RlLnYxLkZldGNoTWFueUpvYkgAEiwKBmltcG9ydBgZIAEoCzIaLmFpcmxpbmsubm9kZS52MS5JbXBvcnRKb2JIABIkCgJ2bRgaIAEoCzIWLmFpcmxpbmsubm9kZS52MS5WbUpvYkgAQgUKA2pvYiLBAQoKSW5zdGFsbEpvYhINCgVpbWFnZRgBIAEoCRISCgplbnRyeXBvaW50GAIgASgJEg4KBnNjcmlwdBgDIAEoCRIxCgNlbnYYBCADKAsyJC5haXJsaW5rLm5vZGUudjEuSW5zdGFsbEpvYi5FbnZFbnRyeRIMCgR3aXBlGAUgASgIEhMKC3N0YXJ0X2FmdGVyGAYgASgIGioKCEVudkVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiPQoKQmFja3VwUmVwbxIPCgdyZXBvX2lkGAEgASgJEgwKBGtpbmQYAiABKAkSEAoIcGFzc3dvcmQYAyABKAkibQoJQmFja3VwSm9iEhEKCWJhY2t1cF9pZBgBIAEoCRIpCgRyZXBvGAIgASgLMhsuYWlybGluay5ub2RlLnYxLkJhY2t1cFJlcG8SDgoGaWdub3JlGAMgAygJEhIKCmNvbnNpc3RlbnQYBCABKAgiaQoKUmVzdG9yZUpvYhITCgtzbmFwc2hvdF9pZBgBIAEoCRIpCgRyZXBvGAIgASgLMhsuYWlybGluay5ub2RlLnYxLkJhY2t1cFJlcG8SDQoFcGF0aHMYAyADKAkSDAoEd2lwZRgEIAEoCCJRCg9Gb3JnZXRCYWNrdXBKb2ISEwoLc25hcHNob3RfaWQYASABKAkSKQoEcmVwbxgCIAEoCzIbLmFpcmxpbmsubm9kZS52MS5CYWNrdXBSZXBvIqcBCglTY3JpcHRKb2ISDQoFaW1hZ2UYASABKAkSDgoGc2NyaXB0GAIgASgJEjAKA2VudhgDIAMoCzIjLmFpcmxpbmsubm9kZS52MS5TY3JpcHRKb2IuRW52RW50cnkSDgoGb3V0cHV0GAQgASgJEg0KBXNoZWxsGAUgASgJGioKCEVudkVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgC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aXNzaW9ucxgEIAMoCSJhCgpBdWRpdEV2ZW50EhEKCXNlcnZlcl9pZBgBIAEoCRIPCgd1c2VyX2lkGAIgASgJEg4KBmFjdGlvbhgDIAEoCRIKCgJpcBgEIAEoCRITCgtkZXRhaWxfanNvbhgFIAEoCSJECgtCbG9iUmVxdWVzdBIPCgdyZXBvX2lkGAEgASgJEiQKA29wcxgCIAMoCzIXLmFpcmxpbmsubm9kZS52MS5CbG9iT3AiNQoGQmxvYk9wEg4KBm1ldGhvZBgBIAEoCRILCgNrZXkYAiABKAkSDgoGcHJlZml4GAMgASgJIlMKCkJsb2JSZXN1bHQSDAoEdXJscxgBIAMoCRIoCgVpdGVtcxgCIAMoCzIZLmFpcmxpbmsubm9kZS52MS5CbG9iSXRlbRINCgVlcnJvchgDIAEoCSIlCghCbG9iSXRlbRILCgNrZXkYASABKAkSDAoEc2l6ZRgCIAEoBCIbCgpDaGVja1BhdGhzEg0KBXBhdGhzGAEgAygJIgwKClJlYWRDb25maWciHwoMVXBkYXRlRGFlbW9uEg8KB3ZlcnNpb24YASABKAkiSQoDQWNrEgoKAm9rGAEgASgIEhIKCmVycm9yX2NvZGUYAiABKAkSDwoHbWVzc2FnZRgDIAEoCRIRCglkYXRhX2pzb24YBCABKAkiVgoHU3luY1ZtcxIlCgRob3N0GAEgASgLMhcuYWlybGluay5ub2RlLnYxLlZtSG9zdBIkCgN2bXMYAiADKAsyFy5haXJsaW5rLm5vZGUudjEuVm1TcGVjIuoBCgZWbUhvc3QSDwoHZW5hYmxlZBgBIAEoCBIXCg9hbGxvd19lbXVsYXRpb24YAiABKAgSDwoHdGFsa19pcBgDIAEoCRIRCgl0YWxrX3BvcnQYBCABKA0SJgoFcG9vbHMYBSADKAsyFy5haXJsaW5rLm5vZGUudjEuVm1Qb29sEiwKCG5ldHdvcmtzGAYgAygLMhouYWlybGluay5ub2RlLnYxLlZtTmV0d29yaxIqCgd0dW5uZWxzGAcgAygLMhkuYWlybGluay5ub2RlLnYxLlZtVHVubmVsEhAKCGFubm91bmNlGAggAygJIiMKBlZtUG9vbBIKCgJpZBgBIAEoCRINCgVtb3VudBgCIAEoCSJGCglWbU5ldHdvcmsSDgoGbnVtYmVyGAEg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");
 
 /**
  * @generated from message airlink.node.v1.Envelope
@@ -142,6 +142,36 @@ export type Envelope = Message<"airlink.node.v1.Envelope"> & {
     case: "updateDaemon";
   } | {
     /**
+     * @generated from field: airlink.node.v1.SyncVms sync_vms = 33;
+     */
+    value: SyncVms;
+    case: "syncVms";
+  } | {
+    /**
+     * @generated from field: airlink.node.v1.VmPower vm_power = 34;
+     */
+    value: VmPower;
+    case: "vmPower";
+  } | {
+    /**
+     * @generated from field: airlink.node.v1.VmCheck vm_check = 35;
+     */
+    value: VmCheck;
+    case: "vmCheck";
+  } | {
+    /**
+     * @generated from field: airlink.node.v1.VmReach vm_reach = 36;
+     */
+    value: VmReach;
+    case: "vmReach";
+  } | {
+    /**
+     * @generated from field: airlink.node.v1.VmLog vm_log = 37;
+     */
+    value: VmLog;
+    case: "vmLog";
+  } | {
+    /**
      * Node to panel
      *
      * @generated from field: airlink.node.v1.StateReport state_report = 40;
@@ -208,6 +238,12 @@ export type Envelope = Message<"airlink.node.v1.Envelope"> & {
      */
     value: ConsoleMatch;
     case: "consoleMatch";
+  } | {
+    /**
+     * @generated from field: airlink.node.v1.VmReport vm_report = 51;
+     */
+    value: VmReport;
+    case: "vmReport";
   } | {
     /**
      * Generic answer
@@ -846,6 +882,13 @@ export type ServerSpec = Message<"airlink.node.v1.ServerSpec"> & {
    * @generated from field: string scan_policy = 23;
    */
   scanPolicy: string;
+
+  /**
+   * Run `startup` with sh, also when the image has an own entrypoint
+   *
+   * @generated from field: bool shell = 24;
+   */
+  shell: boolean;
 };
 
 /**
@@ -1222,6 +1265,12 @@ export type StartJob = Message<"airlink.node.v1.StartJob"> & {
      */
     value: ImportJob;
     case: "import";
+  } | {
+    /**
+     * @generated from field: airlink.node.v1.VmJob vm = 26;
+     */
+    value: VmJob;
+    case: "vm";
   } | { case: undefined; value?: undefined };
 };
 
@@ -2313,4 +2362,852 @@ export type Ack = Message<"airlink.node.v1.Ack"> & {
  */
 export const AckSchema: GenMessage<Ack> = /*@__PURE__*/
   messageDesc(file_airlink_node_v1_node, 61);
+
+/**
+ * Virtual machines (experimental). The panel always sends the whole wanted state of a node.
+ *
+ * @generated from message airlink.node.v1.SyncVms
+ */
+export type SyncVms = Message<"airlink.node.v1.SyncVms"> & {
+  /**
+   * @generated from field: airlink.node.v1.VmHost host = 1;
+   */
+  host?: VmHost | undefined;
+
+  /**
+   * @generated from field: repeated airlink.node.v1.VmSpec vms = 2;
+   */
+  vms: VmSpec[];
+};
+
+/**
+ * Describes the message airlink.node.v1.SyncVms.
+ * Use `create(SyncVmsSchema)` to create a new message.
+ */
+export const SyncVmsSchema: GenMessage<SyncVms> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 62);
+
+/**
+ * @generated from message airlink.node.v1.VmHost
+ */
+export type VmHost = Message<"airlink.node.v1.VmHost"> & {
+  /**
+   * @generated from field: bool enabled = 1;
+   */
+  enabled: boolean;
+
+  /**
+   * Run without KVM. Slow, only for trying it out
+   *
+   * @generated from field: bool allow_emulation = 2;
+   */
+  allowEmulation: boolean;
+
+  /**
+   * Address for traffic between nodes, empty = off
+   *
+   * @generated from field: string talk_ip = 3;
+   */
+  talkIp: string;
+
+  /**
+   * @generated from field: uint32 talk_port = 4;
+   */
+  talkPort: number;
+
+  /**
+   * @generated from field: repeated airlink.node.v1.VmPool pools = 5;
+   */
+  pools: VmPool[];
+
+  /**
+   * @generated from field: repeated airlink.node.v1.VmNetwork networks = 6;
+   */
+  networks: VmNetwork[];
+
+  /**
+   * @generated from field: repeated airlink.node.v1.VmTunnel tunnels = 7;
+   */
+  tunnels: VmTunnel[];
+
+  /**
+   * Addresses this node answers for on its uplink
+   *
+   * @generated from field: repeated string announce = 8;
+   */
+  announce: string[];
+};
+
+/**
+ * Describes the message airlink.node.v1.VmHost.
+ * Use `create(VmHostSchema)` to create a new message.
+ */
+export const VmHostSchema: GenMessage<VmHost> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 63);
+
+/**
+ * @generated from message airlink.node.v1.VmPool
+ */
+export type VmPool = Message<"airlink.node.v1.VmPool"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string mount = 2;
+   */
+  mount: string;
+};
+
+/**
+ * Describes the message airlink.node.v1.VmPool.
+ * Use `create(VmPoolSchema)` to create a new message.
+ */
+export const VmPoolSchema: GenMessage<VmPool> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 64);
+
+/**
+ * @generated from message airlink.node.v1.VmNetwork
+ */
+export type VmNetwork = Message<"airlink.node.v1.VmNetwork"> & {
+  /**
+   * @generated from field: uint32 number = 1;
+   */
+  number: number;
+
+  /**
+   * @generated from field: bool nat = 2;
+   */
+  nat: boolean;
+
+  /**
+   * @generated from field: string cidr = 3;
+   */
+  cidr: string;
+
+  /**
+   * @generated from field: uint32 tunnel = 4;
+   */
+  tunnel: number;
+};
+
+/**
+ * Describes the message airlink.node.v1.VmNetwork.
+ * Use `create(VmNetworkSchema)` to create a new message.
+ */
+export const VmNetworkSchema: GenMessage<VmNetwork> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 65);
+
+/**
+ * @generated from message airlink.node.v1.VmTunnel
+ */
+export type VmTunnel = Message<"airlink.node.v1.VmTunnel"> & {
+  /**
+   * @generated from field: uint32 number = 1;
+   */
+  number: number;
+
+  /**
+   * @generated from field: string private_key = 2;
+   */
+  privateKey: string;
+
+  /**
+   * @generated from field: uint32 listen_port = 3;
+   */
+  listenPort: number;
+
+  /**
+   * @generated from field: repeated string addresses = 4;
+   */
+  addresses: string[];
+
+  /**
+   * @generated from field: uint32 mtu = 5;
+   */
+  mtu: number;
+
+  /**
+   * @generated from field: repeated airlink.node.v1.VmTunnelPeer peers = 6;
+   */
+  peers: VmTunnelPeer[];
+
+  /**
+   * Networks behind the tunnel
+   *
+   * @generated from field: repeated string routes = 7;
+   */
+  routes: string[];
+};
+
+/**
+ * Describes the message airlink.node.v1.VmTunnel.
+ * Use `create(VmTunnelSchema)` to create a new message.
+ */
+export const VmTunnelSchema: GenMessage<VmTunnel> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 66);
+
+/**
+ * @generated from message airlink.node.v1.VmTunnelPeer
+ */
+export type VmTunnelPeer = Message<"airlink.node.v1.VmTunnelPeer"> & {
+  /**
+   * @generated from field: string public_key = 1;
+   */
+  publicKey: string;
+
+  /**
+   * @generated from field: string preshared_key = 2;
+   */
+  presharedKey: string;
+
+  /**
+   * @generated from field: string endpoint = 3;
+   */
+  endpoint: string;
+
+  /**
+   * @generated from field: repeated string allowed_ips = 4;
+   */
+  allowedIps: string[];
+
+  /**
+   * @generated from field: uint32 keepalive = 5;
+   */
+  keepalive: number;
+};
+
+/**
+ * Describes the message airlink.node.v1.VmTunnelPeer.
+ * Use `create(VmTunnelPeerSchema)` to create a new message.
+ */
+export const VmTunnelPeerSchema: GenMessage<VmTunnelPeer> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 67);
+
+/**
+ * @generated from message airlink.node.v1.VmSpec
+ */
+export type VmSpec = Message<"airlink.node.v1.VmSpec"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * Unique in the panel: names the network device and the user id
+   *
+   * @generated from field: uint32 number = 2;
+   */
+  number: number;
+
+  /**
+   * @generated from field: string name = 3;
+   */
+  name: string;
+
+  /**
+   * @generated from field: uint32 vcpus = 4;
+   */
+  vcpus: number;
+
+  /**
+   * @generated from field: uint64 memory = 5;
+   */
+  memory: bigint;
+
+  /**
+   * 100 = one core, 0 = all of its cores
+   *
+   * @generated from field: uint32 cpu_percent = 6;
+   */
+  cpuPercent: number;
+
+  /**
+   * 0 = unlimited
+   *
+   * @generated from field: uint64 network_bps = 7;
+   */
+  networkBps: bigint;
+
+  /**
+   * @generated from field: string mac = 8;
+   */
+  mac: string;
+
+  /**
+   * @generated from field: repeated airlink.node.v1.VmDisk disks = 9;
+   */
+  disks: VmDisk[];
+
+  /**
+   * @generated from field: repeated airlink.node.v1.VmAddress addresses = 10;
+   */
+  addresses: VmAddress[];
+
+  /**
+   * @generated from field: repeated airlink.node.v1.VmForward forwards = 11;
+   */
+  forwards: VmForward[];
+
+  /**
+   * @generated from field: airlink.node.v1.VmFirewall firewall = 12;
+   */
+  firewall?: VmFirewall | undefined;
+
+  /**
+   * @generated from field: bool uefi = 13;
+   */
+  uefi: boolean;
+
+  /**
+   * @generated from field: airlink.node.v1.VmDisk iso = 14;
+   */
+  iso?: VmDisk | undefined;
+
+  /**
+   * @generated from field: bool boot_iso = 15;
+   */
+  bootIso: boolean;
+
+  /**
+   * @generated from field: string meta_data = 16;
+   */
+  metaData: string;
+
+  /**
+   * @generated from field: string user_data = 17;
+   */
+  userData: string;
+
+  /**
+   * @generated from field: string network_config = 18;
+   */
+  networkConfig: string;
+
+  /**
+   * @generated from field: bool suspended = 19;
+   */
+  suspended: boolean;
+};
+
+/**
+ * Describes the message airlink.node.v1.VmSpec.
+ * Use `create(VmSpecSchema)` to create a new message.
+ */
+export const VmSpecSchema: GenMessage<VmSpec> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 68);
+
+/**
+ * @generated from message airlink.node.v1.VmDisk
+ */
+export type VmDisk = Message<"airlink.node.v1.VmDisk"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string pool_id = 2;
+   */
+  poolId: string;
+
+  /**
+   * @generated from field: uint64 size = 3;
+   */
+  size: bigint;
+};
+
+/**
+ * Describes the message airlink.node.v1.VmDisk.
+ * Use `create(VmDiskSchema)` to create a new message.
+ */
+export const VmDiskSchema: GenMessage<VmDisk> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 69);
+
+/**
+ * @generated from message airlink.node.v1.VmAddress
+ */
+export type VmAddress = Message<"airlink.node.v1.VmAddress"> & {
+  /**
+   * @generated from field: string ip = 1;
+   */
+  ip: string;
+
+  /**
+   * @generated from field: string gateway = 2;
+   */
+  gateway: string;
+};
+
+/**
+ * Describes the message airlink.node.v1.VmAddress.
+ * Use `create(VmAddressSchema)` to create a new message.
+ */
+export const VmAddressSchema: GenMessage<VmAddress> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 70);
+
+/**
+ * @generated from message airlink.node.v1.VmForward
+ */
+export type VmForward = Message<"airlink.node.v1.VmForward"> & {
+  /**
+   * @generated from field: string protocol = 1;
+   */
+  protocol: string;
+
+  /**
+   * @generated from field: uint32 port = 2;
+   */
+  port: number;
+
+  /**
+   * @generated from field: uint32 target = 3;
+   */
+  target: number;
+};
+
+/**
+ * Describes the message airlink.node.v1.VmForward.
+ * Use `create(VmForwardSchema)` to create a new message.
+ */
+export const VmForwardSchema: GenMessage<VmForward> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 71);
+
+/**
+ * @generated from message airlink.node.v1.VmFirewall
+ */
+export type VmFirewall = Message<"airlink.node.v1.VmFirewall"> & {
+  /**
+   * @generated from field: bool deny_in = 1;
+   */
+  denyIn: boolean;
+
+  /**
+   * @generated from field: bool deny_out = 2;
+   */
+  denyOut: boolean;
+
+  /**
+   * @generated from field: repeated airlink.node.v1.VmRule rules = 3;
+   */
+  rules: VmRule[];
+
+  /**
+   * Nothing but `open` can be reached, whatever the rules say
+   *
+   * @generated from field: bool only_open = 4;
+   */
+  onlyOpen: boolean;
+
+  /**
+   * @generated from field: repeated airlink.node.v1.VmOpen open = 5;
+   */
+  open: VmOpen[];
+
+  /**
+   * @generated from field: bool block_mail = 6;
+   */
+  blockMail: boolean;
+};
+
+/**
+ * Describes the message airlink.node.v1.VmFirewall.
+ * Use `create(VmFirewallSchema)` to create a new message.
+ */
+export const VmFirewallSchema: GenMessage<VmFirewall> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 72);
+
+/**
+ * @generated from message airlink.node.v1.VmRule
+ */
+export type VmRule = Message<"airlink.node.v1.VmRule"> & {
+  /**
+   * @generated from field: string direction = 1;
+   */
+  direction: string;
+
+  /**
+   * @generated from field: string action = 2;
+   */
+  action: string;
+
+  /**
+   * @generated from field: string protocol = 3;
+   */
+  protocol: string;
+
+  /**
+   * @generated from field: string cidr = 4;
+   */
+  cidr: string;
+
+  /**
+   * @generated from field: uint32 from = 5;
+   */
+  from: number;
+
+  /**
+   * @generated from field: uint32 to = 6;
+   */
+  to: number;
+};
+
+/**
+ * Describes the message airlink.node.v1.VmRule.
+ * Use `create(VmRuleSchema)` to create a new message.
+ */
+export const VmRuleSchema: GenMessage<VmRule> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 73);
+
+/**
+ * @generated from message airlink.node.v1.VmOpen
+ */
+export type VmOpen = Message<"airlink.node.v1.VmOpen"> & {
+  /**
+   * @generated from field: string protocol = 1;
+   */
+  protocol: string;
+
+  /**
+   * @generated from field: uint32 port = 2;
+   */
+  port: number;
+};
+
+/**
+ * Describes the message airlink.node.v1.VmOpen.
+ * Use `create(VmOpenSchema)` to create a new message.
+ */
+export const VmOpenSchema: GenMessage<VmOpen> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 74);
+
+/**
+ * @generated from message airlink.node.v1.VmPower
+ */
+export type VmPower = Message<"airlink.node.v1.VmPower"> & {
+  /**
+   * @generated from field: string vm_id = 1;
+   */
+  vmId: string;
+
+  /**
+   * @generated from field: string action = 2;
+   */
+  action: string;
+};
+
+/**
+ * Describes the message airlink.node.v1.VmPower.
+ * Use `create(VmPowerSchema)` to create a new message.
+ */
+export const VmPowerSchema: GenMessage<VmPower> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 75);
+
+/**
+ * Answers with what this machine can do, its disks and its addresses.
+ *
+ * @generated from message airlink.node.v1.VmCheck
+ */
+export type VmCheck = Message<"airlink.node.v1.VmCheck"> & {
+};
+
+/**
+ * Describes the message airlink.node.v1.VmCheck.
+ * Use `create(VmCheckSchema)` to create a new message.
+ */
+export const VmCheckSchema: GenMessage<VmCheck> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 76);
+
+/**
+ * Tests the way to another node over its talk address.
+ *
+ * @generated from message airlink.node.v1.VmReach
+ */
+export type VmReach = Message<"airlink.node.v1.VmReach"> & {
+  /**
+   * @generated from field: airlink.node.v1.VmPeer peer = 1;
+   */
+  peer?: VmPeer | undefined;
+};
+
+/**
+ * Describes the message airlink.node.v1.VmReach.
+ * Use `create(VmReachSchema)` to create a new message.
+ */
+export const VmReachSchema: GenMessage<VmReach> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 77);
+
+/**
+ * @generated from message airlink.node.v1.VmLog
+ */
+export type VmLog = Message<"airlink.node.v1.VmLog"> & {
+  /**
+   * @generated from field: string vm_id = 1;
+   */
+  vmId: string;
+};
+
+/**
+ * Describes the message airlink.node.v1.VmLog.
+ * Use `create(VmLogSchema)` to create a new message.
+ */
+export const VmLogSchema: GenMessage<VmLog> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 78);
+
+/**
+ * @generated from message airlink.node.v1.VmPeer
+ */
+export type VmPeer = Message<"airlink.node.v1.VmPeer"> & {
+  /**
+   * @generated from field: string url = 1;
+   */
+  url: string;
+
+  /**
+   * @generated from field: string fingerprint = 2;
+   */
+  fingerprint: string;
+
+  /**
+   * @generated from field: string token = 3;
+   */
+  token: string;
+};
+
+/**
+ * Describes the message airlink.node.v1.VmPeer.
+ * Use `create(VmPeerSchema)` to create a new message.
+ */
+export const VmPeerSchema: GenMessage<VmPeer> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 79);
+
+/**
+ * @generated from message airlink.node.v1.VmFile
+ */
+export type VmFile = Message<"airlink.node.v1.VmFile"> & {
+  /**
+   * @generated from field: string pool_id = 1;
+   */
+  poolId: string;
+
+  /**
+   * @generated from field: string kind = 2;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: string name = 3;
+   */
+  name: string;
+
+  /**
+   * @generated from field: airlink.node.v1.VmPeer peer = 4;
+   */
+  peer?: VmPeer | undefined;
+};
+
+/**
+ * Describes the message airlink.node.v1.VmFile.
+ * Use `create(VmFileSchema)` to create a new message.
+ */
+export const VmFileSchema: GenMessage<VmFile> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 80);
+
+/**
+ * @generated from message airlink.node.v1.VmCopy
+ */
+export type VmCopy = Message<"airlink.node.v1.VmCopy"> & {
+  /**
+   * @generated from field: airlink.node.v1.VmFile from = 1;
+   */
+  from?: VmFile | undefined;
+
+  /**
+   * @generated from field: airlink.node.v1.VmFile to = 2;
+   */
+  to?: VmFile | undefined;
+
+  /**
+   * @generated from field: uint64 size = 3;
+   */
+  size: bigint;
+
+  /**
+   * @generated from field: string url = 4;
+   */
+  url: string;
+
+  /**
+   * @generated from field: string checksum = 5;
+   */
+  checksum: string;
+};
+
+/**
+ * Describes the message airlink.node.v1.VmCopy.
+ * Use `create(VmCopySchema)` to create a new message.
+ */
+export const VmCopySchema: GenMessage<VmCopy> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 81);
+
+/**
+ * op: setup, prepare_disk, fetch, copy, grow, delete, backup
+ *
+ * @generated from message airlink.node.v1.VmJob
+ */
+export type VmJob = Message<"airlink.node.v1.VmJob"> & {
+  /**
+   * @generated from field: string op = 1;
+   */
+  op: string;
+
+  /**
+   * @generated from field: string vm_id = 2;
+   */
+  vmId: string;
+
+  /**
+   * @generated from field: repeated airlink.node.v1.VmCopy files = 3;
+   */
+  files: VmCopy[];
+
+  /**
+   * @generated from field: string device = 4;
+   */
+  device: string;
+};
+
+/**
+ * Describes the message airlink.node.v1.VmJob.
+ * Use `create(VmJobSchema)` to create a new message.
+ */
+export const VmJobSchema: GenMessage<VmJob> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 82);
+
+/**
+ * @generated from message airlink.node.v1.VmReport
+ */
+export type VmReport = Message<"airlink.node.v1.VmReport"> & {
+  /**
+   * @generated from field: repeated airlink.node.v1.VmStat vms = 1;
+   */
+  vms: VmStat[];
+
+  /**
+   * @generated from field: repeated airlink.node.v1.VmPoolStat pools = 2;
+   */
+  pools: VmPoolStat[];
+
+  /**
+   * @generated from field: repeated string problems = 3;
+   */
+  problems: string[];
+};
+
+/**
+ * Describes the message airlink.node.v1.VmReport.
+ * Use `create(VmReportSchema)` to create a new message.
+ */
+export const VmReportSchema: GenMessage<VmReport> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 83);
+
+/**
+ * @generated from message airlink.node.v1.VmStat
+ */
+export type VmStat = Message<"airlink.node.v1.VmStat"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string state = 2;
+   */
+  state: string;
+
+  /**
+   * @generated from field: double cpu_percent = 3;
+   */
+  cpuPercent: number;
+
+  /**
+   * @generated from field: uint64 memory = 4;
+   */
+  memory: bigint;
+
+  /**
+   * @generated from field: uint64 disk = 5;
+   */
+  disk: bigint;
+
+  /**
+   * @generated from field: uint64 net_rx = 6;
+   */
+  netRx: bigint;
+
+  /**
+   * @generated from field: uint64 net_tx = 7;
+   */
+  netTx: bigint;
+
+  /**
+   * @generated from field: uint64 uptime_seconds = 8;
+   */
+  uptimeSeconds: bigint;
+
+  /**
+   * @generated from field: string error = 9;
+   */
+  error: string;
+
+  /**
+   * @generated from field: uint64 disk_read = 10;
+   */
+  diskRead: bigint;
+
+  /**
+   * @generated from field: uint64 disk_write = 11;
+   */
+  diskWrite: bigint;
+};
+
+/**
+ * Describes the message airlink.node.v1.VmStat.
+ * Use `create(VmStatSchema)` to create a new message.
+ */
+export const VmStatSchema: GenMessage<VmStat> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 84);
+
+/**
+ * @generated from message airlink.node.v1.VmPoolStat
+ */
+export type VmPoolStat = Message<"airlink.node.v1.VmPoolStat"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: uint64 total = 2;
+   */
+  total: bigint;
+
+  /**
+   * @generated from field: uint64 used = 3;
+   */
+  used: bigint;
+
+  /**
+   * @generated from field: string error = 4;
+   */
+  error: string;
+};
+
+/**
+ * Describes the message airlink.node.v1.VmPoolStat.
+ * Use `create(VmPoolStatSchema)` to create a new message.
+ */
+export const VmPoolStatSchema: GenMessage<VmPoolStat> = /*@__PURE__*/
+  messageDesc(file_airlink_node_v1_node, 85);
 

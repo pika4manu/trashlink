@@ -269,6 +269,8 @@ const server = (
   const s: Server = {
     id: id(),
     shortId: id().slice(0, 8),
+    kind: 'server' as const,
+    site: null,
     name,
     description: '',
     status,
@@ -373,6 +375,18 @@ export const servers: Server[] = [
       ),
     ]),
 ]
+const site = (name: string, type: string, host: string, n: Node, cpu: number) =>
+  server(name, node24, lena, n, 'running', GB, cpu, {
+    kind: 'site',
+    site: { type, host, url: `https://${host}/` },
+    address: null,
+    image: { id: id(), name: 'Website', features: [] },
+    featureLimits: { databases: 1, backups: 5, allocations: 0, subdomains: 5, locked: [] },
+  })
+servers.push(
+  site('Community site', 'build', 'www.example.com', f1, 100),
+  site('Blog', 'wordpress', 'blog.example.com', f2, 100),
+)
 survival.prefs = { ...(survival.prefs as object), favorite: true, tags: ['minecraft'] }
 /** Servers of the person who looks at the demo, or all for administrators. */
 export const visible = (all: boolean) =>

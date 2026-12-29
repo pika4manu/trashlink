@@ -1492,7 +1492,7 @@ defineJob('mc.setup', {
     }
   },
 })
-// Velocity reports "Done (1.2s)!", without the text that images for game servers look for.
+// Velocity reports "Done (1.2s)!", without the text that images for servers look for.
 extendSpec(async (id, spec) => {
   const s = await db.selectFrom('servers').select('features').where('id', '=', id).executeTakeFirst()
   if ((s?.features as any)?.mc?.software === 'velocity')

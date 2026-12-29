@@ -52,6 +52,8 @@ export const adminPermissions = {
   'admin.servers.create': { group: 'servers', implies: ['admin.servers.read'], scoped: true },
   'admin.servers.manage': { group: 'servers', implies: ['admin.servers.read'], risk: true, scoped: true },
   'admin.servers.delete': { group: 'servers', implies: ['admin.servers.read'], risk: true, scoped: true },
+  'admin.vms.read': { group: 'vms', scoped: true },
+  'admin.vms.manage': { group: 'vms', implies: ['admin.vms.read'], risk: true, scoped: true },
   'admin.images.read': { group: 'images' },
   'admin.images.manage': { group: 'images', implies: ['admin.images.read'], risk: true },
   'admin.databases.manage': { group: 'infrastructure', risk: true },

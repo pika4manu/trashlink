@@ -16,8 +16,9 @@ import {
   useServersLive,
 } from '../app/servers.tsx'
 import { savePrefs, useCan, useLook, useMe } from '../app/session.tsx'
+import { Experimental, useVmsLive, type Vm, VmBadge, VmCard, VmPower, vmHost } from '../app/vm.tsx'
 import { api, refresh, useApi, usePages } from '../lib/api.ts'
-import { bytes, dateTime, percent } from '../lib/format.ts'
+import { bytes, percent } from '../lib/format.ts'
 import { t } from '../lib/i18n.ts'
 import { part } from '../lib/theme.ts'
 import {
@@ -34,7 +35,6 @@ import {
   Load,
   Menu,
   More,
-  Note,
   PageHeader,
   Segmented,
   Select,
@@ -44,6 +44,8 @@ import {
   useDebounced,
 } from '../ui/core.tsx'
 
+/** Websites have their own group and no folders. */
+const SITES = 'sites'
 const key = (s: Server) => (s.prefs as Prefs | null)?.folderId ?? ''
 export default function Dashboard() {
   const me = useMe()
@@ -56,32 +58,41 @@ export default function Dashboard() {
   const [folder, setFolder] = useState<{ id?: string; name: string } | null>(null)
   const view = me.preferences.dashboardView ?? 'grid'
   const sort = me.preferences.dashboardSort ?? 'name'
-  const wide = can('admin.servers.read') || can('admin.tickets.read')
+  const wide = can('admin.servers.read') || can('admin.tickets.read') || can('admin.vms.read')
   const scope = wide ? (me.preferences.dashboardScope ?? 'mine') : 'mine'
   const others = scope === 'others'
-  const q = usePages('/servers', { query: { search: useDebounced(search), scope, limit: 100 } as any })
+  const text = useDebounced(search)
+  const q = usePages('/servers', { query: { search: text, scope, limit: 100 } as any })
+  const sq = usePages('/servers', { query: { search: text, scope, limit: 100, kind: 'site' } as any })
   const folders = useApi('/account/folders', {}).data ?? []
-  const gone = useApi('/deleted-servers', {}).data ?? []
-  useServersLive(q.items.map((s) => s.id))
-  const items = useMemo(() => {
-    const l = q.items.filter((s) => !tag || (s.prefs as Prefs)?.tags.includes(tag))
-    const by: Record<string, (a: Server, b: Server) => number> = {
-      name: (a, b) => a.name.localeCompare(b.name),
-      status: (a, b) =>
-        Number(b.status === 'crashed') - Number(a.status === 'crashed') || b.status.localeCompare(a.status),
-      memory: (a, b) => (b.usage?.memory ?? 0) - (a.usage?.memory ?? 0),
-      viewed: (a, b) =>
-        ((b.prefs as Prefs)?.viewedAt ?? '').localeCompare((a.prefs as Prefs)?.viewedAt ?? '') ||
-        a.name.localeCompare(b.name),
-      cpu: (a, b) => (b.usage?.cpu ?? 0) - (a.usage?.cpu ?? 0),
+  useServersLive([...q.items, ...sq.items].map((s) => s.id))
+  const vq = useApi('/vms', { query: { all: String(others) as any, search: text } }, { keep: true })
+  const all = (vq.data ?? []).filter((v) => !others || v.owner.id !== me.id)
+  useVmsLive(all.map((v) => v.id))
+  // Tags belong to servers.
+  const vms = tag ? [] : [...all].sort(vmOrder[sort] ?? vmOrder.name)
+  const [items, sites] = useMemo((): [Server[], Server[]] => {
+    const order = (x: Server[]) => {
+      const l = x.filter((s) => !tag || (s.prefs as Prefs)?.tags.includes(tag))
+      const by: Record<string, (a: Server, b: Server) => number> = {
+        name: (a, b) => a.name.localeCompare(b.name),
+        status: (a, b) =>
+          Number(b.status === 'crashed') - Number(a.status === 'crashed') || b.status.localeCompare(a.status),
+        memory: (a, b) => (b.usage?.memory ?? 0) - (a.usage?.memory ?? 0),
+        viewed: (a, b) =>
+          ((b.prefs as Prefs)?.viewedAt ?? '').localeCompare((a.prefs as Prefs)?.viewedAt ?? '') ||
+          a.name.localeCompare(b.name),
+        cpu: (a, b) => (b.usage?.cpu ?? 0) - (a.usage?.cpu ?? 0),
+      }
+      return [...l].sort(
+        (a, b) =>
+          Number((b.prefs as Prefs)?.favorite) - Number((a.prefs as Prefs)?.favorite) ||
+          (by[sort] ?? by.name)!(a, b),
+      )
     }
-    return [...l].sort(
-      (a, b) =>
-        Number((b.prefs as Prefs)?.favorite) - Number((a.prefs as Prefs)?.favorite) ||
-        (by[sort] ?? by.name)!(a, b),
-    )
-  }, [q.items, tag, sort])
-  const tags = [...new Set(q.items.flatMap((s) => (s.prefs as Prefs)?.tags ?? []))].sort()
+    return [order(q.items as Server[]), order(sq.items as Server[])]
+  }, [q.items, sq.items, tag, sort])
+  const tags = [...new Set([...q.items, ...sq.items].flatMap((s) => (s.prefs as Prefs)?.tags ?? []))].sort()
   const groups = [
     ...folders.map((f) => ({ id: f.id, name: f.name, list: items.filter((s) => key(s) === f.id) })),
     {
@@ -89,6 +100,7 @@ export default function Dashboard() {
       name: folders.length ? t('Other servers') : '',
       list: items.filter((s) => !folders.some((f) => f.id === key(s))),
     },
+    ...(sites.length ? [{ id: SITES, name: t('Websites'), list: sites }] : []),
   ]
   const toggle = (id: string) => {
     const n = new Set(picked)
@@ -131,7 +143,7 @@ export default function Dashboard() {
   })
   /** Selected servers move together. */
   const grab = (s: Server) =>
-    folders.length
+    folders.length && s.kind === 'server'
       ? {
           draggable: true,
           onDragStart: (e: DragEvent<HTMLElement>) => {
@@ -149,7 +161,7 @@ export default function Dashboard() {
         }
       : {}
   const drop = (id: string) =>
-    drag
+    drag && id !== SITES
       ? {
           onDragOver: (e: DragEvent) => {
             e.preventDefault()
@@ -169,13 +181,6 @@ export default function Dashboard() {
           },
         }
       : {}
-  const undo = useAction(
-    async (id: string) => {
-      await api.post('/deleted-servers/{id}/restore', { path: { id } })
-      await refresh('/servers', '/deleted-servers')
-    },
-    { done: t('The server is back.') },
-  )
   const remove = useAction(async (id: string) => {
     await api.delete('/account/folders/{folderId}', { path: { folderId: id } })
     await refresh('/account/folders', '/servers')
@@ -201,8 +206,11 @@ export default function Dashboard() {
       q={q}
       empty={
         !q.items.length &&
-        !search &&
-        !gone.length && (
+        !sq.items.length &&
+        !sq.isLoading &&
+        !all.length &&
+        !vq.isLoading &&
+        !search && (
           <div className="panel">
             <EmptyState
               title={others ? t('No servers of others') : t('No servers yet')}
@@ -242,7 +250,7 @@ export default function Dashboard() {
                 <h2>
                   {g.name} <span className="font-normal text-dim">{g.list.length}</span>
                 </h2>
-                {g.id && (
+                {g.id && g.id !== SITES && (
                   <Menu
                     label={t('Folder {name}', { name: g.name })}
                     items={[
@@ -271,7 +279,13 @@ export default function Dashboard() {
                     <ServerCard
                       server={s}
                       {...(picked.size ? { select: check(s) } : {})}
-                      menu={<ServerMenu server={s} folders={folders} onTags={() => setTagging(s)} />}
+                      menu={
+                        <ServerMenu
+                          server={s}
+                          folders={g.id === SITES ? [] : folders}
+                          onTags={() => setTagging(s)}
+                        />
+                      }
                     />
                   </div>
                 ))}
@@ -311,7 +325,13 @@ export default function Dashboard() {
                           <StatusBadge status={s.status} />
                         </td>
                         <td className="font-mono text-sm">
-                          {s.address && <Sensitive copyable>{addressOf(s.address)}</Sensitive>}
+                          {s.site?.url ? (
+                            <a className="hover:underline" href={s.site.url} target="_blank" rel="noreferrer">
+                              {s.site.host}
+                            </a>
+                          ) : (
+                            s.address && <Sensitive copyable>{addressOf(s.address)}</Sensitive>
+                          )}
                         </td>
                         <td data-label="CPU">{percent(s.usage?.cpu ?? 0)}</td>
                         <td data-label={t('Memory')}>{bytes(s.usage?.memory ?? 0)}</td>
@@ -319,7 +339,11 @@ export default function Dashboard() {
                         <td>
                           <div className="flex justify-end">
                             <PowerButtons id={s.id} status={s.status} can={always} />
-                            <ServerMenu server={s} folders={folders} onTags={() => setTagging(s)} />
+                            <ServerMenu
+                              server={s}
+                              folders={g.id === SITES ? [] : folders}
+                              onTags={() => setTagging(s)}
+                            />
                           </div>
                         </td>
                       </tr>
@@ -330,7 +354,24 @@ export default function Dashboard() {
             )}
           </section>
         ))}
-      {!items.length && (search || tag) && (
+      {vms.length > 0 && (
+        <section className="mb-6">
+          <h2 className="mb-2 flex flex-wrap items-center gap-2">
+            {t('Virtual machines')} <span className="font-normal text-dim">{vms.length}</span>
+            <Experimental />
+          </h2>
+          {view === 'grid' ? (
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,330px),1fr))] gap-3">
+              {vms.map((v) => (
+                <VmCard key={v.id} v={v} owner={others} />
+              ))}
+            </div>
+          ) : (
+            <VmTable vms={vms} />
+          )}
+        </section>
+      )}
+      {!items.length && !sites.length && !vms.length && (search || tag) && (
         <EmptyState
           title={t('No server matches')}
           action={
@@ -346,6 +387,7 @@ export default function Dashboard() {
         />
       )}
       <More q={q} />
+      <More q={sq} />
     </Load>
   )
   return (
@@ -353,16 +395,18 @@ export default function Dashboard() {
       <PageHeader
         title={t('Hello, {name}', { name: me.username })}
         description={
-          q.items.length
-            ? t('{on} of {n, plural, one {# server} other {# servers}} online', {
-                on: q.items.filter((s) => isOn(s.status)).length,
-                n: q.items.length,
+          q.items.length + sq.items.length + all.length
+            ? t('{on} of {n} online', {
+                on:
+                  [...q.items, ...sq.items].filter((s) => isOn(s.status)).length +
+                  all.filter((v) => isOn(v.state)).length,
+                n: q.items.length + sq.items.length + all.length,
               })
             : undefined
         }
         actions={create}
       />
-      {(wide || q.items.length + search.length > 0) && (
+      {(wide || q.items.length + sq.items.length + all.length + search.length > 0) && (
         <div className="mb-5 flex flex-wrap items-center gap-2">
           <Input
             type="search"
@@ -423,31 +467,18 @@ export default function Dashboard() {
             icon={<FolderPlus className="size-4" />}
             onClick={() => setFolder({ name: '' })}
           />
-          {q.items.length > 1 && (
-            <Button onClick={() => setPicked(picked.size ? new Set() : new Set(items.map((s) => s.id)))}>
+          {q.items.length + sq.items.length > 1 && (
+            <Button
+              onClick={() =>
+                setPicked(picked.size ? new Set() : new Set([...items, ...sites].map((s) => s.id)))
+              }
+            >
               {picked.size ? t('Clear selection') : t('Select')}
             </Button>
           )}
         </div>
       )}
       <Slot name="dashboard.top" />
-      {gone.map((s) => (
-        <div key={s.id} className="mb-3">
-          <Note
-            kind="warn"
-            actions={
-              <Button size="sm" busy={undo.busy} onClick={() => undo.run(s.id)}>
-                {t('Restore')}
-              </Button>
-            }
-          >
-            {t('{name} is deleted. You can restore it until {date}.', {
-              name: s.name,
-              date: dateTime(s.purgeAt),
-            })}
-          </Note>
-        </div>
-      ))}
       {picked.size > 0 && (
         <div className="panel sticky top-2 z-20 mb-4 flex flex-wrap items-center gap-2 px-4 py-2 shadow-float">
           <span className="me-auto">
@@ -494,6 +525,54 @@ export default function Dashboard() {
     </>
   )
 }
+const vmOrder: Record<string, (a: Vm, b: Vm) => number> = {
+  name: (a, b) => a.name.localeCompare(b.name),
+  status: (a, b) => b.state.localeCompare(a.state),
+  memory: (a, b) => (b.stat.memory ?? 0) - (a.stat.memory ?? 0),
+  cpu: (a, b) => (b.stat.cpu ?? 0) - (a.stat.cpu ?? 0),
+}
+const VmTable = ({ vms }: { vms: Vm[] }) => (
+  <div className="panel overflow-x-auto">
+    <table className="table-list">
+      <thead>
+        <tr>
+          <th>{t('Name')}</th>
+          <th>{t('Status')}</th>
+          <th>{t('Address')}</th>
+          <th>CPU</th>
+          <th>{t('Memory')}</th>
+          <th>{t('Disk')}</th>
+          <th>
+            <span className="sr-only">{t('Actions')}</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {vms.map((v) => (
+          <tr key={v.id}>
+            <td>
+              <Link to={`/vms/${v.id}` as string} className="font-medium hover:underline">
+                {v.name}
+              </Link>
+            </td>
+            <td>
+              <VmBadge v={v} />
+            </td>
+            <td className="font-mono text-sm">{vmHost(v) && <Sensitive copyable>{vmHost(v)!}</Sensitive>}</td>
+            <td data-label="CPU">{percent(v.stat.cpu ?? 0)}</td>
+            <td data-label={t('Memory')}>{bytes(v.stat.memory ?? 0)}</td>
+            <td data-label={t('Disk')}>{bytes(v.stat.disk ?? 0)}</td>
+            <td>
+              <div className="flex justify-end">
+                <VmPower v={v} />
+              </div>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+)
 function FolderDialog({ folder, onClose }: { folder: { id?: string; name: string }; onClose: () => void }) {
   const [name, setName] = useState(folder.name)
   return (

@@ -1,9 +1,14 @@
 # Airlink with Docker Compose. Copy .env.example to .env, fill it in and run: docker compose up -d
+# The first start builds the images on this machine.
 # The guide is in the documentation under Installation, Docker Compose.
 name: airlink
 services:
   panel:
-    image: ghcr.io/pika4manu/airlink-panel:${AIRLINK_VERSION:?Set AIRLINK_VERSION in .env}
+    image: airlink-panel:${AIRLINK_VERSION:?Set AIRLINK_VERSION in .env}
+    build:
+      context: https://github.com/pika4manu/trashlink.git#v${AIRLINK_VERSION}
+      dockerfile: deploy/docker/panel.Dockerfile
+      args: { VERSION: "${AIRLINK_VERSION}" }
     restart: unless-stopped
     environment:
       AIRLINK_URL: https://${AIRLINK_DOMAIN:?Set AIRLINK_DOMAIN in .env}
@@ -34,10 +39,14 @@ services:
     volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
     depends_on: [panel]
     networks: [airlink]
-  # Optional: runs game servers on this machine. Start it with: docker compose --profile node up -d
+  # Optional: runs servers on this machine. Start it with: docker compose --profile node up -d
   # It controls Docker, so it has the rights of root on this machine, like the normal installation.
   daemon:
-    image: ghcr.io/pika4manu/airlink-daemon:${AIRLINK_VERSION}
+    image: airlink-daemon:${AIRLINK_VERSION:?Set AIRLINK_VERSION in .env}
+    build:
+      context: https://github.com/pika4manu/trashlink.git#v${AIRLINK_VERSION}
+      dockerfile: deploy/docker/daemon.Dockerfile
+      args: { VERSION: "${AIRLINK_VERSION}" }
     profiles: [node]
     restart: unless-stopped
     privileged: true

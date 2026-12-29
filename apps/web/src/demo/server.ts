@@ -53,13 +53,17 @@ get('/servers', (c) => {
   const q = c.q
   const word = (q.get('q') ?? q.get('search') ?? '').toLowerCase()
   const others = q.get('scope') === 'others'
+  const kind = q.get('kind') ?? 'server'
   const l = visible(
     ['all', 'admin', 'others'].includes(q.get('scope') ?? '') || q.get('all') === 'true',
   ).filter(
     (s) =>
+      (kind === 'all' || s.kind === kind) &&
       (!others || s.relation === 'admin') &&
       (!word ||
-        `${s.name} ${s.shortId} ${s.owner.username} ${s.address?.port}`.toLowerCase().includes(word)) &&
+        `${s.name} ${s.shortId} ${s.owner.username} ${s.address?.port} ${s.site?.host}`
+          .toLowerCase()
+          .includes(word)) &&
       (!q.get('status') || s.status === q.get('status')) &&
       (!q.get('nodeId') || s.node.id === q.get('nodeId')) &&
       (!q.get('ownerId') || s.owner.id === q.get('ownerId')) &&
@@ -261,6 +265,7 @@ get('/jobs/{jobId}/log', (c) => ({
 }))
 on('POST /jobs/{jobId}/cancel', (c) => cancel(c.p.jobId!))
 get('/notifications', (c) => ({ ...page(notes, c.q), unread: notes.filter((n) => !n.readAt).length }))
+on('DELETE /notifications', () => void notes.splice(0))
 on('POST /notifications/read', (c) => {
   for (const n of notes) if (!c.b.ids || c.b.ids.includes(n.id)) n.readAt ??= ago(0)
 })
@@ -339,6 +344,102 @@ on(`POST ${S}/subdomains`, (c) => {
     url: c.b.kind === 'web' ? `https://${c.b.name}.${domain.name}` : null,
   })
   return { id: k }
+})
+// ── Websites ──────────────────────────────────────────────────────────────────
+type Site = Result<'/servers/{serverId}/site'>
+type Address = Result<'/servers/{serverId}/addresses'>['items'][number]
+const versions = { build: ['24', '22'], node: ['24', '22'], php: ['8.4', '8.3'], python: ['3.13', '3.12'] }
+const sites = per((s): Site & { env: string } => ({
+  type: 'auto',
+  detected: (s.site?.type ?? 'static') as Site['detected'],
+  suggestion: null,
+  version: '',
+  versions,
+  root: '',
+  buildCommand: '',
+  startCommand: '',
+  redirect: true,
+  publishedAt: ago(60 * 5),
+  job: null,
+  git: false,
+  env: '',
+}))
+const panelAt = { host: 'panel.example.com', ips: ['203.0.113.5'] }
+const webDomain = { id: id(), name: 'example.com' }
+const address = (b: any, main = false): Address => {
+  const host = b.host ?? `${b.name}.${webDomain.name}`
+  return { id: id(), host, url: `https://${host}/`, main, verified: true, connected: !b.host, proof: null }
+}
+const addresses = per((s): Address[] => (s.site?.host ? [address({ host: s.site.host }, true)] : []))
+const show = (s: Server) => {
+  const m = addresses(s).find((a) => a.main)
+  if (s.site) s.site = { ...s.site, host: m?.host ?? null, url: m?.url ?? null }
+}
+const publishSite = (s: Server) => {
+  const jobId = job('site.publish', s, {
+    phases: ['downloading_image', 'building', 'starting'],
+    seconds: 6,
+    lines: ['npm ci', 'added 212 packages', 'npm run build', 'built in 1.84s', 'The website is ready.'],
+    done: () => {
+      sites(s).publishedAt = ago(0)
+      setStatus(s, 'running')
+    },
+  })
+  sites(s).job = { id: jobId, status: 'running', error: null }
+  return { jobId }
+}
+get(`${S}/site`, (c) => {
+  const { env: _, ...x } = sites(at(c))
+  return x
+})
+get(`${S}/site/env`, (c) => ({ env: sites(at(c)).env }))
+on(`PATCH ${S}/site`, (c) => void Object.assign(sites(at(c)), c.b))
+on(`POST ${S}/site/publish`, (c) => publishSite(at(c)))
+get(`${S}/addresses`, (c) => {
+  const s = at(c)
+  return { items: addresses(s), domains: [webDomain], limit: s.featureLimits.subdomains, target: panelAt }
+})
+on(`POST ${S}/addresses`, (c) => {
+  const s = at(c)
+  const a = address(c.b, !addresses(s).length)
+  addresses(s).push(a)
+  show(s)
+  return a
+})
+on(`POST ${S}/addresses/{addressId}/check`, () => ({ verified: true, pointsHere: true }))
+on(`POST ${S}/addresses/{addressId}/main`, (c) => {
+  const s = at(c)
+  for (const a of addresses(s)) a.main = a.id === c.p.addressId
+  show(s)
+})
+on(`DELETE ${S}/addresses/{addressId}`, (c) => {
+  const s = at(c)
+  drop(addresses(s), c.p.addressId!)
+  if (addresses(s)[0] && !addresses(s).some((a) => a.main)) addresses(s)[0]!.main = true
+  show(s)
+})
+get('/admin/sites/options', () => ({
+  domains: [webDomain],
+  nodes: nodes.map((n) => ({ id: n.id, name: n.name, online: true })),
+  database: true,
+  target: panelAt,
+}))
+on('POST /admin/sites', (c) => {
+  const type = c.b.type === 'auto' ? 'static' : c.b.type
+  const owner = users.find((u) => u.id === c.b.ownerId) ?? self
+  const r = create({ ...c.b, imageId: null }, owner)
+  const s = servers.find((x) => x.id === r.id)!
+  Object.assign(s, {
+    kind: 'site',
+    site: { type, host: null, url: null },
+    address: null,
+    image: { id: id(), name: 'Website', features: [] },
+    featureLimits: { ...s.featureLimits, ...c.b.featureLimits },
+  })
+  sites(s).type = c.b.type
+  if (c.b.address) addresses(s).push(address(c.b.address, true))
+  show(s)
+  return { id: r.id, jobId: publishSite(s).jobId }
 })
 on(`DELETE ${S}/subdomains/{subdomainId}`, (c) => drop(names(at(c)), c.p.subdomainId!))
 

@@ -1,4 +1,4 @@
-//! One game server: its state, container, console and crash handling.
+//! One server: its state, container, console and crash handling.
 
 use crate::app::{App, now};
 use crate::console::{Console, Event, Line, plain};
@@ -389,9 +389,11 @@ impl Server {
         env.extend(["HOME=/home/container".into(), "USER=container".into(), "TERM=xterm-256color".into()]);
         let ports = spec.ports.iter().map(|p| (p.ip.clone(), p.port as u16, p.protocol.clone())).collect();
         // Game images run STARTUP themselves. A plain image such as debian or node would only open its default shell.
-        let cmd = (spec.env.get("STARTUP").is_some_and(|s| !s.trim().is_empty())
+        let sh = || vec!["/bin/sh".to_string(), "-c".into(), STARTUP.into()];
+        let cmd = (!spec.shell
+            && spec.env.get("STARTUP").is_some_and(|s| !s.trim().is_empty())
             && !app.rt.has_entrypoint(&spec.image).await)
-            .then(|| vec!["/bin/sh".into(), "-c".into(), STARTUP.into()]);
+            .then(sh);
         app.rt
             .create(Create {
                 name: name.clone(),
@@ -399,7 +401,7 @@ impl Server {
                 image: &spec.image,
                 user: Some(format!("{0}:{0}", self.uid)),
                 env,
-                entrypoint: None,
+                entrypoint: spec.shell.then(sh),
                 cmd,
                 binds,
                 ports,
@@ -742,7 +744,8 @@ impl Server {
     }
     async fn settle(self: &Arc<Self>, _app: &Arc<App>) -> anyhow::Result<()> {
         for _ in 0..150 {
-            if !self.is_active() {
+            // A restart can be up again between two looks, so everything but "stopping" counts.
+            if self.state() != "stopping" {
                 return Ok(());
             }
             tokio::time::sleep(Duration::from_millis(100)).await;

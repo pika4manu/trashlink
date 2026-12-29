@@ -363,7 +363,7 @@ export default function system(app: FastifyInstance) {
     },
   })
   route('POST /updates/nodes/:nodeId', {
-    summary: 'Update the daemon of a node. Game servers keep running.',
+    summary: 'Update the daemon of a node. Servers keep running.',
     policy: manage,
     status: 202,
     handler: async ({ actor, params }) => {

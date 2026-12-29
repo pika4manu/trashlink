@@ -9,7 +9,7 @@ export default defineConfig({
     starlight({
       title: 'Airlink',
       logo: { light: './src/assets/logo-light.svg', dark: './src/assets/logo-dark.svg' },
-      description: 'Host game servers yourself.',
+      description: 'Host servers, virtual machines and websites yourself.',
       expressiveCode: { defaultProps: { frame: 'none' } },
       customCss: ['./src/styles/airlink.css'],
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/pika4manu/trashlink' }],
@@ -22,6 +22,8 @@ export default defineConfig({
           'administration',
           'eggs',
           'networking',
+          'websites',
+          'virtual-machines',
           'updates',
           'command-line',
           'configuration',

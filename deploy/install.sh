@@ -3,7 +3,7 @@
 #
 #   curl -fsSL https://github.com/pika4manu/trashlink/releases/latest/download/install.sh | sudo bash
 #
-# It downloads a release, checks its signature and hands over to the `airlink` command inside, which also does updates.
+# It checks the signature of a release, builds exactly that code on this machine and hands over to the `airlink` command inside, which also does updates.
 # It asks what to install. Options answer the questions in advance, see --help. Running it again repairs an installation and never removes data.
 set -Eeuo pipefail
 
@@ -55,9 +55,9 @@ Other
   --database-url URL      use this PostgreSQL database instead of a local one
   --direct NAME           domain of this node, so browsers connect to it directly (with --daemon-only)
   --sftp-port N           SFTP port of this node, default 2022
-  --data DIR              folder for game servers, default /var/lib/airlink
+  --data DIR              folder for servers, default /var/lib/airlink
   --channel stable|beta   default stable
-  --channel source        follow the newest code on GitHub and build it on this machine
+  --channel source        follow the newest code on GitHub, without waiting for releases
   --version X             install exactly this version
   --releases URL          where releases are downloaded from
   --skip-checks           continue on an unsupported system
@@ -89,9 +89,10 @@ latest() {
   valid_version "$v" || die "The release information is damaged."
   echo "$v"
 }
-# fetch COMPONENT VERSION: downloads, checks and unpacks to /opt/airlink/COMPONENT/VERSION.
+# fetch COMPONENT VERSION: brings a checked version to /opt/airlink/COMPONENT/VERSION.
+# The signed list of a release names its commit, and this machine builds it. Older releases and Caddy are finished files.
 fetch() {
-  local c=$1 v=$2 dir="$ROOT/$1/$2" t file
+  local c=$1 v=$2 dir="$ROOT/$1/$2" t file commit
   [[ -f $dir/.complete ]] && return 0
   if from_source "$v"; then build "$c" "$v"; return; fi
   mkdir -p "$ROOT/$c"
@@ -101,7 +102,11 @@ fetch() {
   verify "$t/SHA256SUMS" "$t/SHA256SUMS.sig"
   # The list names its version, so an old list cannot be passed off as a new one.
   grep -qx "# airlink $v" "$t/SHA256SUMS" || die "The release files belong to another version."
-  grep -q "  $file\$" "$t/SHA256SUMS" || die "Version $v has no $c for this processor."
+  if ! grep -q "  $file\$" "$t/SHA256SUMS"; then
+    commit=$(sed -n 's/^# commit \([0-9a-f]\{40\}\)$/\1/p' "$t/SHA256SUMS"); rm -rf "$t"
+    [[ -n $commit && $c != caddy ]] || die "Version $v has no $c for this processor."
+    build "$c" "$v" "$commit"; return
+  fi
   get "$RELEASES/v$v/$file" "$t/$file"
   (cd "$t" && grep "  $file\$" SHA256SUMS | sha256sum -c --quiet -) || { rm -rf "$t"; die "$file is damaged. Try again."; }
   mkdir "$t/x"
@@ -121,7 +126,7 @@ builder() { (cd "$ROOT/source" && runuser -u airlink-build -- env -i PATH=/usr/l
 code() { builder git -C "$ROOT/source/code" "$@"; }
 # get_code: brings the newest code and sets SOURCE_VERSION and SOURCE_DAEMON.
 get_code() {
-  need_packages git xz-utils
+  need_packages git xz-utils libatomic1
   id airlink-build >/dev/null 2>&1 || useradd --system --user-group --home-dir "$ROOT/source" --no-create-home --shell /usr/sbin/nologin airlink-build
   install -d -m 755 "$ROOT"; install -d -m 755 -o airlink-build -g airlink-build "$ROOT/source"
   step "Getting the newest code"
@@ -138,22 +143,23 @@ source_version() { # source_version COMMIT
   valid_version "$base" || die "The code does not say which version it is."
   echo "$base.$(code rev-list --count "$1").g$(code rev-parse "$1" | cut -c1-9)"
 }
-# The daemon only gets a new version when its own code changed. If a release has the same code, its finished program is used.
-daemon_version() { # daemon_version COMMIT
-  local last tag; last=$(code log -1 --format=%H "$1" -- daemon proto)
-  tag=$(code tag --list 'v*' --contains "$last" --sort=-v:refname | head -1)
-  if [[ -n $tag ]] && valid_version "${tag#v}"; then echo "${tag#v}"; else source_version "$last"; fi
-}
-build() { # build COMPONENT VERSION
-  local c=$1 v=$2 out="$ROOT/source/out-$1" dir="$ROOT/$1/$2" commit=${2##*.g}
+# The daemon only gets a new version when its own code changed.
+daemon_version() { source_version "$(code log -1 --format=%H "$1" -- daemon proto)"; }
+build() { # build COMPONENT VERSION [COMMIT]: a release says which commit it is, other versions contain it
+  local c=$1 v=$2 out="$ROOT/source/out-$1" dir="$ROOT/$1/$2" commit=${3:-${2##*.g}} daemon=$2
   [[ $c != caddy ]] || die "Caddy comes from a release."
   [[ -n ${SOURCE_VERSION:-} ]] || get_code
-  # Only code that is part of the main branch is ever built.
-  code merge-base --is-ancestor "$commit" origin/main 2>/dev/null && [[ $(source_version "$commit") == "$v" ]] || die "The code has no version $v."
+  if [[ -n ${3:-} ]]; then
+    code cat-file -e "$commit^{commit}" 2>/dev/null || die "The code of version $v could not be found."
+  else
+    # Without a signature, only code that is part of the main branch is ever built.
+    code merge-base --is-ancestor "$commit" origin/main 2>/dev/null && [[ $(source_version "$commit") == "$v" ]] || die "The code has no version $v."
+    daemon=$(daemon_version "$commit")
+  fi
   code checkout -q --force --detach "$commit"
   [[ $c != daemon ]] || need_packages build-essential pkg-config
   step "Building $c $v on this machine"
-  builder env DAEMON_VERSION="$(daemon_version "$commit")" bash "$ROOT/source/code/deploy/build.sh" "$c" "$v" "$out" || die "The $c could not be built, so nothing was changed."
+  builder env DAEMON_VERSION="$daemon" bash "$ROOT/source/code/deploy/build.sh" "$c" "$v" "$out" || die "The $c could not be built, so nothing was changed."
   code checkout -q --force --detach origin/main
   rm -rf "$dir"; mkdir -p "$ROOT/$c"
   cp -r --no-preserve=ownership "$out" "$dir"
@@ -208,9 +214,9 @@ questions() {
   if [[ -z $given ]]; then
     asked=1
     tell ''; tell "  What do you want to install on this machine?"; tell ''
-    tell "  1) Everything    panel and game servers on this machine"
-    tell "  2) Only panel    the website; game servers run on other machines"
-    tell "  3) Only daemon   game servers for a panel that you already have"; tell ''
+    tell "  1) Everything    panel and servers on this machine"
+    tell "  2) Only panel    the website; servers run on other machines"
+    tell "  3) Only daemon   runs servers for a panel that you already have"; tell ''
     case $PARTS in panel) n=2 ;; daemon) n=3 ;; *) n=1 ;; esac
     while :; do ask "Your choice" "$n"; case $REPLY in 1) PARTS=both ;; 2) PARTS=panel ;; 3) PARTS=daemon ;; *) tell "  Type 1, 2 or 3."; continue ;; esac; break; done
   fi
@@ -297,10 +303,9 @@ main() {
   if [[ -z $yes ]] && { exec 3<>/dev/tty; } 2>/dev/null; then questions "$given"; exec 3>&-; fi
   [[ $PARTS != daemon ]] || first=daemon
   virt=$(systemd-detect-virt -c 2>/dev/null || true)
-  [[ $PARTS == panel || -n $skip || -z $virt || $virt == none ]] || die "This machine is a $virt container. Game servers need a real or virtual machine. Use --panel-only here, or --skip-checks to try it."
+  [[ $PARTS == panel || -n $skip || -z $virt || $virt == none ]] || die "This machine is a $virt container. Servers need a real or virtual machine. Use --panel-only here, or --skip-checks to try it."
   local free; free=$(df -Pm /opt 2>/dev/null | awk 'NR==2{print $4}')
-  ((${free:-99999} > 2048)) || die "Only $free MB are free in /opt. Airlink needs 2 GB."
-  [[ $channel != source ]] || ((${free:-99999} > 6144)) || die "Only $free MB are free in /opt. Building Airlink here needs 6 GB."
+  ((${free:-99999} > 6144)) || die "Only $free MB are free in /opt. Building Airlink here needs 6 GB."
   need_packages ca-certificates curl openssl jq tar
 
   if [[ -z $version ]]; then
@@ -310,7 +315,7 @@ main() {
     elif [[ -L $ROOT/$first/current ]]; then version=$(basename "$(readlink "$ROOT/$first/current")"); else version=$(latest "$channel"); fi
   fi
   valid_version "$version" || die "$version is not a version."
-  from_source "$version" || step "Downloading Airlink $version"
+  from_source "$version" || step "Getting Airlink $version"
   fetch "$first" "$version"
   export RELEASE_KEY RELEASES
   [[ $PANEL_CA == @* ]] && PANEL_CA=''

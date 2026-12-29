@@ -18,6 +18,7 @@ import {
   Note,
   PageHeader,
   PasswordInput,
+  Segmented,
   Select,
   Tag,
   Textarea,
@@ -457,7 +458,7 @@ function HostForm({
           </Field>
         </div>
         <Field
-          label={t('Address for game servers')}
+          label={t('Address for servers')}
           optional
           hint={t('If they reach the host under another address.')}
         >
@@ -496,7 +497,9 @@ export function Domains() {
     <div>
       <PageHeader
         title={t('Domains')}
-        description={t('Servers can get names like survival.example.com. Airlink creates the DNS records.')}
+        description={t(
+          'Servers and websites can get names like shop.example.com. Airlink creates the DNS records.',
+        )}
         actions={
           <Button variant="primary" onClick={() => setEdit({})}>
             {t('Connect domain')}
@@ -509,7 +512,12 @@ export function Domains() {
           empty={
             q.data &&
             !q.data.length && (
-              <EmptyState title={t('No domains')} hint={t('Works with domains at Cloudflare.')} />
+              <EmptyState
+                title={t('No domains')}
+                hint={t(
+                  'Works with domains at Cloudflare, or for websites with a wildcard record at any provider.',
+                )}
+              />
             )
           }
         >
@@ -560,6 +568,7 @@ export function Domains() {
 function DomainForm({ x, onClose }: { x: Partial<Domain>; onClose: () => void }) {
   const [f, setF] = useState({
     name: x.name ?? '',
+    provider: (x.provider ?? 'cloudflare') as string,
     token: '',
     reserved: x.reserved ?? ['www', 'mail', 'panel', 'api', 'admin'],
     perServer: x.perServer ?? 1,
@@ -572,13 +581,13 @@ function DomainForm({ x, onClose }: { x: Partial<Domain>; onClose: () => void })
         submit={t('Save')}
         cancel={onClose}
         onSubmit={async () => {
-          const { name, token, ...r } = f
+          const { name, token, provider, ...r } = f
           await (x.id
             ? api.patch('/admin/domains/{domainId}', {
                 path: { domainId: x.id },
                 body: { ...r, ...(token ? { token } : {}) },
               })
-            : api.post('/admin/domains', { body: { ...r, name, token } }))
+            : api.post('/admin/domains', { body: { ...r, name, token, provider: provider as any } }))
           await refresh('/admin/domains')
           onClose()
         }}
@@ -594,22 +603,42 @@ function DomainForm({ x, onClose }: { x: Partial<Domain>; onClose: () => void })
             />
           </Field>
         )}
-        <Field
-          label={t('Cloudflare API token')}
-          name="token"
-          hint={
-            x.id
-              ? t('Empty keeps the current one.')
-              : t('Needs the permission “Zone, DNS, Edit” for this domain.')
-          }
-        >
-          <PasswordInput
-            required={!x.id}
-            autoComplete="off"
-            value={f.token}
-            onChange={(e) => set({ token: e.target.value })}
+        {!x.id && (
+          <Segmented
+            label={t('DNS')}
+            value={f.provider}
+            onChange={(provider) => set({ provider })}
+            options={[
+              { value: 'cloudflare', label: 'Cloudflare' },
+              { value: 'manual', label: t('Wildcard record') },
+            ]}
           />
-        </Field>
+        )}
+        {f.provider === 'manual' ? (
+          <Note>
+            {t(
+              'Only for websites. Create one record at your provider: *.{name} pointing to this panel. Then every name works at once.',
+              { name: f.name || 'example.com' },
+            )}
+          </Note>
+        ) : (
+          <Field
+            label={t('Cloudflare API token')}
+            name="token"
+            hint={
+              x.id
+                ? t('Empty keeps the current one.')
+                : t('Needs the permission “Zone, DNS, Edit” for this domain.')
+            }
+          >
+            <PasswordInput
+              required={!x.id}
+              autoComplete="off"
+              value={f.token}
+              onChange={(e) => set({ token: e.target.value })}
+            />
+          </Field>
+        )}
         <Field label={t('Names per server')}>
           <NumberInput min={0} value={f.perServer} onChange={(perServer) => set({ perServer })} />
         </Field>

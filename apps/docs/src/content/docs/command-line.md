@@ -10,7 +10,7 @@ The installer adds the command `airlink`. Most of it needs `sudo`.
 | :-------------------------------------------- | :------------------------------------------------------ |
 | `airlink status`                              | What runs, and since when                               |
 | `airlink logs [panel\|daemon\|web\|update]`   | Logs. `-f` follows them, `-n 500` shows more            |
-| `airlink restart`                             | Restarts Airlink. Game servers keep running             |
+| `airlink restart`                             | Restarts Airlink. Servers keep running                  |
 | `airlink address [NAME]`                      | Shows or changes the address, with automatic HTTPS      |
 | `airlink update [--check]`                    | [Updates](../updates/)                                  |
 | `airlink setup-link`                          | Link to create the first account, if there is none yet  |

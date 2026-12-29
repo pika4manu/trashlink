@@ -145,7 +145,7 @@ queued → running → succeeded
 **Versioning.** `Hello` carries `protocol {major, minor}`, the daemon version and a capability list.
 
 - A minor version only adds. Unknown fields are ignored and features are gated on capabilities.
-- The panel supports its own major and the previous one. On any other, both sides show: _"Node 'fra-1' speaks protocol 1, this panel needs 2 or 3. Update the daemon: `airlink update`."_ Game servers keep running and the node is marked **incompatible**, not offline.
+- The panel supports its own major and the previous one. On any other, both sides show: _"Node 'fra-1' speaks protocol 1, this panel needs 2 or 3. Update the daemon: `airlink update`."_ Servers keep running and the node is marked **incompatible**, not offline.
 
 **Messages** (envelope: `id`, `reply_to`, `body`)
 
@@ -210,6 +210,10 @@ Install scripts run in a separate container with no host access beyond the serve
 **SFTP.** Built in with russh. **Account passwords are not accepted over SFTP.** Users create SFTP passwords or add SSH keys, so a compromised node never sees a reusable account password.
 
 **Measured:** 15 MB memory and no measurable CPU when idle, one 24 MB file. The [performance page](../apps/docs/src/content/docs/performance.md) has all numbers.
+
+**Websites.** A website is a row in `servers` with `is_site` plus one in `sites`, so files, backups, Git, limits, Radar and moving work without own code (`apps/api/src/modules/sites`). Publishing looks at the files, runs `publishScript` in a container on the node, then starts the matching image, always on port 8080 without an open port. Requests arrive at the panel, which finds the website by its host name and passes them through the daemon, WebSockets included. Caddy asks the panel before it gets a certificate for a name.
+
+**Virtual machines.** Optional per node, in `daemon/crates/airlinkd/src/vm`. The panel always sends the complete wanted state (`SyncVms`), and the daemon makes the node match it: tap devices `alv<number>`, the nftables table `inet airlink_vm`, tunnels `wgal<number>` and one QEMU process per machine. QEMU runs as its own systemd unit with its own user, so machines survive a restart of the daemon. The daemon is the only client of a machine's serial port, keeps the last 64 KiB and shares it with every open console. Changes to disks, images and backups are jobs. Machines have no bridge: the node routes each address to its tap device, which leaves no way to pretend to be a neighbour. Nodes of a cluster exchange files directly over TLS on their talk address, with certificates they reported to the panel and a signed permission per file.
 
 ## 10. Eggs
 
@@ -291,6 +295,7 @@ The numbered files in `apps/api/migrations` are the reference. Conventions: UUID
 | Nodes and eggs | `nodes` `node_events` `locations` `images` `image_versions`                                                                                                                                                                          |
 | Work           | `jobs` `job_logs` `automations` `automation_runs` `idempotency_keys`                                                                                                                                                                 |
 | Data           | `backup_targets` `backup_repositories` `backups` `node_backups` `node_backup_items` `database_hosts` `databases` `git_links` `git_deploys` `dns_domains` `subdomains`                                                                |
+| Machines       | `vms` `vm_hosts` `vm_pools` `vm_networks` `vm_tunnels` `vm_addresses` `vm_forwards` `vm_disks` `vm_images` `vm_image_files` `vm_backups` `vm_names` `vm_clusters`                                                                    |
 | Watching       | `metrics_raw` `metrics_5m` `metrics_1h` `metrics_1d` `alert_rules` `alerts` `notifications` `notification_channels` `audit_log`                                                                                                      |
 | Help           | `tickets` `ticket_messages` `ticket_attachments` `ticket_categories` `canned_replies` `support_grants` `announcements` `announcement_dismissals` `scan_findings` `scan_ignores` `hash_reports`                                       |
 | Extending      | `plugins` `plugin_kv` `themes` `registries` `webhooks` `webhook_deliveries` `migrations` `migration_map` `settings`                                                                                                                  |
@@ -319,9 +324,11 @@ The installer uses system packages and systemd. This avoids needing Docker for p
 
 Passkeys need a domain, because WebAuthn does not allow an IP address as its identifier. The UI explains this and offers TOTP. OAuth providers usually need a domain too.
 
-**Updates.** Check the signature → back up database and settings → start the new version, which migrates the database → check its health. If that fails, the old version and the backup come back. Updating the daemon does not stop game servers. The panel only writes a wish into a folder; a separate systemd service with the needed rights carries it out.
+**Updates.** Check the signature → back up database and settings → start the new version, which migrates the database → check its health. If that fails, the old version and the backup come back. Updating the daemon does not stop servers. The panel only writes a wish into a folder; a separate systemd service with the needed rights carries it out.
 
-**Channel `source`.** `deploy/build.sh` builds a commit of the main branch as the account `airlink-build`, and the result goes through the same update. Versions are `<version of the changelog>.<number of commits>.g<commit>`, so they sort like releases. The daemon keeps its version while `daemon/` and `proto/` do not change, and uses the binary of a release with the same code. The panel asks GitHub for the newest commit but only requests "source"; the updater decides what is built. Releases also reuse an unchanged daemon (`deploy/reuse-daemon.sh`).
+**Built on the server.** GitHub only signs. `SHA256SUMS` of a release names its commit, and every machine builds this commit with `deploy/build.sh` as the account `airlink-build`. Only Caddy is a finished file.
+
+**Channel `source`.** Builds the newest commit of the main branch in the same way, without a signature. Versions are `<version of the changelog>.<number of commits>.g<commit>`, so they sort like releases. The daemon keeps its version while `daemon/` and `proto/` do not change. The panel asks GitHub for the newest commit but only requests "source"; the updater decides what is built.
 
 **Programs on the PC.** `deploy/windows/` holds a helper for Windows that the setup compiles on the PC. `airlink://` links carry a ticket for one use, which the helper exchanges for a short-lived key (`modules/desktop.ts`).
 

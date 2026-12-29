@@ -36,6 +36,7 @@ pub struct App {
     pub ext_http: reqwest::Client,
     pub modules: crate::ext::Modules,
     pub node: Mutex<NodeInfo>,
+    pub vms: crate::vm::Vms,
 }
 pub fn now() -> i64 {
     crate::console::now_ms() / 1000
@@ -72,6 +73,7 @@ impl App {
             ext_http: crate::fetch::strict(&cfg)?,
             modules: crate::ext::Modules::default(),
             node: Mutex::default(),
+            vms: crate::vm::Vms::default(),
             store,
             cfg,
             key,

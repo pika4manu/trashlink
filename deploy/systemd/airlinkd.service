@@ -1,5 +1,5 @@
 [Unit]
-Description=Airlink daemon (runs game servers)
+Description=Airlink daemon (runs servers)
 After=network.target docker.service
 Wants=docker.service
 StartLimitIntervalSec=0
@@ -8,7 +8,7 @@ StartLimitIntervalSec=0
 ExecStart=/opt/airlink/daemon/current/airlinkd run
 Restart=always
 RestartSec=3
-# Game servers are containers of Docker. They keep running while the daemon restarts or updates.
+# Servers are containers of Docker. They keep running while the daemon restarts or updates.
 KillMode=process
 TimeoutStopSec=30
 LimitNOFILE=1048576

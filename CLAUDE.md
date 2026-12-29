@@ -1,6 +1,6 @@
 # Airlink V2
 
-Self-hosted game server panel. TypeScript panel (`apps/`, `packages/`) and Rust daemon (`daemon/`).
+Self-hosted panel for servers, websites and, experimental, virtual machines. TypeScript panel (`apps/`, `packages/`) and Rust daemon (`daemon/`).
 
 Panel, daemon, installer and tests exist. `docs/ROADMAP.md` says what is finished and what is not.
 

@@ -855,7 +855,7 @@ export function SystemPage() {
               name="updates"
               title={t('Automatic updates')}
               description={t(
-                'Airlink backs itself up first and goes back to the old version if the new one does not start. Game servers keep running.',
+                'Airlink backs itself up first and goes back to the old version if the new one does not start. Servers keep running.',
               )}
             >
               {(g, set) => (
@@ -1104,7 +1104,7 @@ function Updates() {
                         if (
                           await confirm({
                             title: t('Update to {version}?', { version: d.available!.version }),
-                            body: t('The panel is away for about a minute. Game servers keep running.'),
+                            body: t('The panel is away for about a minute. Servers keep running.'),
                             action: t('Update'),
                           })
                         )
@@ -1182,7 +1182,7 @@ function Backups() {
     <Panel
       flush
       title={t('Backups of the panel')}
-      description={t('Accounts, servers, settings and keys. Not the files of game servers.')}
+      description={t('Accounts, servers, settings and keys. Not the files of servers.')}
       actions={
         <Button
           busy={act.busy}

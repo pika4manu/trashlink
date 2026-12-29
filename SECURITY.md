@@ -17,7 +17,7 @@ Security fixes go into the newest release. Installations with automatic updates 
 The [threat model](docs/THREAT_MODEL.md) says what Airlink protects against. We are most interested in ways for
 
 - a user to reach servers, files or data of somebody else,
-- a game server, egg or archive to get out of its container or folder,
+- a server, website, egg or archive to get out of its container or folder,
 - a node to influence the panel or other nodes,
 - a plugin of a daemon (WebAssembly) to do more than it was allowed to,
 - anyone to run a release that we did not sign.

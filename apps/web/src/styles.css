@@ -410,3 +410,10 @@
     text-shadow: 1.5px 1.5px 0 #3f3f3f;
   }
 }
+
+/* A setting that somebody just looked for. */
+[data-found] {
+  border-radius: var(--radius-md, 8px);
+  outline: 2px solid var(--info);
+  outline-offset: 6px;
+}

@@ -24,7 +24,9 @@ With **People can create servers themselves**, everyone can create servers withi
 - **copy** it, or save it as a template,
 - **suspend** it. Its files stay, but nobody can start it.
 
-Deleted servers can be restored for a day.
+Deleted servers can be restored for a day, in this list or from the bell of their owner.
+
+[Websites](../websites/) and [virtual machines](../virtual-machines/) have their own lists under **Administration**, which work in the same way. Only administrators create them.
 
 ## Alerts
 
@@ -40,7 +42,7 @@ Under **Alerts** you say when you want to know something: a node is offline, a d
 
 ## Scanner
 
-The scanner looks for miners, stolen logins and known malware in servers. It never deletes anything. You see what it found and why, and decide. It asks VirusTotal only for checksums, and sends files only if you allow it.
+The scanner looks for miners, stolen logins and known malware in servers and websites. It never deletes anything. You see what it found and why, and decide. It asks VirusTotal only for checksums, and sends files only if you allow it.
 
 Files in tickets are checked as well, as soon as they arrive. Only support sees the result next to the file: nothing found, look at this first, or malware suspected. Airlink looks into `zip` and `jar` files. It says so when it could not read a file, for example a `rar` archive or one with a password. With a key for VirusTotal it also asks for the checksum. The file itself is never sent.
 

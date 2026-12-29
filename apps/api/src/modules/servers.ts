@@ -15,6 +15,7 @@ import WebSocket from 'ws'
 import { z } from 'zod'
 import { audit, diff } from '../core/audit.ts'
 import { bus } from '../core/bus.ts'
+import { config } from '../core/config.ts'
 import { randomToken, uuidv7 } from '../core/crypto.ts'
 import { ApiError, conflict, forbidden, invalid, isUnique, notFound } from '../core/errors.ts'
 import {
@@ -73,6 +74,9 @@ const address = z.object({
 const summary = z.object({
   id: z.string(),
   shortId: z.string(),
+  kind: z.enum(['server', 'site']),
+  /** Only for websites. */
+  site: z.object({ type: z.string(), host: z.string().nullable(), url: z.string().nullable() }).nullable(),
   name: z.string(),
   description: z.string(),
   status: statuses,
@@ -162,6 +166,17 @@ const baseQuery = () =>
         .where('a.is_primary', '=', true)
         .as('address'),
     )
+    .select((e) =>
+      e
+        .selectFrom('sites')
+        .select(
+          sql<any>`json_build_object('type', case type when 'auto' then coalesce(detected, 'static') else type end, 'host', (select host from site_domains d where d.server_id = sites.server_id and d.main))`.as(
+            's',
+          ),
+        )
+        .whereRef('sites.server_id', '=', 'servers.id')
+        .as('site'),
+    )
 type Row = Awaited<ReturnType<ReturnType<typeof baseQuery>['execute']>>[number]
 
 function status(s: Row): z.infer<typeof statuses> {
@@ -175,6 +190,11 @@ function status(s: Row): z.infer<typeof statuses> {
 const toSummary = (s: Row, actor: Actor, prefs: any = null): z.output<typeof summary> => ({
   id: s.id,
   shortId: s.short_id,
+  kind: s.is_site ? 'site' : 'server',
+  site: s.site && {
+    ...(s.site as any),
+    url: (s.site as any).host && `${config.secure ? 'https' : 'http'}://${(s.site as any).host}/`,
+  },
   name: s.name,
   description: s.description,
   status: status(s),
@@ -472,6 +492,7 @@ export async function createServer(
   ownerId: string,
   admin: boolean,
   versionId?: string,
+  kind: 'server' | 'site' = 'server',
 ) {
   await askGuards(
     'server.create',
@@ -506,7 +527,8 @@ export async function createServer(
   await db.transaction().execute(async (trx) => {
     // Serializes placement, so parallel creations cannot overfill a node.
     await sql`select pg_advisory_xact_lock(727276)`.execute(trx)
-    const ports = 1 + spec.ports.length + b.extraPorts
+    // Websites are reached through the panel, so they need no port.
+    const ports = kind === 'site' ? 0 : 1 + spec.ports.length + b.extraPorts
     const nodeId =
       b.nodeId ??
       (await placeServer(
@@ -532,6 +554,7 @@ export async function createServer(
       .insertInto('servers')
       .values({
         id,
+        is_site: kind === 'site',
         short_id: randomBytes(4).toString('hex'),
         external_id: b.externalId ?? null,
         owner_id: ownerId,
@@ -554,8 +577,9 @@ export async function createServer(
       .catch((e) => {
         throw isUnique(e) ? conflict('external_id_taken') : e
       })
-    const got = await takePorts(trx, nodeId, id, ports, b.allocationId)
-    await trx.updateTable('allocations').set({ is_primary: true }).where('id', '=', got[0]!.id).execute()
+    const got = ports ? await takePorts(trx, nodeId, id, ports, b.allocationId) : []
+    if (got[0])
+      await trx.updateTable('allocations').set({ is_primary: true }).where('id', '=', got[0].id).execute()
     spec.ports.forEach((p, i) => {
       if (p.variable && b.variables[p.variable] === undefined)
         variables[p.variable] = String(got[i + 1]!.port)
@@ -809,6 +833,8 @@ export default function servers(app: FastifyInstance) {
   const listQuery = pageQuery.extend({
     /** `others`: servers of other people that you may open because of a role or a ticket. */
     scope: z.enum(['mine', 'all', 'others']).default('mine'),
+    /** Websites are listed on their own. */
+    kind: z.enum(['server', 'site', 'all']).default('server'),
     status: z.string().optional(),
     nodeId: z.uuid().optional(),
     ownerId: z.uuid().optional(),
@@ -844,6 +870,7 @@ export default function servers(app: FastifyInstance) {
             ]),
           )
       else b = b.where(serverScope(actor, q.scope === 'mine') as any)
+      if (q.kind !== 'all') b = b.where('servers.is_site', '=', q.kind === 'site')
       if (q.search)
         b = b.where((e) =>
           e.or([
@@ -852,6 +879,13 @@ export default function servers(app: FastifyInstance) {
             e('servers.description', 'ilike', like(q.search!)),
             e('users.username', 'ilike', like(q.search!)),
             e('images.name', 'ilike', like(q.search!)),
+            e.exists(
+              e
+                .selectFrom('site_domains')
+                .select('id')
+                .whereRef('server_id', '=', 'servers.id')
+                .where(sql<string>`host::text`, 'ilike', like(q.search!)),
+            ),
             e.exists(
               e
                 .selectFrom('allocations')
@@ -973,6 +1007,7 @@ export default function servers(app: FastifyInstance) {
           .selectFrom('images')
           .innerJoin('image_versions as v', 'v.id', 'images.current_version_id')
           .select(['images.id', 'images.name', 'images.description', 'v.normalized'])
+          .where('images.builtin', 'is', null)
           .orderBy('images.name')
           .execute()
       ).map((i) => {

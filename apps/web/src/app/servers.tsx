@@ -3,8 +3,10 @@ import { Link } from '@tanstack/react-router'
 import {
   Archive,
   Copy,
+  ExternalLink,
   Folder,
   FolderInput,
+  Globe,
   OctagonX,
   Play,
   RotateCw,
@@ -34,6 +36,7 @@ import {
   toastError,
   useAction,
 } from '../ui/core.tsx'
+import { siteName } from './site.tsx'
 
 export type Server = Item<Result<'/servers'>>
 export type Detail = Result<'/servers/{serverId}'>
@@ -230,9 +233,16 @@ export function ServerMenu({
     <Menu
       label={t('Actions for {name}', { name: s.name })}
       items={[
-        { label: t('Console'), icon: <Terminal />, to: b },
+        s.kind === 'site'
+          ? { label: t('Overview'), icon: <Globe />, to: b }
+          : { label: t('Console'), icon: <Terminal />, to: b },
         { label: t('Files'), icon: <FolderInput />, to: `${b}/files` },
         { label: t('Backups'), icon: <Archive />, to: `${b}/backups` },
+        !!s.site?.url && {
+          label: t('Open website'),
+          icon: <ExternalLink />,
+          onClick: () => void window.open(s.site!.url!, '_blank', 'noreferrer'),
+        },
         s.address && {
           label: t('Copy address'),
           icon: <Copy />,
@@ -323,15 +333,78 @@ export function ServerCard({
   }
   const p = s.prefs as Prefs
   return (
+    <Card
+      href={href}
+      name={s.name}
+      bad={s.status === 'crashed'}
+      background={s.background}
+      icon={
+        <>
+          {select}
+          <ServerIcon s={s} />
+        </>
+      }
+      star={p?.favorite}
+      status={<StatusBadge status={s.status} />}
+      owner={s.relation !== 'owner' && s.owner.username}
+      online={s.node.online}
+      actions={
+        <>
+          <PowerButtons id={s.id} status={s.status} can={always} />
+          {menu}
+        </>
+      }
+      on={on}
+      cpu={[u?.cpu ?? 0, s.limits.cpu]}
+      memory={[u?.memory ?? 0, s.limits.memory]}
+      disk={[u?.disk, s.limits.disk]}
+      address={s.site ? s.site.host : s.address ? addressOf(s.address) : null}
+      {...(s.site ? { url: s.site.url, noAddress: t('No domain') } : {})}
+      info={
+        on && typeof u?.players === 'number'
+          ? t('{n, plural, one {# player} other {# players}}', { n: u.players })
+          : s.site
+            ? siteName(s.site.type)
+            : s.image.name
+      }
+      tags={p?.tags}
+    />
+  )
+}
+/** One look for everything that runs: servers, websites and virtual machines. */
+export function Card(c: {
+  href: string
+  name: string
+  bad?: boolean
+  background?: string | null
+  icon?: ReactNode
+  star?: boolean
+  status: ReactNode
+  owner?: string | false
+  online: boolean
+  actions: ReactNode
+  on: boolean
+  /** What is used, and the limit. 0 is no limit. */
+  cpu: [number, number]
+  memory: [number, number]
+  disk: [number | undefined, number]
+  address: string | null
+  /** Opens the address instead of copying it. */
+  url?: string | null
+  noAddress?: string
+  info: ReactNode
+  tags?: string[]
+}) {
+  return (
     <article
       className={clsx(
         'panel relative grid grid-cols-1 content-start gap-3 overflow-hidden px-4 py-3.5 transition-colors duration-100 hover:border-ctl',
-        s.status === 'crashed' && 'border-bad',
+        c.bad && 'border-bad',
       )}
       style={
-        s.background
+        c.background
           ? {
-              backgroundImage: `linear-gradient(color-mix(in oklab, var(--panel) 45%, transparent), color-mix(in oklab, var(--panel) 85%, transparent)), url(${JSON.stringify(s.background)})`,
+              backgroundImage: `linear-gradient(color-mix(in oklab, var(--panel) 45%, transparent), color-mix(in oklab, var(--panel) 85%, transparent)), url(${JSON.stringify(c.background)})`,
               backgroundSize: 'cover',
               backgroundPosition: 'center',
             }
@@ -339,64 +412,64 @@ export function ServerCard({
       }
     >
       <div className="flex items-start gap-3">
-        {select}
-        <ServerIcon s={s} />
+        {c.icon}
         <div className="min-w-0 flex-1">
           <h3 className="flex items-center gap-1.5 text-lg font-semibold">
-            <Link to={href} className="min-w-0 truncate after:absolute after:inset-0">
-              {s.name}
+            <Link to={c.href} className="min-w-0 truncate after:absolute after:inset-0">
+              {c.name}
             </Link>
-            {p?.favorite && (
+            {c.star && (
               <Star className="size-3.5 flex-none fill-current text-dim" aria-label={t('Favorite')} />
             )}
           </h3>
           <p className="flex flex-wrap items-center gap-x-3">
-            <StatusBadge status={s.status} />
-            {s.relation !== 'owner' && <span className="text-sm text-dim">{s.owner.username}</span>}
-            {!s.node.online && <span className="text-sm text-warn">{t('Node offline')}</span>}
+            {c.status}
+            {c.owner && <span className="text-sm text-dim">{c.owner}</span>}
+            {!c.online && <span className="text-sm text-warn">{t('Node offline')}</span>}
           </p>
         </div>
-        <div className="relative z-1 -me-2 flex">
-          {<PowerButtons id={s.id} status={s.status} can={always} />}
-          {menu}
-        </div>
+        <div className="relative z-1 -me-2 flex">{c.actions}</div>
       </div>
       <div className="grid grid-cols-3 gap-3">
         <Usage
           label="CPU"
-          value={on ? percent(u?.cpu ?? 0) : '–'}
-          {...(s.limits.cpu ? { sub: percent(s.limits.cpu) } : {})}
-          now={on ? (u?.cpu ?? 0) : 0}
-          max={s.limits.cpu || 100}
+          value={c.on ? percent(c.cpu[0]) : '–'}
+          {...(c.cpu[1] ? { sub: percent(c.cpu[1]) } : {})}
+          now={c.on ? c.cpu[0] : 0}
+          max={c.cpu[1] || 100}
         />
         <Usage
           label="RAM"
-          value={on ? bytes(u?.memory ?? 0) : '–'}
-          {...(s.limits.memory ? { sub: bytes(s.limits.memory) } : {})}
-          now={on ? (u?.memory ?? 0) : 0}
-          max={s.limits.memory}
+          value={c.on ? bytes(c.memory[0]) : '–'}
+          {...(c.memory[1] ? { sub: bytes(c.memory[1]) } : {})}
+          now={c.on ? c.memory[0] : 0}
+          max={c.memory[1]}
         />
         <Usage
           label={t('Disk')}
-          value={u ? bytes(u.disk) : '–'}
-          {...(s.limits.disk ? { sub: bytes(s.limits.disk) } : {})}
-          now={u?.disk ?? 0}
-          max={s.limits.disk}
+          value={c.disk[0] === undefined ? '–' : bytes(c.disk[0])}
+          {...(c.disk[1] ? { sub: bytes(c.disk[1]) } : {})}
+          now={c.disk[0] ?? 0}
+          max={c.disk[1]}
         />
       </div>
       <div className="flex items-center gap-3 text-sm text-dim">
         <span className="relative z-1 min-w-0 truncate font-mono">
-          {s.address ? <Sensitive copyable>{addressOf(s.address)}</Sensitive> : t('No port')}
+          {c.url ? (
+            <a className="hover:underline" href={c.url} target="_blank" rel="noreferrer">
+              {c.address}
+            </a>
+          ) : c.address ? (
+            <Sensitive copyable>{c.address}</Sensitive>
+          ) : (
+            (c.noAddress ?? t('No port'))
+          )}
         </span>
-        <span className="ms-auto truncate">
-          {on && typeof u?.players === 'number'
-            ? t('{n, plural, one {# player} other {# players}}', { n: u.players })
-            : s.image.name}
-        </span>
+        <span className="ms-auto truncate">{c.info}</span>
       </div>
-      {p?.tags?.length > 0 && (
+      {!!c.tags?.length && (
         <div className="flex flex-wrap gap-1">
-          {p.tags.map((x) => (
+          {c.tags.map((x) => (
             <Tag key={x}>{x}</Tag>
           ))}
         </div>

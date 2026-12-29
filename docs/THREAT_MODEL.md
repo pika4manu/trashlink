@@ -8,7 +8,7 @@ Reviewed row by row against the code on 2026-12-28. The right column says how a 
 2. Files, consoles, databases and backups of each server
 3. Credentials: passwords, sessions, API keys, storage, DNS and database secrets
 4. Personal data: emails, IPs, tickets, activity
-5. Availability of running game servers
+5. Availability of running servers and websites
 
 ## Attackers and what they must not achieve
 
@@ -18,7 +18,7 @@ Reviewed row by row against the code on 2026-12-28. The right column says how a 
 | User                   | An account                        | Access to other tenants, admin rights, more than their quota                          |
 | Subuser                | Some rights on one server         | More rights, persistence after removal or expiry                                      |
 | Limited admin          | Some admin rights                 | Rights outside their nodes or permissions, hiding actions from the log                |
-| Game server            | Arbitrary code in a container     | Reaching the host, other servers, node services or cloud metadata                     |
+| Server or website      | Arbitrary code in a container     | Reaching the host, other servers, node services or cloud metadata                     |
 | Egg author             | Install script and startup config | Host access                                                                           |
 | Plugin or theme author | Code run by an admin's choice     | Silent installation, tampering with a published version                               |
 | Compromised node       | Root on one node, its key         | Controlling the panel or other nodes, other nodes' secrets, reusable user credentials |
@@ -73,6 +73,32 @@ What a compromised node **can** do: read, change and delete the data of servers 
 | Hostile install script                | Separate container with limits and timeout; script shown before import; a changed script needs approval | `infra.spec.ts`              |
 | Abuse of mounts                       | The panel's list **and** one on the node, owned by root, must both allow it                             | `import.rs`, `infra.spec.ts` |
 
+### Websites
+
+| Threat                                  | Protection                                                                                                                                      | Proof           |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| Taking over the domain of somebody else | Users prove a domain with a TXT record, and a name counts only once proven. Connected domains only allow free, not reserved names.              | `sites.test.ts` |
+| Build steps that attack the node        | They run in a container with the same limits and network rules as servers, and values arrive as variables, never as part of the script          | `publish.ts`    |
+| Reading settings over the web           | `.site`, hidden files and the database folder are not served; variables are stored encrypted                                                    | Tried by hand   |
+| Certificates for any name               | Caddy asks the panel first, unknown names get none                                                                                              | Tried by hand   |
+| Stealing the session of the panel       | The session cookie belongs only to the address of the panel and is not passed on. Do not put websites below a name whose cookies matter to you. | Review          |
+
+### Virtual machines
+
+| Threat                               | Control                                                                                                                                        | Test                 |
+| :----------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------- | :------------------- |
+| Escape from QEMU to the machine      | An own user for each machine, the sandbox of QEMU, only its own disks, no libvirt and no management port                                       | Review               |
+| Settings that become options of QEMU | Names, addresses and ids are checked by the daemon again; commas are escaped                                                                   | `qemu.rs`            |
+| Hostile disk images                  | Only `qcow2` and `raw` without a backing or data file; reading runs with limits and as an own user; downloads by the panel's list only         | `jobs.rs`, Review    |
+| Using addresses of others            | Rules of the node drop every packet with a foreign sender; a machine does not start without its rules                                          | `net.rs`             |
+| Owner widens a name that is only SSH | The lock comes before the rules of the owner, and only administrators change it                                                                | `net.rs`             |
+| A node reads files of another        | Nodes talk over TLS with pinned certificates. The panel signs one permission for one file, one direction and two nodes, valid for a short time | `peer.rs`, Review    |
+| Formatting a disk with data          | Only disks without partitions, file system and any signature; checked again right before                                                       | `host.rs`            |
+| WireGuard settings that run commands | Settings are written field by field with checked values; `PostUp` and similar do not exist                                                     | `net.rs`             |
+| Console of another person's machine  | The panel relays it after checking the right, and closes it when the right or the machine goes away                                            | `vm.test.ts`, Review |
+
+Machines run on the kernel of the node. A hole in KVM or QEMU can break out of a machine. Install updates of the distribution soon, and give machines to strangers only on nodes without important servers.
+
 ### Files
 
 | Threat                                      | Control                                                                   | Test                                          |
@@ -90,13 +116,14 @@ What a compromised node **can** do: read, change and delete the data of servers 
 | Malicious plugin           | Clear warning, checksums, review of rights, again when an update wants more. **Not a sandbox** for panel plugins.                                                                                                                  | `extensions.spec.ts`                 |
 | Malicious daemon extension | WASM with explicit capabilities, limited time and memory                                                                                                                                                                           | `ext.rs`                             |
 | Compromised registry       | Signed index with a key kept offline; a version's content can never change                                                                                                                                                         | `extensions.spec.ts`                 |
-| Compromised release        | Signed checksums, checked by installer and updater; an update never goes to an older version                                                                                                                                       | `update.spec.ts`, `tests/install.sh` |
+| Compromised release        | Signed list with the commit, checked by installer and updater before they build it; an update never goes to an older version                                                                                                       | `update.spec.ts`, `tests/install.sh` |
 | Building from source       | Opt-in. Only commits of the main branch over TLS, no signature: GitHub is trusted. Builds run without root rights; the result runs with the rights of the service                                                                  | By hand                              |
 | Link to a program on a PC  | Ticket works once, for a minute; key only for files or console, 12 hours. The helper knows only panels set up on that PC, pins their certificate, never opens a file by its type, and removes control characters from console text | By hand                              |
 | Dependency attack          | Lockfiles, three days of waiting for new versions, no install scripts, audits                                                                                                                                                      | CI                                   |
 
 ## Accepted trade-offs
 
+- Anyone with the right to manage virtual machines can change networks and format empty disks of the nodes in their scope.
 - `airlinkd` controls Docker and is therefore equivalent to root on its node.
 - Panel plugins and component themes can do whatever the panel or the signed-in user can. Their API calls count as confirmed, like those of API keys.
 - On filesystems without quotas a server can briefly exceed its disk limit.

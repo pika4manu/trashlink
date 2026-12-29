@@ -140,6 +140,11 @@ export const setSyncBuilder = (fn: typeof buildSync) => {
   buildSync = fn
 }
 
+const greeters: ((nodeId: string) => Promise<void>)[] = []
+/** Runs every time a node connects, after its servers were sent. */
+export const onConnect = (fn: (nodeId: string) => Promise<void>) => void greeters.push(fn)
+export const capabilities = (nodeId: string) => nodes.get(nodeId)?.capabilities ?? []
+
 async function setStatus(nodeId: string, status: string) {
   const row = await db
     .updateTable('nodes')
@@ -512,6 +517,7 @@ async function accept(
   })
   c.send({ case: 'syncState', value: { servers: await buildSync(nodeId), removed: await removedOn(nodeId) } })
   c.ready = true
+  for (const f of greeters) void f(nodeId).catch((err) => log.error({ err, nodeId }, 'node greeting failed'))
   await db
     .updateTable('nodes')
     .set({ protocol, version: daemonVersion, info: infoJson(info) })

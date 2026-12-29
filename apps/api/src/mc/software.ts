@@ -29,7 +29,7 @@ export function cached<T>(key: string, f: () => Promise<T>, ms = 600_000): Promi
   if (cache.size > 2000) cache.delete(cache.keys().next().value!)
   return v
 }
-const agent = { 'user-agent': 'Airlink/2 (game server panel)' }
+const agent = { 'user-agent': 'Airlink/2 (server panel)' }
 export const getJson = <T = any>(url: string, headers: Record<string, string> = {}): Promise<T> =>
   cached(url, async () => {
     const r = await safeFetch(url, {
