@@ -112,7 +112,10 @@ const tree = root.addChildren([
   page(root, '/status', () => import('../pages/status.tsx'), 'Status'),
   page(root, '/p/$plugin/$page', () => import('./public.tsx'), 'PublicPage'),
   page(root, '/shared/$token', () => import('../pages/status.tsx'), 'SharedLog'),
-  bare.addChildren([page(bare, '/window/$server/$view', () => import('./windows.tsx'), 'ServerWindow')]),
+  bare.addChildren([
+    page(bare, '/window/$server/$view', () => import('./windows.tsx'), 'ServerWindow'),
+    page(bare, '/connect-app', auth, 'ConnectApp'),
+  ]),
   priv.addChildren([
     page(priv, '/', () => import('../pages/dashboard.tsx')),
     page(priv, '/servers/new', () => import('../pages/create-server.tsx'), 'NewServer'),

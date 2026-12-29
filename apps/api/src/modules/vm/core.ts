@@ -23,31 +23,41 @@ export const getVm = (id: string, trx: Db = db) =>
     .where('vms.id', '=', id)
     .executeTakeFirst()
 export type VmRow = NonNullable<Awaited<ReturnType<typeof getVm>>>
+/**
+ * Scope of the key of the desktop app: reach the own machines, but not change, reinstall or delete them.
+ * It is not in the list of permissions, so nobody can put it into other keys.
+ */
+export const VM_CONNECT = 'vms.connect'
 export interface VmAccess {
   vm: VmRow
   /** Holds the administrator's right for this machine, not only its ownership. */
   admin: boolean
 }
-export async function vmAccess(a: Actor, id: string): Promise<(VmAccess & { read: boolean }) | null> {
+export async function vmAccess(
+  a: Actor,
+  id: string,
+): Promise<(VmAccess & { read: boolean; connect: boolean }) | null> {
   const vm = await getVm(id)
   if (!vm) return null
   const where = { nodeId: vm.node_id, locationId: vm.location_id }
   const admin = canAdmin(a, 'admin.vms.manage', where)
-  // Keys with limited scopes never reach machines through ownership: there is no scope for that yet.
+  // Keys with limited scopes reach machines through ownership only to connect.
   const owner = vm.owner_id === a.userId && a.scopes === null
-  if (!admin && !owner && !canAdmin(a, 'admin.vms.read', where)) return null
-  return { vm, admin, read: !admin && !owner }
+  const connect = vm.owner_id === a.userId && !!a.scopes?.has(VM_CONNECT)
+  if (!admin && !owner && !connect && !canAdmin(a, 'admin.vms.read', where)) return null
+  return { vm, admin, read: !admin && !owner, connect }
 }
 export async function requireVm(
   a: Actor,
   id: string,
-  need: 'read' | 'use' | 'admin' = 'use',
+  need: 'read' | 'connect' | 'use' | 'admin' = 'use',
 ): Promise<VmAccess> {
   const x = await vmAccess(a, id)
   if (!x) throw notFound('vm')
   if (need === 'admin' && !x.admin) throw new ApiError(403, 'forbidden', { permission: 'admin.vms.manage' })
-  if (need === 'use') {
-    if (x.read) throw new ApiError(403, 'forbidden', { permission: 'admin.vms.manage' })
+  if (need === 'use' || need === 'connect') {
+    if (x.read && !(need === 'connect' && x.connect))
+      throw new ApiError(403, 'forbidden', { permission: 'admin.vms.manage' })
     if (x.vm.suspended_at && !x.admin)
       throw new ApiError(403, 'vm_suspended', { reason: x.vm.suspend_reason })
   }

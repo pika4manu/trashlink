@@ -20282,6 +20282,476 @@
     }
    }
   },
+  "/api/v1/desktop/links": {
+   "post": {
+    "operationId": "postDesktopLinks",
+    "summary": "The desktop app asks for access. Somebody has to agree in the browser.",
+    "tags": [
+     "Desktop"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "device": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+         },
+         "challenge": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+         }
+        },
+        "required": [
+         "device",
+         "challenge"
+        ]
+       }
+      }
+     }
+    },
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "code": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "id",
+          "code"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/desktop/links/{code}": {
+   "get": {
+    "operationId": "getDesktopLinksCode",
+    "summary": "Which device asks for access",
+    "tags": [
+     "Desktop"
+    ],
+    "parameters": [
+     {
+      "schema": {
+       "type": "string"
+      },
+      "in": "path",
+      "name": "code",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "code": {
+           "type": "string"
+          },
+          "device": {
+           "type": "string"
+          },
+          "ip": {
+           "type": "string"
+          },
+          "here": {
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "code",
+          "device",
+          "ip",
+          "here"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/desktop/links/{code}/approve": {
+   "post": {
+    "operationId": "postDesktopLinksCodeApprove",
+    "summary": "Let the desktop app in",
+    "tags": [
+     "Desktop"
+    ],
+    "parameters": [
+     {
+      "schema": {
+       "type": "string"
+      },
+      "in": "path",
+      "name": "code",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/desktop/links/{code}/deny": {
+   "post": {
+    "operationId": "postDesktopLinksCodeDeny",
+    "summary": "Do not let the desktop app in",
+    "tags": [
+     "Desktop"
+    ],
+    "parameters": [
+     {
+      "schema": {
+       "type": "string"
+      },
+      "in": "path",
+      "name": "code",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/desktop/links/claim": {
+   "post": {
+    "operationId": "postDesktopLinksClaim",
+    "summary": "The desktop app picks up its key. It works once.",
+    "tags": [
+     "Desktop"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "id": {
+          "type": "string",
+          "maxLength": 100
+         },
+         "secret": {
+          "type": "string",
+          "maxLength": 200
+         }
+        },
+        "required": [
+         "id",
+         "secret"
+        ]
+       }
+      }
+     }
+    },
+    "security": [],
+    "responses": {
+     "200": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "oneOf": [
+          {
+           "type": "object",
+           "properties": {
+            "state": {
+             "type": "string",
+             "enum": [
+              "pending"
+             ]
+            }
+           },
+           "required": [
+            "state"
+           ],
+           "additionalProperties": false
+          },
+          {
+           "type": "object",
+           "properties": {
+            "state": {
+             "type": "string",
+             "enum": [
+              "ready"
+             ]
+            },
+            "key": {
+             "type": "string"
+            },
+            "keyId": {
+             "type": "string"
+            },
+            "user": {
+             "type": "string"
+            },
+            "panel": {
+             "type": "string"
+            },
+            "ca": {
+             "type": [
+              "string",
+              "null"
+             ]
+            }
+           },
+           "required": [
+            "state",
+            "key",
+            "keyId",
+            "user",
+            "panel",
+            "ca"
+           ],
+           "additionalProperties": false
+          }
+         ]
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/desktop/setup": {
    "get": {
     "operationId": "getDesktopSetup",

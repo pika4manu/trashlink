@@ -42,6 +42,7 @@ import {
   takeAddress,
   takePort,
   usesOf,
+  VM_CONNECT,
   type VmRow,
   vmParts,
 } from './core.ts'
@@ -348,7 +349,7 @@ export default function machines(app: FastifyInstance) {
                     ),
                 ),
               ])
-            : actor.scopes === null
+            : actor.scopes === null || actor.scopes.has(VM_CONNECT)
               ? e('vms.owner_id', '=', actor.userId)
               : e.val(false),
         )
@@ -424,7 +425,7 @@ export default function machines(app: FastifyInstance) {
       }))
     },
   })
-  const one = async (actor: Actor, params: unknown, need?: 'read' | 'use' | 'admin') =>
+  const one = async (actor: Actor, params: unknown, need?: 'read' | 'connect' | 'use' | 'admin') =>
     requireVm(actor, (params as { vmId: string }).vmId, need)
 
   route('GET /:vmId', {
@@ -562,7 +563,7 @@ export default function machines(app: FastifyInstance) {
     policy: user,
     body: z.object({ action: z.enum(['start', 'stop', 'restart', 'reset', 'kill']) }),
     handler: async ({ actor, params, body }) => {
-      const { vm } = await one(actor, params)
+      const { vm } = await one(actor, params, 'connect')
       if (body.action === 'start') {
         if (vm.suspended_at) throw new ApiError(403, 'vm_suspended', { reason: vm.suspend_reason })
         if (vm.status !== 'ready') throw conflict(vm.status === 'failed' ? 'vm_not_installed' : 'vm_busy')
@@ -660,7 +661,7 @@ export default function machines(app: FastifyInstance) {
     }),
     response: z.object({ id: z.string(), port: z.number() }),
     handler: async ({ actor, params, body: b }) => {
-      const { vm, admin } = await one(actor, params)
+      const { vm, admin } = await one(actor, params, 'connect')
       if (b.port && !admin) throw new ApiError(403, 'forbidden', { permission: 'admin.vms.manage' })
       const p = await vmParts([vm.id])
       if (!p.addresses.some((a) => a.nat)) throw conflict('vm_no_nat')
@@ -689,7 +690,7 @@ export default function machines(app: FastifyInstance) {
     summary: 'Close a port again',
     policy: user,
     handler: async ({ actor, params }) => {
-      const { vm } = await one(actor, params)
+      const { vm } = await one(actor, params, 'connect')
       const r = await db
         .deleteFrom('vm_forwards')
         .where('id', '=', (params as any).forwardId)
@@ -1196,7 +1197,7 @@ export default function machines(app: FastifyInstance) {
           const { actor } = await authorize(req, { user: true })
           const id = (req.params as { vmId: string }).vmId
           if (!/^[0-9a-f-]{36}$/.test(id)) throw notFound('vm')
-          ;(req as any).vm = (await requireVm(actor!, id)).vm
+          ;(req as any).vm = (await requireVm(actor!, id, 'connect')).vm
         },
       },
       (ws, req) => {

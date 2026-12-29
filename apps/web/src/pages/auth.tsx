@@ -162,6 +162,87 @@ export function SignInLink() {
     </Frame>
   )
 }
+/** The desktop app sends people here. Whoever agrees gives the device a key, so the page says what that means. */
+export function ConnectApp() {
+  const [code, setCode] = useState(param('code').slice(0, 20))
+  const [typed, setTyped] = useState('')
+  const [done, setDone] = useState<'yes' | 'no' | null>(null)
+  const q = useApi('/desktop/links/{code}', code ? { path: { code } } : null)
+  const answer = useAction(async (yes: boolean) => {
+    const path = { code: q.data!.code }
+    if (yes) await api.post('/desktop/links/{code}/approve', { path })
+    else await api.post('/desktop/links/{code}/deny', { path })
+    setDone(yes ? 'yes' : 'no')
+  })
+  if (done)
+    return (
+      <Frame title={done === 'yes' ? t('Connected') : t('Not connected')}>
+        <p className="text-dim">
+          {done === 'yes'
+            ? t('You can close this page and go back to the app.')
+            : t('The device did not get access.')}
+        </p>
+      </Frame>
+    )
+  if (!code || q.error)
+    return (
+      <Frame title={t('Connect the desktop app')}>
+        {q.error && (
+          <Note kind="bad">{t('This code does not exist or is too old. Start again in the app.')}</Note>
+        )}
+        <Form className="grid gap-4" onSubmit={async () => setCode(typed.trim())}>
+          <Field label={t('Code from the app')}>
+            <Input
+              autoFocus
+              required
+              maxLength={20}
+              autoComplete="off"
+              className="font-mono uppercase"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+            />
+          </Field>
+          <Button type="submit" variant="primary">
+            {t('Next')}
+          </Button>
+        </Form>
+      </Frame>
+    )
+  if (!q.data)
+    return (
+      <Frame title={t('Connect the desktop app')}>
+        <Skeleton rows={2} />
+      </Frame>
+    )
+  return (
+    <Frame title={t('Connect the desktop app')}>
+      <p className="text-center font-mono text-2xl font-semibold tracking-widest">{q.data.code}</p>
+      <p className="text-dim">{t('The app must show the same code.')}</p>
+      <dl className="panel grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 px-4 py-3">
+        <dt className="text-dim">{t('Device')}</dt>
+        <dd className="min-w-0 truncate">{q.data.device}</dd>
+        <dt className="text-dim">{t('IP address')}</dt>
+        <dd className="min-w-0 truncate font-mono">{q.data.ip}</dd>
+      </dl>
+      <Note kind={q.data.here ? undefined : 'warn'}>
+        {q.data.here
+          ? t(
+              'The device can then use the console, files and power of your servers and reach your virtual machines. You can take the access back under API keys.',
+            )
+          : t(
+              'This device has another IP address than you. Only agree if you have just started this yourself. Never agree because somebody sent you a link or a code.',
+            )}
+      </Note>
+      {!!answer.error && <Note kind="bad">{errorText(answer.error)}</Note>}
+      <Button variant="primary" busy={answer.busy} onClick={() => answer.run(true)}>
+        {t('Connect')}
+      </Button>
+      <Button disabled={answer.busy} onClick={() => answer.run(false)}>
+        {t('That was not me')}
+      </Button>
+    </Frame>
+  )
+}
 export function Login() {
   const cfg = useConfig()
   const me = useMaybeMe()

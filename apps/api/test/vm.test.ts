@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import { uuidv7 } from '../src/core/crypto.ts'
+import { hashToken, randomToken, uuidv7 } from '../src/core/crypto.ts'
 import { db } from '../src/db/index.ts'
 import { addressing, cloudInit, sha512crypt } from '../src/modules/vm/cloudinit.ts'
 import { checkRoom, range, takeAddress } from '../src/modules/vm/core.ts'
-import { boot, server, shutdown, user } from './helpers.ts'
+import { boot, client, server, shutdown, user } from './helpers.ts'
 
 beforeAll(boot)
 afterAll(shutdown)
@@ -192,4 +192,54 @@ test('the list of the administration finds machines by name, owner and address, 
   // A search never shows more than somebody may see.
   expect(await list(elsewhere.owner, `all=true&search=${username}`)).toEqual([])
   expect(await list(elsewhere.owner, `search=${username}`)).toEqual([])
+})
+test('the key of the desktop app reaches own machines, but does not change them', async () => {
+  const s = await setup()
+  const other = await setup()
+  const key = `alk_${randomToken()}`
+  const add = (scopes: string[], k: string) =>
+    db
+      .insertInto('api_keys')
+      .values({
+        id: uuidv7(),
+        user_id: s.owner.id,
+        name: 'app',
+        prefix: k.slice(0, 10),
+        key_hash: hashToken(k),
+        scopes,
+        ip_allow: [],
+        mcp: false,
+      })
+      .execute()
+  await add(['vms.connect'], key)
+  const app = client({ authorization: `Bearer ${key}` })
+  const at = `/vms/${s.vm}`
+  expect((await app('GET', '/vms')).body.map((v: any) => v.id)).toEqual([s.vm])
+  expect((await app('GET', at)).status).toBe(200)
+  // The node is away, but the right is there.
+  expect((await app('POST', `${at}/power`, { action: 'start' })).status).toBe(503)
+  expect((await app('POST', `${at}/forwards`, { protocol: 'tcp', target: 22 })).body.code).toBe('vm_no_nat')
+  for (const [method, path, body] of [
+    ['DELETE', at],
+    ['PATCH', at, { name: 'x' }],
+    ['POST', `${at}/reinstall`, {}],
+    ['PUT', `${at}/firewall`, { enabled: false, rules: [] }],
+    ['GET', `${at}/cloud`],
+    ['POST', `${at}/backups`, {}],
+  ] as const)
+    expect([403, 422], `${method} ${path}`).toContain((await app(method, path, body)).status)
+  expect((await app('GET', `${at}/cloud`)).status).toBe(403)
+  expect((await app('GET', `/vms/${other.vm}`)).status).toBe(404)
+  expect((await app('POST', `/vms/${other.vm}/power`, { action: 'kill' })).status).toBe(404)
+  await db.updateTable('vms').set({ suspended_at: new Date() }).where('id', '=', s.vm).execute()
+  expect((await app('POST', `${at}/power`, { action: 'stop' })).body.code).toBe('vm_suspended')
+  // Other keys stay out, and nobody can ask for this scope.
+  const plain = `alk_${randomToken()}`
+  await add(['server.files.read'], plain)
+  const normal = client({ authorization: `Bearer ${plain}` })
+  expect((await normal('GET', '/vms')).body).toEqual([])
+  expect((await normal('GET', at)).status).toBe(404)
+  expect(
+    (await s.owner.call('POST', '/account/api-keys', { name: 'x', scopes: ['vms.connect'] })).body.code,
+  ).toBe('no_valid_scopes')
 })
