@@ -12637,6 +12637,8 @@ export interface operations {
                         subdomains?: number;
                         /** @default [] */
                         locked?: ("server.console.read" | "server.console.send" | "server.power.start" | "server.power.stop" | "server.power.restart" | "server.power.kill" | "server.files.read" | "server.files.write" | "server.files.delete" | "server.files.sftp" | "server.backups.read" | "server.backups.create" | "server.backups.delete" | "server.backups.restore" | "server.backups.download" | "server.databases.read" | "server.databases.credentials" | "server.databases.manage" | "server.databases.browse" | "server.network.read" | "server.network.manage" | "server.automations.read" | "server.automations.manage" | "server.startup.read" | "server.startup.update" | "server.users.read" | "server.users.manage" | "server.activity.read" | "server.settings.update" | "server.settings.reinstall" | "server.mounts.manage" | "server.git.read" | "server.git.manage" | "server.players.read" | "server.players.manage" | "server.content.read" | "server.content.manage")[];
+                        /** @default null */
+                        siteTypes?: ("static" | "build" | "php" | "wordpress" | "node" | "python")[] | null;
                     };
                     /** Format: uuid */
                     locationId?: string;
@@ -12731,6 +12733,8 @@ export interface operations {
                         subdomains?: number;
                         /** @default [] */
                         locked?: ("server.console.read" | "server.console.send" | "server.power.start" | "server.power.stop" | "server.power.restart" | "server.power.kill" | "server.files.read" | "server.files.write" | "server.files.delete" | "server.files.sftp" | "server.backups.read" | "server.backups.create" | "server.backups.delete" | "server.backups.restore" | "server.backups.download" | "server.databases.read" | "server.databases.credentials" | "server.databases.manage" | "server.databases.browse" | "server.network.read" | "server.network.manage" | "server.automations.read" | "server.automations.manage" | "server.startup.read" | "server.startup.update" | "server.users.read" | "server.users.manage" | "server.activity.read" | "server.settings.update" | "server.settings.reinstall" | "server.mounts.manage" | "server.git.read" | "server.git.manage" | "server.players.read" | "server.players.manage" | "server.content.read" | "server.content.manage")[];
+                        /** @default null */
+                        siteTypes?: ("static" | "build" | "php" | "wordpress" | "node" | "python")[] | null;
                     };
                     /** Format: uuid */
                     ownerId?: string;
@@ -12937,6 +12941,8 @@ export interface operations {
                             subdomains: number;
                             /** @default [] */
                             locked: ("server.console.read" | "server.console.send" | "server.power.start" | "server.power.stop" | "server.power.restart" | "server.power.kill" | "server.files.read" | "server.files.write" | "server.files.delete" | "server.files.sftp" | "server.backups.read" | "server.backups.create" | "server.backups.delete" | "server.backups.restore" | "server.backups.download" | "server.databases.read" | "server.databases.credentials" | "server.databases.manage" | "server.databases.browse" | "server.network.read" | "server.network.manage" | "server.automations.read" | "server.automations.manage" | "server.startup.read" | "server.startup.update" | "server.users.read" | "server.users.manage" | "server.activity.read" | "server.settings.update" | "server.settings.reinstall" | "server.mounts.manage" | "server.git.read" | "server.git.manage" | "server.players.read" | "server.players.manage" | "server.content.read" | "server.content.manage")[];
+                            /** @default null */
+                            siteTypes: ("static" | "build" | "php" | "wordpress" | "node" | "python")[] | null;
                         };
                         crashPolicy: {
                             /** @default true */
@@ -13112,6 +13118,7 @@ export interface operations {
                         allocations?: number;
                         subdomains?: number;
                         locked?: ("server.console.read" | "server.console.send" | "server.power.start" | "server.power.stop" | "server.power.restart" | "server.power.kill" | "server.files.read" | "server.files.write" | "server.files.delete" | "server.files.sftp" | "server.backups.read" | "server.backups.create" | "server.backups.delete" | "server.backups.restore" | "server.backups.download" | "server.databases.read" | "server.databases.credentials" | "server.databases.manage" | "server.databases.browse" | "server.network.read" | "server.network.manage" | "server.automations.read" | "server.automations.manage" | "server.startup.read" | "server.startup.update" | "server.users.read" | "server.users.manage" | "server.activity.read" | "server.settings.update" | "server.settings.reinstall" | "server.mounts.manage" | "server.git.read" | "server.git.manage" | "server.players.read" | "server.players.manage" | "server.content.read" | "server.content.manage")[];
+                        siteTypes?: ("static" | "build" | "php" | "wordpress" | "node" | "python")[] | null;
                     };
                     /** Format: uuid */
                     ownerId?: string;
@@ -21777,6 +21784,8 @@ export interface operations {
                                 subdomains: number;
                                 /** @default [] */
                                 locked: ("server.console.read" | "server.console.send" | "server.power.start" | "server.power.stop" | "server.power.restart" | "server.power.kill" | "server.files.read" | "server.files.write" | "server.files.delete" | "server.files.sftp" | "server.backups.read" | "server.backups.create" | "server.backups.delete" | "server.backups.restore" | "server.backups.download" | "server.databases.read" | "server.databases.credentials" | "server.databases.manage" | "server.databases.browse" | "server.network.read" | "server.network.manage" | "server.automations.read" | "server.automations.manage" | "server.startup.read" | "server.startup.update" | "server.users.read" | "server.users.manage" | "server.activity.read" | "server.settings.update" | "server.settings.reinstall" | "server.mounts.manage" | "server.git.read" | "server.git.manage" | "server.players.read" | "server.players.manage" | "server.content.read" | "server.content.manage")[];
+                                /** @default null */
+                                siteTypes: ("static" | "build" | "php" | "wordpress" | "node" | "python")[] | null;
                             };
                             tags?: string[];
                             /** @default 0 */
@@ -21870,6 +21879,8 @@ export interface operations {
                             subdomains?: number;
                             /** @default [] */
                             locked?: ("server.console.read" | "server.console.send" | "server.power.start" | "server.power.stop" | "server.power.restart" | "server.power.kill" | "server.files.read" | "server.files.write" | "server.files.delete" | "server.files.sftp" | "server.backups.read" | "server.backups.create" | "server.backups.delete" | "server.backups.restore" | "server.backups.download" | "server.databases.read" | "server.databases.credentials" | "server.databases.manage" | "server.databases.browse" | "server.network.read" | "server.network.manage" | "server.automations.read" | "server.automations.manage" | "server.startup.read" | "server.startup.update" | "server.users.read" | "server.users.manage" | "server.activity.read" | "server.settings.update" | "server.settings.reinstall" | "server.mounts.manage" | "server.git.read" | "server.git.manage" | "server.players.read" | "server.players.manage" | "server.content.read" | "server.content.manage")[];
+                            /** @default null */
+                            siteTypes?: ("static" | "build" | "php" | "wordpress" | "node" | "python")[] | null;
                         };
                         tags?: string[];
                         /** @default 0 */
@@ -21976,6 +21987,8 @@ export interface operations {
                             subdomains?: number;
                             /** @default [] */
                             locked?: ("server.console.read" | "server.console.send" | "server.power.start" | "server.power.stop" | "server.power.restart" | "server.power.kill" | "server.files.read" | "server.files.write" | "server.files.delete" | "server.files.sftp" | "server.backups.read" | "server.backups.create" | "server.backups.delete" | "server.backups.restore" | "server.backups.download" | "server.databases.read" | "server.databases.credentials" | "server.databases.manage" | "server.databases.browse" | "server.network.read" | "server.network.manage" | "server.automations.read" | "server.automations.manage" | "server.startup.read" | "server.startup.update" | "server.users.read" | "server.users.manage" | "server.activity.read" | "server.settings.update" | "server.settings.reinstall" | "server.mounts.manage" | "server.git.read" | "server.git.manage" | "server.players.read" | "server.players.manage" | "server.content.read" | "server.content.manage")[];
+                            /** @default null */
+                            siteTypes?: ("static" | "build" | "php" | "wordpress" | "node" | "python")[] | null;
                         };
                         tags?: string[];
                         /** @default 0 */
@@ -23685,6 +23698,7 @@ export interface operations {
                         versions: {
                             [key: string]: string[];
                         };
+                        allowed: ("static" | "build" | "php" | "wordpress" | "node" | "python")[] | null;
                         root: string;
                         buildCommand: string;
                         startCommand: string;
@@ -24180,6 +24194,8 @@ export interface operations {
                         /** @default true */
                         oomKill?: boolean;
                     };
+                    /** @default false */
+                    shared?: boolean;
                     /**
                      * @default {
                      *       "subdomains": 5,
@@ -24198,6 +24214,8 @@ export interface operations {
                         subdomains?: number;
                         /** @default [] */
                         locked?: ("server.console.read" | "server.console.send" | "server.power.start" | "server.power.stop" | "server.power.restart" | "server.power.kill" | "server.files.read" | "server.files.write" | "server.files.delete" | "server.files.sftp" | "server.backups.read" | "server.backups.create" | "server.backups.delete" | "server.backups.restore" | "server.backups.download" | "server.databases.read" | "server.databases.credentials" | "server.databases.manage" | "server.databases.browse" | "server.network.read" | "server.network.manage" | "server.automations.read" | "server.automations.manage" | "server.startup.read" | "server.startup.update" | "server.users.read" | "server.users.manage" | "server.activity.read" | "server.settings.update" | "server.settings.reinstall" | "server.mounts.manage" | "server.git.read" | "server.git.manage" | "server.players.read" | "server.players.manage" | "server.content.read" | "server.content.manage")[];
+                        /** @default null */
+                        siteTypes?: ("static" | "build" | "php" | "wordpress" | "node" | "python")[] | null;
                     };
                     address?: {
                         host: string;
@@ -24206,6 +24224,8 @@ export interface operations {
                         /** Format: uuid */
                         domainId: string;
                     };
+                    /** @default false */
+                    ownerChose?: boolean;
                     git?: {
                         url: string;
                         /** @default  */
@@ -30249,7 +30269,13 @@ export interface operations {
                         backups?: number;
                         /** @default 10 */
                         forwards?: number;
+                        /** @default null */
+                        images?: string[] | null;
+                        /** @default true */
+                        mail?: boolean;
                     };
+                    /** @default false */
+                    shared?: boolean;
                     /** @default true */
                     autoName?: boolean;
                 };
@@ -30462,6 +30488,10 @@ export interface operations {
                             backups: number;
                             /** @default 10 */
                             forwards: number;
+                            /** @default null */
+                            images: string[] | null;
+                            /** @default true */
+                            mail: boolean;
                         };
                         backup: {
                             /**
@@ -30562,10 +30592,10 @@ export interface operations {
                     network?: number;
                     uefi?: boolean;
                     limits?: {
-                        /** @default 3 */
                         backups?: number;
-                        /** @default 10 */
                         forwards?: number;
+                        images?: string[] | null;
+                        mail?: boolean;
                     };
                 };
             };

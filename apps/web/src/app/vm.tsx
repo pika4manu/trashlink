@@ -278,9 +278,12 @@ export function CloudFields({
 export type Rule = VmFirewall['rules'][number]
 export function FirewallFields({
   value: f,
+  mail = true,
   onChange,
 }: {
   value: VmFirewall
+  /** Whether mail may be allowed. */
+  mail?: boolean
   onChange: (f: VmFirewall) => void
 }) {
   const set = (x: Partial<VmFirewall>) => onChange({ ...f, ...x })
@@ -302,6 +305,7 @@ export function FirewallFields({
           onChange={(denyOut) => set({ denyOut })}
         />
         <Toggle
+          disabled={!mail && f.blockMail}
           label={t('Block outgoing mail')}
           hint={t('Port 25. Hacked machines send spam through it.')}
           checked={f.blockMail}

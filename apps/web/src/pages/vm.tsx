@@ -4,6 +4,7 @@ import { Trash2 } from 'lucide-react'
 import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react'
 import { GiB, NumberInput, SizeInput, UserPicker } from '../app/inputs.tsx'
 import { showJob } from '../app/jobs.tsx'
+import { Slot } from '../app/plugins.tsx'
 import { useMe } from '../app/session.tsx'
 import { rememberServer, useServerNav } from '../app/shell.tsx'
 import {
@@ -57,6 +58,10 @@ const Chart = lazy(async () => ({ default: (await import('../ui/chart.tsx')).Cha
 const started = (r: { jobId: string | null } | undefined) => {
   if (r?.jobId) showJob(r.jobId)
 }
+
+/** What the owner of this machine may install. */
+const installable = <T extends { id: string }>(v: VmDetail, l: T[] = []) =>
+  v.admin || !v.limits.images ? l : l.filter((i) => v.limits.images!.includes(i.id))
 
 function Frame({ children }: { children: (v: VmDetail) => ReactNode }) {
   const { vm } = useParams({ strict: false }) as { vm: string }
@@ -145,6 +150,7 @@ function Frame({ children }: { children: (v: VmDetail) => ReactNode }) {
             <span className="font-mono text-sm wrap-anywhere">{v.stat.error}</span>
           </Note>
         )}
+        <Slot name="vm.top" vm={v} />
       </div>
       {children(v)}
     </>
@@ -547,7 +553,7 @@ function NetworkBody({ v }: { v: VmDetail }) {
             toast(t('The firewall is active.'))
           }}
         >
-          <FirewallFields value={fw} onChange={setFw} />
+          <FirewallFields value={fw} mail={v.admin || v.limits.mail} onChange={setFw} />
         </Form>
       </Panel>
       <Dialog open={!!port} onClose={() => setPort(null)} title={t('Open port')}>
@@ -747,7 +753,7 @@ export const SystemPage = () => <Frame>{(v) => <SystemBody key={v.id} v={v} />}<
 function SystemBody({ v }: { v: VmDetail }) {
   const path = { vmId: v.id }
   const cloud = useApi('/vms/{vmId}/cloud', { path })
-  const images = useApi('/vms/images', {}).data ?? []
+  const images = installable(v, useApi('/vms/images', {}).data)
   const [c, setC] = useState<CloudDraft | null>(null)
   const [again, setAgain] = useState(false)
   const [disk, setDisk] = useState<{ id: string | null; size: number; poolId: string } | null>(null)
@@ -948,7 +954,7 @@ function DiskDialog({
   )
 }
 function Again({ v, start, onClose }: { v: VmDetail; start: CloudDraft | null; onClose: () => void }) {
-  const images = (useApi('/vms/images', {}).data ?? []).filter((i) => i.kind === 'cloud')
+  const images = installable(v, useApi('/vms/images', {}).data).filter((i) => i.kind === 'cloud')
   const [id, setId] = useState('')
   const image = images.find((i) => i.id === id) ?? images.find((i) => i.name === v.image) ?? images[0]
   const [c, setC] = useState<CloudDraft | null>(null)
@@ -1295,6 +1301,12 @@ function SettingsBody({ v }: { v: VmDetail }) {
               <Field label={t('Owner')}>
                 <UserPicker value={owner} onChange={setOwner} />
               </Field>
+              <Checkbox
+                className="self-center"
+                label={t('The owner may allow outgoing mail')}
+                checked={r.limits.mail}
+                onChange={(e) => setR({ ...r, limits: { ...r.limits, mail: e.target.checked } })}
+              />
               <Checkbox
                 className="self-center"
                 label={t('Start with UEFI')}

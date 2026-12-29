@@ -106,6 +106,19 @@ export async function command(nodeId: string, body: Body, timeout?: number, by?:
       },
       by?.type === 'plugin' ? by.username : undefined,
     )
+  const v = body?.case === 'vmPower' ? (body.value as { vmId: string; action: string }) : null
+  if (v?.action === 'start' || v?.action === 'restart')
+    await askGuards(
+      'vm.start',
+      {
+        origin: by?.type ?? 'system',
+        userId: personId(by?.userId),
+        locale: by?.locale ?? 'en',
+        vmId: v.vmId,
+        action: v.action,
+      },
+      by?.type === 'plugin' ? by.username : undefined,
+    )
   const r = await c.request(body, timeout)
   const ack = r.value as Ack
   if (r.case !== 'ack' || !ack.ok)

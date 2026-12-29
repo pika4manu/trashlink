@@ -14,6 +14,8 @@ export interface Process {
   exe: string | null
   args: string[]
 }
+/** Known miners give themselves away by their name or their options. */
+export const isMiner = (p: Process) => miner.test([p.exe ?? p.name, ...p.args].join(' '))
 /** Programs that the egg starts, taken from its start command and never from what the owner changed. */
 export function checker(startup: string, more: string) {
   const words = startup

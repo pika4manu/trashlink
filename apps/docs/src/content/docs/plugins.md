@@ -52,13 +52,13 @@ The first time, turn the plugin on under **Administration → Extensions** and a
 }
 ```
 
-| Permission                                                                                | Allows                                         |
-| :---------------------------------------------------------------------------------------- | :--------------------------------------------- |
-| a right such as `server.files.read`                                                       | Requests to the API that need it               |
-| `database`                                                                                | An own schema in PostgreSQL                    |
-| `http:api.example.com`                                                                    | Requests to this host                          |
-| `guard:server.start`, `guard:server.create`, `guard:server.delete`, `guard:user.register` | Refusing this operation, see [Guards](#guards) |
-| `daemon:files:read`, `daemon:files:write`, `daemon:stats:read`, `daemon:processes:read`   | For the part on the node                       |
+| Permission                                                                                                  | Allows                                         |
+| :---------------------------------------------------------------------------------------------------------- | :--------------------------------------------- |
+| a right such as `server.files.read`                                                                         | Requests to the API that need it               |
+| `database`                                                                                                  | An own schema in PostgreSQL                    |
+| `http:api.example.com`                                                                                      | Requests to this host                          |
+| `guard:server.start`, `guard:vm.start`, `guard:server.create`, `guard:server.delete`, `guard:user.register` | Refusing this operation, see [Guards](#guards) |
+| `daemon:files:read`, `daemon:files:write`, `daemon:stats:read`, `daemon:processes:read`                     | For the part on the node                       |
 
 The administrator sees this list before the installation. If an update wants more, they have to accept it again.
 
@@ -110,19 +110,25 @@ ctx.guard('server.start', async ({ serverId, locale }) => {
 | Guard           | Asked before                                                             |
 | :-------------- | :----------------------------------------------------------------------- |
 | `server.start`  | A start or restart by a person, an automation, the API or another plugin |
+| `vm.start`      | The same for a virtual machine. You get `vmId` instead of `serverId`     |
 | `server.create` | A new server                                                             |
 | `server.delete` | Deleting a server                                                        |
 | `user.register` | A new account that someone creates themselves, also with an invitation   |
 
 - A plugin is not asked about its own requests.
 - If it does not answer within 10 seconds, the operation is refused. The same is true while it restarts after a crash. Turning the plugin off removes its guards.
-- The node starts some servers without asking: after a crash, after its own restart, and when a player wakes a sleeping server. Listen to `server.state` for those.
+- The node starts some servers without asking: after a crash, after its own restart, and when a player wakes a sleeping server. Listen to `server.state` for those, and to `vm.state` for machines that start with their node.
 
 ### Useful events and requests
 
 - `server.state`, `server.trashed`, `server.restored`, `server.deleted` and `user.created` tell you what happened.
+- `vm.created`, `vm.state` and `vm.deleted` do the same for virtual machines. They need `admin.vms.read`.
 - `GET /servers/{serverId}/processes` lists the programs that run in a server, with their file, options, processor time and memory. It needs `server.console.read`.
 - `PATCH /admin/servers/{serverId}/build` with `featureLimits.locked` takes rights away from everyone on a server except administrators, for example `["server.databases.read"]`. The pages for them disappear. It needs `admin.servers.manage`.
+- `featureLimits.siteTypes` in the same request limits which kinds of websites an owner can publish, for example `["static", "php"]`.
+- `limits` of a virtual machine can name the only `images` that its owner may install, and `mail: false` keeps port 25 closed.
+- `shared: true` when you create a server, a website or a machine ignores the memory and processor that others have booked on the node. Use it for things that take turns. Storage still counts.
+- `ownerChose: true` when you create a website treats the address like one from its owner: reserved names are refused, and an own domain needs its proof.
 - `ctx.notify('admins', text)` reaches all administrators.
 
 If a plugin crashes, only it stops. After several crashes the panel turns it off.
@@ -131,7 +137,7 @@ If a plugin crashes, only it stops. After several crashes the panel turns it off
 
 `src/ui.tsx` exports `slots` (parts for places in the panel) or `pages`. React and the parts from `@airlink/plugin-sdk/ui` come from the panel, so the plugin looks like the rest and follows the theme.
 
-Places: `server.tab`, `server.top` (above every page of a server), `server.overview`, `server.console.toolbar`, `server.settings`, `server.files.toolbar`, `dashboard.top`, `dashboard.card`, `admin.overview`, `account.section`. Parts get the props `pluginId` and, on pages of a server, `server`.
+Places: `server.tab`, `server.top` (above every page of a server), `vm.top` (above every page of a virtual machine), `server.overview`, `server.console.toolbar`, `server.settings`, `server.files.toolbar`, `dashboard.top`, `dashboard.card`, `admin.overview`, `account.section`. Parts get the props `pluginId` and, on pages of a server, `server`. `vm.top` gets `vm`.
 
 Pages from `pages` in the manifest appear in the menu of a server (`"scope": "server"`), of the administration (`admin`) or of the account (`user`).
 

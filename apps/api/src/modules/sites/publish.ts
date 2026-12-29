@@ -1,5 +1,6 @@
+import { siteTypes } from '@airlink/schemas'
+
 /** What runs where when a website is published. Everything it writes lies in `.site`, which visitors never see. */
-export const siteTypes = ['static', 'build', 'php', 'wordpress', 'node', 'python'] as const
 export type SiteType = (typeof siteTypes)[number]
 /** Websites get no public port. The daemon passes requests on to this one inside their own network. */
 export const sitePort = 8080

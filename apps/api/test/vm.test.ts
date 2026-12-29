@@ -136,3 +136,37 @@ test('machines belong to their owner, and administration needs its own right', a
   ] as const)
     expect([p, await status(reader, m, p, b)]).toEqual([p, 403])
 })
+test('an owner keeps to the systems and the mail rule of the machine', async () => {
+  const s = await setup()
+  const admin = await user('owner')
+  const at = `/vms/${s.vm}`
+  const [good, bad] = [uuidv7(), uuidv7()]
+  for (const id of [good, bad])
+    await db
+      .insertInto('vm_images')
+      .values({ id, name: id, kind: 'cloud', url: `https://example.com/${id}` } as any)
+      .execute()
+  expect((await admin.call('PATCH', at, { limits: { images: [good], mail: false } })).status).toBe(204)
+  // What was not sent stays as it was.
+  expect((await s.owner.call('GET', at)).body.limits).toEqual({
+    backups: 3,
+    forwards: 10,
+    images: [good],
+    mail: false,
+  })
+  const cloud = { password: 'long enough' }
+  const again = (imageId: string) => s.owner.call('POST', `${at}/reinstall`, { imageId, cloud })
+  expect((await again(bad)).status).toBe(404)
+  expect((await again(good)).body.code).toBe('node_offline')
+  expect((await s.owner.call('PUT', `${at}/iso`, { imageId: bad })).status).toBe(404)
+  const mail = (who: typeof admin, blockMail: boolean) => who.call('PUT', `${at}/firewall`, { blockMail })
+  expect((await mail(s.owner, false)).body.code).toBe('vm_mail_blocked')
+  expect((await mail(s.owner, true)).status).toBe(204)
+  expect((await mail(admin, false)).status).toBe(204)
+})
+test('machines that take turns do not need free memory', async () => {
+  const s = await setup()
+  const need = { vcpus: 64, memory: 64 * GB, disks: [] }
+  await expect(checkRoom(s.node, need)).rejects.toMatchObject({ code: 'vm_no_room' })
+  await expect(checkRoom(s.node, need, undefined, true)).resolves.toBeUndefined()
+})

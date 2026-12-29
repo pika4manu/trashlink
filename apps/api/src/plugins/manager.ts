@@ -442,8 +442,9 @@ function register(r: Running, m: { kind: string; key: string; access?: Access })
       return v
     })
   }
-  // Events carry data about servers, so a plugin only sees them with the right to read servers.
-  if (m.kind === 'event' && (r.granted.has('admin.servers.read') || m.key.startsWith('node.')))
+  // Events carry data about servers and machines, so a plugin only sees them with the right to read those.
+  const read = m.key.startsWith('vm.') ? 'admin.vms.read' : 'admin.servers.read'
+  if (m.kind === 'event' && (r.granted.has(read) || m.key.startsWith('node.')))
     r.off.push(
       bus.onAny((name, data) => {
         if (name === m.key && name !== 'audit')

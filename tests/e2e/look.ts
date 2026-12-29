@@ -70,6 +70,10 @@ export async function look(p: Page, path: string) {
   await expect(
     p.getByText(/Page not found|Server not found|This does not exist or you have no access/),
   ).toHaveCount(0)
+  return problems(p, path)
+}
+/** The same for what is open right now. */
+export async function problems(p: Page, path: string) {
   const wide = await p.evaluate(() => {
     const w = document.documentElement.clientWidth
     return document.documentElement.scrollWidth > w

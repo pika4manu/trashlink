@@ -5,7 +5,6 @@ import {
   confirm,
   Dialog,
   EmptyState,
-  errorText,
   Field,
   Form,
   formatBytes,
@@ -23,19 +22,42 @@ import {
   Textarea,
   Toggle,
   toast,
-  useMessages,
   usePanel,
   usePluginApi,
 } from '@airlink/plugin-sdk/ui'
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
-import type { Config, Finding, Game, Limits, Look, MyServer, Pages, PublicInfo, Section } from './shared.ts'
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
+import {
+  card,
+  dim,
+  fill,
+  grid,
+  ID,
+  Line,
+  row,
+  stack,
+  Tabs,
+  useData,
+  useLeft,
+  useRun,
+  useText,
+} from './parts.tsx'
+import type {
+  Config,
+  Finding,
+  Game,
+  Limits,
+  Look,
+  MyServer,
+  MySite,
+  MyVm,
+  Pages,
+  PublicInfo,
+  Section,
+} from './shared.ts'
 import { features, ranges, tools } from './shared.ts'
-import { messages } from './texts.ts'
+import { AdminSitesPage, CreateSite, OwnSite, SiteFacts, SiteTop } from './sites-ui.tsx'
+import { AdminVmsPage, CreateVm, OwnVm, VmFacts, VmTop, WaitingVm } from './vms-ui.tsx'
 
-const ID = 'dev.airlink.free-hosting'
-const useText = () => useMessages(messages)
-const fill = (s: string, v: Record<string, string | number>) =>
-  s.replace(/\{(\w+)\}/g, (all, k) => String(v[k] ?? all))
 /** Values that every text may use. */
 const values = (i: PublicInfo) => ({
   memory: formatBytes(i.limits.memory),
@@ -46,61 +68,6 @@ const values = (i: PublicInfo) => ({
   places: i.slots,
   free: i.free,
 })
-const dim: CSSProperties = { color: 'var(--dim)' }
-const row: CSSProperties = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }
-const grid = (min: number, gap = 12): CSSProperties => ({
-  display: 'grid',
-  gap,
-  gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${min}px), 1fr))`,
-})
-const stack = (gap: number): CSSProperties => ({ display: 'grid', gap })
-const card: CSSProperties = {
-  background: 'var(--panel)',
-  border: '1px solid var(--line)',
-  borderRadius: 'var(--radius-lg)',
-  padding: 16,
-}
-
-/** Loads a value and loads it again every few seconds while the page is visible. */
-function useData<T>(path: string, seconds: number) {
-  const api = usePluginApi(ID)
-  const [data, setData] = useState<T | null>(null)
-  const [error, setError] = useState<Error | null>(null)
-  const load = useCallback(
-    () =>
-      api<T>('GET', path).then(
-        (d) => {
-          setData(d)
-          setError(null)
-        },
-        (e) => setError(e as Error),
-      ),
-    [api, path],
-  )
-  useEffect(() => {
-    void load()
-    const t = setInterval(() => document.hidden || void load(), seconds * 1000)
-    return () => clearInterval(t)
-  }, [load, seconds])
-  return { data, error, load, setData }
-}
-/** Runs something once at a time and says what went wrong. */
-function useRun() {
-  const [busy, setBusy] = useState('')
-  return {
-    busy,
-    run: async (key: string, f: () => Promise<unknown>) => {
-      setBusy(key)
-      try {
-        await f()
-      } catch (e: any) {
-        toast(errorText(e), { bad: e?.code !== 'held_by_plugin' })
-      } finally {
-        setBusy('')
-      }
-    },
-  }
-}
 const Facts = ({ l, idle }: { l: Limits; idle: number }) => {
   const t = useText()
   const list: [string, string][] = [
@@ -171,23 +138,42 @@ function useGroups(i: PublicInfo | null) {
   const rest = i.games.filter((g) => !l.some((c) => c.games.includes(g)))
   return rest.length ? [...l, { id: '', name: l.length ? t.otherGames : '', games: rest }] : l
 }
+const usualRules = (t: ReturnType<typeof useText>, i: PublicInfo | null) =>
+  i?.sites || i?.vms ? t.rulesAll : t.rules
 const usualTitle = (t: ReturnType<typeof useText>, k: Section['kind']) =>
-  ({ facts: t.everyServer, games: t.games, steps: t.how, rules: t.rulesTitle, text: t.ownText })[k]
+  ({
+    facts: t.everyServer,
+    games: t.games,
+    sites: t.freeSites,
+    vms: t.freeVms,
+    steps: t.how,
+    rules: t.rulesTitle,
+    text: t.ownText,
+  })[k]
 function Sections({
   info: d,
   page,
+  kind = 'server',
   pictures,
 }: {
   info: PublicInfo
   page: 'start' | 'mine'
+  /** The open tab. The values shown belong to it. */
+  kind?: Kind
   pictures: Record<string, string>
 }) {
   const t = useText()
   const v = values(d)
   const groups = useGroups(d)
   const steps = d.page.steps.length ? d.page.steps : [t.step1, t.step2, t.step3]
+  const title = (s: Section) => {
+    if (s.kind === 'facts' && kind !== 'server') return usualTitle(t, kind === 'site' ? 'sites' : 'vms')
+    return s.title || usualTitle(t, s.kind)
+  }
   const body = (s: Section) => {
-    if (s.kind === 'facts') return <Facts l={d.limits} idle={d.idleMinutes} />
+    if (s.kind === 'facts' && kind === 'server') return <Facts l={d.limits} idle={d.idleMinutes} />
+    if (s.kind === 'sites' || (s.kind === 'facts' && kind === 'site')) return <SiteFacts i={d.sites!} />
+    if (s.kind === 'vms' || s.kind === 'facts') return <VmFacts i={d.vms!} />
     if (s.kind === 'steps')
       return (
         <ol style={{ ...grid(240), listStyle: 'none' }}>
@@ -225,7 +211,7 @@ function Sections({
     return (
       <div style={{ ...stack(10), justifyItems: 'start', maxWidth: 720 }}>
         <p style={{ ...dim, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-          {fill(s.kind === 'rules' ? d.page.rules || t.rules : s.text, v)}
+          {fill(s.kind === 'rules' ? d.page.rules || usualRules(t, d) : s.text, v)}
         </p>
         {s.link &&
           (s.link.startsWith('/') ? (
@@ -239,10 +225,16 @@ function Sections({
     )
   }
   return d.page.sections
-    .filter((s) => s[page] && (s.kind !== 'games' || d.games.length))
+    .filter((s) => {
+      if (!s[page]) return false
+      if (s.kind === 'sites' || s.kind === 'vms') return !!d[s.kind]
+      if (s.kind === 'facts' && kind !== 'server') return !!(kind === 'site' ? d.sites : d.vms)
+      // Without allowed eggs, only websites or machines are offered.
+      return !['games', 'facts', 'steps'].includes(s.kind) || !!d.games.length
+    })
     .map((s) => (
       <section key={s.id} style={stack(14)}>
-        {(s.title || s.kind !== 'text') && <h2>{fill(s.title || usualTitle(t, s.kind), v)}</h2>}
+        {(s.title || s.kind !== 'text') && <h2>{fill(title(s), v)}</h2>}
         {body(s)}
       </section>
     ))
@@ -262,6 +254,7 @@ function Start({ skip }: { skip: () => void }) {
   const go = panel.signedIn ? `/x/${ID}/server` : panel.registration ? '/register' : '/login'
   const v = values(d)
   const p = d.page
+  const more = !!(d.sites || d.vms)
   return (
     <div style={stack(48)}>
       <section
@@ -289,16 +282,18 @@ function Start({ skip }: { skip: () => void }) {
               overflowWrap: 'anywhere',
             }}
           >
-            {fill(p.headline || t.headline, v)}
+            {fill(p.headline || (more ? t.headlineAll : t.headline), v)}
           </h1>
-          <p style={{ ...dim, fontSize: 18, whiteSpace: 'pre-wrap' }}>{fill(p.text || t.intro, v)}</p>
+          <p style={{ ...dim, fontSize: 18, whiteSpace: 'pre-wrap' }}>
+            {fill(p.text || (more ? t.introAll : t.intro), v)}
+          </p>
           <div style={row}>
             <LinkButton to={go} variant="primary">
-              {fill(p.button || t.getServer, v)}
+              {fill(p.button || (more ? t.getStarted : t.getServer), v)}
             </LinkButton>
-            {!d.open && <Badge tone="warn">{t.closedShort}</Badge>}
+            {!d.open && !d.sites?.open && !d.vms?.open && <Badge tone="warn">{t.closedShort}</Badge>}
           </div>
-          {p.showPlaces && (
+          {p.showPlaces && d.games.length > 0 && (
             <p style={{ ...dim, fontSize: 14 }}>
               {v.free ? fill(v.free === 1 ? t.placeFree : t.placesFree, { n: v.free }) : t.noPlace}
               {d.waiting > 0 && ` · ${fill(t.inQueue, { n: d.waiting })}`}
@@ -320,19 +315,9 @@ interface Mine {
   servers: MyServer[]
   /** The name of the server they deleted, while it can come back. */
   deleted: string | null
-}
-/** Seconds until then, and the same as a clock. */
-function useLeft(at: string) {
-  const [now, setNow] = useState(Date.now())
-  useEffect(() => {
-    const i = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(i)
-  }, [])
-  const s = Math.max(0, Math.round((new Date(at).getTime() - now) / 1000))
-  const two = (n: number) => String(n).padStart(2, '0')
-  const h = Math.floor(s / 3600)
-  const time = `${h ? `${h}:${two(Math.floor(s / 60) % 60)}` : Math.floor(s / 60)}:${two(s % 60)}`
-  return { s, time }
+  sites: MySite[]
+  deletedSite: string | null
+  vms: MyVm[]
 }
 function Left({ at, ends }: { at: string; ends: MyServer['ends'] }) {
   const t = useText()
@@ -432,45 +417,84 @@ function Actions({ s, done }: { s: MyServer; done: () => Promise<unknown> }) {
     </Button>
   )
 }
+const kinds = ['server', 'site', 'vm'] as const
+type Kind = (typeof kinds)[number]
 function MyPage() {
   const t = useText()
   const { data: d, load } = useData<Mine>('/mine', 5)
   const api = usePluginApi(ID)
   const { busy, run } = useRun()
   const pictures = usePictures(versionsOf(d?.info ?? null))
+  const [chosen, setChosen] = useState<Kind | null>(null)
   if (!d) return <Skeleton rows={5} />
   const { page } = d.info
+  // What someone already has stays reachable, also when nothing new is offered.
+  const has: Record<Kind, boolean> = {
+    server: !!(d.servers.length || d.deleted || d.info.games.length),
+    site: !!(d.sites.length || d.deletedSite || d.info.sites),
+    vm: !!(d.vms.length || d.info.vms),
+  }
+  const shown = kinds.filter((k) => has[k])
+  const now = chosen && has[chosen] ? chosen : (shown[0] ?? 'server')
+  const more = has.site || has.vm
   const many = d.info.perUser > 1
   const v = values(d.info)
+  const names: Record<Kind, string> = { server: t.kindServers, site: t.kindSites, vm: t.kindVms }
+  const back = (name: string, path: string) => (
+    <Note
+      kind="info"
+      actions={
+        <Button busy={!!busy} onClick={() => run('restore', async () => (await api('POST', path), load()))}>
+          {t.restore}
+        </Button>
+      }
+    >
+      {fill(t.deletedText, { name })}
+    </Note>
+  )
   return (
     <>
       <PageHeader
-        title={fill(page.mineTitle || (many ? t.titleMany : t.title), v)}
-        description={fill(page.mineText || (many ? t.pageHintMany : t.pageHint), v)}
+        title={fill(page.mineTitle || (more ? t.titleAll : many ? t.titleMany : t.title), v)}
+        description={fill(page.mineText || (more ? t.pageHintAll : many ? t.pageHintMany : t.pageHint), v)}
       />
       <div style={{ ...stack(24), maxWidth: 900 }}>
-        {d.deleted && (
-          <Note
-            kind="info"
-            actions={
-              <Button
-                busy={!!busy}
-                onClick={() => run('restore', async () => (await api('POST', '/mine/restore'), load()))}
-              >
-                {t.restore}
-              </Button>
-            }
-          >
-            {fill(t.deletedText, { name: d.deleted })}
-          </Note>
+        {shown.length > 1 && (
+          <Tabs list={shown.map((k) => [k, names[k]] as const)} now={now} choose={setChosen} />
         )}
-        {d.servers.map((s) => (
-          <Own key={s.id} s={s} done={load} />
-        ))}
-        {d.servers.length < d.info.perUser && (d.info.open || !d.servers.length) && (
-          <Create key={d.servers.length} info={d.info} pictures={pictures} done={load} />
+        {now === 'server' && (
+          <>
+            {d.deleted && back(d.deleted, '/mine/restore')}
+            {d.servers.map((s) => (
+              <Own key={s.id} s={s} done={load} />
+            ))}
+            {d.servers.length < d.info.perUser && (d.info.open || !d.servers.length) && (
+              <Create key={d.servers.length} info={d.info} pictures={pictures} done={load} />
+            )}
+          </>
         )}
-        <Sections info={d.info} page="mine" pictures={pictures} />
+        {now === 'site' && (
+          <>
+            {d.deletedSite && back(d.deletedSite, '/sites/restore')}
+            {d.sites.map((s) => (
+              <OwnSite key={s.id} s={s} done={load} />
+            ))}
+            {d.info.sites && d.sites.length < d.info.sites.perUser && (
+              <CreateSite key={d.sites.length} info={d.info.sites} done={load} />
+            )}
+          </>
+        )}
+        {now === 'vm' && (
+          <>
+            {d.vms.map((m) => (
+              <OwnVm key={m.id} m={m} done={load} />
+            ))}
+            {d.info.vms && d.vms.length < d.info.vms.perUser && (
+              <CreateVm key={d.vms.length} info={d.info.vms} done={load} />
+            )}
+          </>
+        )}
+        <Sections info={d.info} page="mine" kind={now} pictures={pictures} />
       </div>
     </>
   )
@@ -683,26 +707,32 @@ function Top() {
   const t = useText()
   const { data: d, load } = useData<Mine>('/mine', 10)
   if (!d) return null
-  if (!d.servers.length)
-    return d.info.open && d.info.page.showOffer ? (
+  const more = !!(d.info.sites || d.info.vms)
+  const nothing = !d.servers.length && !d.sites.length && !d.vms.length
+  const open = d.info.open || d.info.sites?.open || d.info.vms?.open
+  if (nothing)
+    return open && d.info.page.showOffer ? (
       <div style={{ marginBottom: 12 }}>
         <Note
-          title={t.offer}
+          title={more ? t.offerAll : t.offer}
           actions={
             <LinkButton size="sm" variant="primary" to={`/x/${ID}/server`}>
-              {t.create}
+              {more ? t.getStarted : t.create}
             </LinkButton>
           }
         >
-          {fill(t.offerText, {
-            memory: formatBytes(d.info.limits.memory),
-            disk: formatBytes(d.info.limits.disk),
-          })}
+          {more
+            ? t.offerAllText
+            : fill(t.offerText, {
+                memory: formatBytes(d.info.limits.memory),
+                disk: formatBytes(d.info.limits.disk),
+              })}
         </Note>
       </div>
     ) : null
   const waiting = d.servers.filter((s) => s.place === 'waiting')
-  if (!waiting.length) return null
+  const machines = d.vms.filter((m) => m.place === 'waiting')
+  if (!waiting.length && !machines.length) return null
   return (
     <div style={{ ...stack(8), marginBottom: 12 }}>
       {waiting.map((s) => (
@@ -713,6 +743,9 @@ function Top() {
         >
           <Explain s={s} />
         </Note>
+      ))}
+      {machines.map((m) => (
+        <WaitingVm key={m.id} m={m} named done={load} />
       ))}
     </div>
   )
@@ -727,6 +760,7 @@ function Overview({
   const { busy, run } = useRun()
   const { data: d, load } = useData<{
     server: MyServer | null
+    site: MySite | null
     other: { position: number; waiting: number } | null
   }>(`/servers/${server.id}`, 5)
   const players = server.usage?.players ?? 0
@@ -737,6 +771,7 @@ function Overview({
     before.current = now
   }, [now])
   const s = d?.server
+  if (d?.site) return <SiteTop s={d.site} done={load} />
   if (d?.other)
     return (
       <Note
@@ -791,14 +826,16 @@ interface AdminData {
 function Manage() {
   const t = useText()
   const { data: d, load } = useData<AdminData>('/admin', 10)
-  const [tab, setTab] = useState<'servers' | 'findings' | 'settings' | 'pages' | ''>('')
+  const [tab, setTab] = useState<'servers' | 'findings' | 'settings' | 'sites' | 'vms' | 'pages' | ''>('')
   if (!d) return <Skeleton rows={6} />
   const open = d.findings.filter((f) => f.state === 'open').length
   const now = tab || (d.config.images.length ? 'servers' : 'settings')
   const tabs = [
     ['servers', t.tabServers],
-    ['findings', open ? `${t.tabAbuse} (${open})` : t.tabAbuse],
     ['settings', t.tabSettings],
+    ['sites', t.kindSites],
+    ['vms', t.kindVms],
+    ['findings', open ? `${t.tabAbuse} (${open})` : t.tabAbuse],
     ['pages', t.tabPages],
   ] as const
   return (
@@ -808,20 +845,10 @@ function Manage() {
         description={t.adminHint}
         actions={<LinkButton to={`/p/${ID}/start`}>{t.showStart}</LinkButton>}
       />
-      <div role="tablist" style={{ ...row, gap: 6, marginBottom: 16 }}>
-        {tabs.map(([k, l]) => (
-          <Button
-            key={k}
-            role="tab"
-            aria-selected={now === k}
-            variant={now === k ? 'default' : 'ghost'}
-            onClick={() => setTab(k)}
-          >
-            {l}
-          </Button>
-        ))}
+      <div style={{ marginBottom: 16 }}>
+        <Tabs list={tabs} now={now} choose={setTab} />
       </div>
-      {!d.config.images.length && ['servers', 'findings'].includes(now) && (
+      {!d.config.images.length && now === 'servers' && (
         <div style={{ marginBottom: 12 }}>
           <Note kind="warn" title={t.noGames}>
             {t.noGamesText}
@@ -829,6 +856,8 @@ function Manage() {
         </div>
       )}
       {now === 'servers' && <Servers d={d} load={load} />}
+      {now === 'sites' && <AdminSitesPage />}
+      {now === 'vms' && <AdminVmsPage />}
       {now === 'findings' && <Findings list={d.findings} load={load} />}
       {(now === 'settings' || now === 'pages') && (
         <Settings key={now} pages={now === 'pages'} d={d} load={load} />
@@ -836,20 +865,6 @@ function Manage() {
     </>
   )
 }
-const Line = ({ children, actions }: { children: ReactNode; actions?: ReactNode }) => (
-  <li
-    style={{
-      ...row,
-      justifyContent: 'space-between',
-      padding: '12px 16px',
-      marginTop: -1,
-      borderTop: '1px solid var(--line)',
-    }}
-  >
-    <div style={{ minWidth: 0, flex: '1 1 260px', overflowWrap: 'anywhere' }}>{children}</div>
-    <div style={row}>{actions}</div>
-  </li>
-)
 function Servers({ d, load }: { d: AdminData; load: () => Promise<unknown> }) {
   const t = useText()
   const api = usePluginApi(ID)
@@ -917,7 +932,7 @@ function Findings({ list, load }: { list: Finding[]; load: () => Promise<unknown
   const t = useText()
   const api = usePluginApi(ID)
   const { busy, run } = useRun()
-  const kinds = { program: t.kindProgram, miner: t.kindMiner, file: t.kindFile, cpu: t.kindCpu }
+  const names = { program: t.kindProgram, miner: t.kindMiner, file: t.kindFile, cpu: t.kindCpu }
   const close = (f: Finding, allow: boolean) =>
     run(`${f.id}${allow}`, async () => (await api('POST', `/admin/findings/${f.id}`, { allow }), load()))
   return (
@@ -941,7 +956,11 @@ function Findings({ list, load }: { list: Finding[]; load: () => Promise<unknown
                   >
                     {f.blocked ? t.unblockAllow : t.ignore}
                   </Button>
-                  <LinkButton size="sm" variant="ghost" to={`/servers/${f.server_id}`}>
+                  <LinkButton
+                    size="sm"
+                    variant="ghost"
+                    to={`/${f.type === 'vm' ? 'vms' : 'servers'}/${f.server_id}`}
+                  >
                     {t.open}
                   </LinkButton>
                 </>
@@ -951,7 +970,9 @@ function Findings({ list, load }: { list: Finding[]; load: () => Promise<unknown
             }
           >
             <div style={row}>
-              <strong>{kinds[f.kind] ?? f.kind}</strong>
+              <strong>
+                {f.kind === 'cpu' && f.type !== 'server' ? t.kindCpuLong : (names[f.kind] ?? f.kind)}
+              </strong>
               {f.blocked && f.state === 'open' && <Badge tone="bad">{t.blocked}</Badge>}
             </div>
             <code style={{ fontSize: 13 }}>{f.detail}</code>
@@ -1099,7 +1120,7 @@ function SectionList({
                   checked={s.start}
                   onChange={(e) => change({ start: e.target.checked })}
                 />
-                {s.kind !== 'games' && (
+                {!['games', 'sites', 'vms'].includes(s.kind) && (
                   <Checkbox
                     label={t.minePage}
                     checked={s.mine}
@@ -1230,6 +1251,7 @@ function Settings({ d, load, pages }: { d: AdminData; load: () => Promise<unknow
   const api = usePluginApi(ID)
   const { busy, run } = useRun()
   const [c, setC] = useState(d.config)
+  const { data: offer } = useData<PublicInfo>('/public', 30)
   const [edit, setEdit] = useState('')
   const saved = usePictures(Object.values(d.pictures).join(''))
   /** New pictures until they are saved. Null removes one. */
@@ -1286,10 +1308,13 @@ function Settings({ d, load, pages }: { d: AdminData; load: () => Promise<unknow
   }
   const usual = [t.step1, t.step2, t.step3]
   const steps = c.steps.length ? c.steps : usual
+  const more = !!(offer?.sites || offer?.vms)
   const content = (s: Section, change: (p: Partial<Section>) => void) => {
     if (s.kind === 'facts') return <p style={dim}>{t.factsFrom}</p>
     if (s.kind === 'games') return <p style={dim}>{t.gamesFrom}</p>
-    if (s.kind === 'rules') return text('rules', t.content, t.rules)
+    if (s.kind === 'sites') return <p style={dim}>{t.sitesFrom}</p>
+    if (s.kind === 'vms') return <p style={dim}>{t.vmsFrom}</p>
+    if (s.kind === 'rules') return text('rules', t.content, usualRules(t, offer))
     if (s.kind === 'steps')
       return (
         <div style={stack(10)}>
@@ -1357,9 +1382,9 @@ function Settings({ d, load, pages }: { d: AdminData; load: () => Promise<unknow
         <p style={dim}>{t.fillHint}</p>
         <Panel title={t.topStart} description={t.startHint}>
           <div style={stack(14)}>
-            {text('headline', t.headlineLabel, t.headline, false)}
-            {text('text', t.textLabel, t.intro)}
-            {text('button', t.buttonLabel, t.getServer, false)}
+            {text('headline', t.headlineLabel, more ? t.headlineAll : t.headline, false)}
+            {text('text', t.textLabel, more ? t.introAll : t.intro)}
+            {text('button', t.buttonLabel, more ? t.getStarted : t.getServer, false)}
             <Toggle checked={c.showPlaces} onChange={(v) => set('showPlaces', v)} label={t.showPlaces} />
             <PictureField
               label={t.banner}
@@ -1371,8 +1396,17 @@ function Settings({ d, load, pages }: { d: AdminData; load: () => Promise<unknow
         </Panel>
         <Panel title={t.topMine} description={t.minePageHint}>
           <div style={stack(14)}>
-            {text('mineTitle', t.headlineLabel, c.perUser > 1 ? t.titleMany : t.title, false)}
-            {text('mineText', t.textLabel, c.perUser > 1 ? t.pageHintMany : t.pageHint)}
+            {text(
+              'mineTitle',
+              t.headlineLabel,
+              more ? t.titleAll : c.perUser > 1 ? t.titleMany : t.title,
+              false,
+            )}
+            {text(
+              'mineText',
+              t.textLabel,
+              more ? t.pageHintAll : c.perUser > 1 ? t.pageHintMany : t.pageHint,
+            )}
             {text('createTitle', t.createTitleLabel, t.createTitle, false)}
             {text('createText', t.createTextLabel, t.createHint)}
           </div>
@@ -1596,6 +1630,10 @@ function Settings({ d, load, pages }: { d: AdminData; load: () => Promise<unknow
   )
 }
 export default {
-  slots: { 'dashboard.top': { component: Top }, 'server.top': { component: Overview } },
+  slots: {
+    'dashboard.top': { component: Top },
+    'server.top': { component: Overview },
+    'vm.top': { component: VmTop },
+  },
   pages: { start: Start, server: MyPage, manage: Manage },
 }

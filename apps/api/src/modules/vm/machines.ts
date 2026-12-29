@@ -1,4 +1,5 @@
 import {
+  changeOf,
   vmBackupPlan,
   vmCloud,
   vmDiskSize,
@@ -13,6 +14,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { WebSocket } from 'ws'
 import { z } from 'zod'
 import { audit } from '../../core/audit.ts'
+import { bus } from '../../core/bus.ts'
 import { encrypt, uuidv7 } from '../../core/crypto.ts'
 import { ApiError, conflict, invalid, notFound } from '../../core/errors.ts'
 import { agentFor, command, isOnline, nodeToken } from '../../core/gateway.ts'
@@ -165,6 +167,8 @@ export const createVm = z.object({
   uefi: z.boolean().default(false),
   firewall: vmFirewall.prefault({}),
   limits: vmLimits.prefault({}),
+  /** Memory and CPU that others have booked do not matter, for machines that take turns. Storage does. */
+  shared: z.boolean().default(false),
   /** Give the machine a name by the rule of its node. */
   autoName: z.boolean().default(true),
 })
@@ -197,7 +201,7 @@ async function create(actor: Actor, b: z.output<typeof createVm>) {
   if (image.kind === 'cloud' && Number(image.min_disk) > b.disks[0]!.size)
     throw invalid('disk_too_small', { min: Number(image.min_disk) })
   if (image.kind === 'cloud' && !b.cloud.password && !b.cloud.sshKeys.length) throw invalid('vm_no_access')
-  await checkRoom(b.nodeId, b)
+  await checkRoom(b.nodeId, b, undefined, b.shared)
   const id = uuidv7()
   const cloud = image.kind === 'cloud' ? sealed(id, await keep(b.cloud)) : null
   const naming = b.autoName ? namingOf(h.naming) : null
@@ -271,6 +275,7 @@ async function create(actor: Actor, b: z.output<typeof createVm>) {
     targetId: id,
     changes: { name: b.name, node: node.name, image: image.name, vcpus: b.vcpus, memory: b.memory },
   })
+  bus.emit('vm.created', { vmId: id })
   return { id, jobId }
 }
 /** Sends the new state. An offline node gets it later, so that is no error. */
@@ -301,6 +306,10 @@ async function claim(vm: VmRow, status = 'busy') {
     .returning('id')
     .executeTakeFirst()
   if (!r) throw conflict('vm_busy')
+}
+const mayInstall = (vm: VmRow, admin: boolean, image: string) => {
+  const { images } = vmLimits.parse(vm.limits)
+  if (!admin && images && !images.includes(image)) throw notFound('image')
 }
 const needNode = (vm: VmRow) => {
   if (!isOnline(vm.node_id)) throw new ApiError(503, 'node_offline')
@@ -464,7 +473,7 @@ export default function machines(app: FastifyInstance) {
         .max(10 ** 12)
         .optional(),
       uefi: z.boolean().optional(),
-      limits: vmLimits.optional(),
+      limits: changeOf(vmLimits).optional(),
     }),
     handler: async ({ actor, params, body: b }) => {
       const { name, ...rest } = b
@@ -492,7 +501,7 @@ export default function machines(app: FastifyInstance) {
           ...(b.cpuPercent !== undefined ? { cpu_percent: b.cpuPercent } : {}),
           ...(b.network !== undefined ? { network_bps: b.network } : {}),
           ...(b.uefi !== undefined ? { uefi: b.uefi } : {}),
-          ...(b.limits ? { limits: JSON.stringify(b.limits) } : {}),
+          ...(b.limits ? { limits: JSON.stringify({ ...vmLimits.parse(vm.limits), ...b.limits }) } : {}),
         })
         .where('id', '=', vm.id)
         .execute()
@@ -532,7 +541,12 @@ export default function machines(app: FastifyInstance) {
         // Settings may have changed while the node was away.
         await push(vm.node_id)
       }
-      await command(vm.node_id, { case: 'vmPower', value: { vmId: vm.id, action: body.action } }, 40_000)
+      await command(
+        vm.node_id,
+        { case: 'vmPower', value: { vmId: vm.id, action: body.action } },
+        40_000,
+        actor,
+      )
       await audit(actor, {
         action: `vm.power.${body.action}`,
         targetType: 'vm',
@@ -591,7 +605,9 @@ export default function machines(app: FastifyInstance) {
     policy: user,
     body: vmFirewall,
     handler: async ({ actor, params, body }) => {
-      const { vm } = await one(actor, params)
+      const { vm, admin } = await one(actor, params)
+      if (!body.blockMail && !admin && !vmLimits.parse(vm.limits).mail)
+        throw new ApiError(403, 'vm_mail_blocked')
       await db
         .updateTable('vms')
         .set({ firewall: JSON.stringify(body) })
@@ -757,7 +773,8 @@ export default function machines(app: FastifyInstance) {
     body: z.object({ imageId: z.uuid(), cloud: vmCloud }),
     response: job,
     handler: async ({ actor, params, body: b }) => {
-      const { vm } = await one(actor, params)
+      const { vm, admin } = await one(actor, params)
+      mayInstall(vm, admin, b.imageId)
       needNode(vm)
       if (vm.suspended_at) throw new ApiError(403, 'vm_suspended', { reason: vm.suspend_reason })
       const i = await db.selectFrom('vm_images').selectAll().where('id', '=', b.imageId).executeTakeFirst()
@@ -796,7 +813,7 @@ export default function machines(app: FastifyInstance) {
     body: z.object({ imageId: z.uuid().nullable(), first: z.boolean().default(true) }),
     response: z.object({ jobId: z.string().nullable() }),
     handler: async ({ actor, params, body: b }) => {
-      const { vm } = await one(actor, params)
+      const { vm, admin } = await one(actor, params)
       if (!b.imageId || b.imageId === vm.iso_image_id) {
         await db
           .updateTable('vms')
@@ -809,6 +826,7 @@ export default function machines(app: FastifyInstance) {
         await changed(actor, vm, 'iso')
         return { jobId: null }
       }
+      mayInstall(vm, admin, b.imageId)
       needNode(vm)
       const i = await db.selectFrom('vm_images').selectAll().where('id', '=', b.imageId).executeTakeFirst()
       if (!i?.enabled || i.kind !== 'iso') throw notFound('image')

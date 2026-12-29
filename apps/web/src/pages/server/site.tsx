@@ -554,7 +554,11 @@ function SiteForm({ d, env }: { d: Site; env: string }) {
           <Select
             value={f.type}
             onChange={(e) => set({ type: e.target.value as SiteType, version: '' })}
-            options={Object.entries(siteKinds()).map(([value, x]) => ({ value, label: x.name }))}
+            options={Object.entries(siteKinds())
+              .filter(
+                ([k]) => k === 'auto' || k === f.type || !d.allowed || d.allowed.includes(k as 'static'),
+              )
+              .map(([value, x]) => ({ value, label: x.name }))}
           />
         </Field>
         {versions.length > 0 && (

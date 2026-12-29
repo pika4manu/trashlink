@@ -12253,6 +12253,28 @@
               "server.content.manage"
              ]
             }
+           },
+           "siteTypes": {
+            "default": null,
+            "anyOf": [
+             {
+              "type": "array",
+              "items": {
+               "type": "string",
+               "enum": [
+                "static",
+                "build",
+                "php",
+                "wordpress",
+                "node",
+                "python"
+               ]
+              }
+             },
+             {
+              "type": "null"
+             }
+            ]
            }
           }
          },
@@ -12542,6 +12564,28 @@
               "server.content.manage"
              ]
             }
+           },
+           "siteTypes": {
+            "default": null,
+            "anyOf": [
+             {
+              "type": "array",
+              "items": {
+               "type": "string",
+               "enum": [
+                "static",
+                "build",
+                "php",
+                "wordpress",
+                "node",
+                "python"
+               ]
+              }
+             },
+             {
+              "type": "null"
+             }
+            ]
            }
           }
          },
@@ -13245,6 +13289,28 @@
                "server.content.manage"
               ]
              }
+            },
+            "siteTypes": {
+             "default": null,
+             "anyOf": [
+              {
+               "type": "array",
+               "items": {
+                "type": "string",
+                "enum": [
+                 "static",
+                 "build",
+                 "php",
+                 "wordpress",
+                 "node",
+                 "python"
+                ]
+               }
+              },
+              {
+               "type": "null"
+              }
+             ]
             }
            },
            "required": [
@@ -13252,7 +13318,8 @@
             "backups",
             "allocations",
             "subdomains",
-            "locked"
+            "locked",
+            "siteTypes"
            ],
            "additionalProperties": false
           },
@@ -13766,6 +13833,27 @@
               "server.content.manage"
              ]
             }
+           },
+           "siteTypes": {
+            "anyOf": [
+             {
+              "type": "array",
+              "items": {
+               "type": "string",
+               "enum": [
+                "static",
+                "build",
+                "php",
+                "wordpress",
+                "node",
+                "python"
+               ]
+              }
+             },
+             {
+              "type": "null"
+             }
+            ]
            }
           }
          },
@@ -34992,6 +35080,28 @@
                   "server.content.manage"
                  ]
                 }
+               },
+               "siteTypes": {
+                "default": null,
+                "anyOf": [
+                 {
+                  "type": "array",
+                  "items": {
+                   "type": "string",
+                   "enum": [
+                    "static",
+                    "build",
+                    "php",
+                    "wordpress",
+                    "node",
+                    "python"
+                   ]
+                  }
+                 },
+                 {
+                  "type": "null"
+                 }
+                ]
                }
               },
               "required": [
@@ -34999,7 +35109,8 @@
                "backups",
                "allocations",
                "subdomains",
-               "locked"
+               "locked",
+               "siteTypes"
               ],
               "additionalProperties": false
              },
@@ -35295,6 +35406,28 @@
                 "server.content.manage"
                ]
               }
+             },
+             "siteTypes": {
+              "default": null,
+              "anyOf": [
+               {
+                "type": "array",
+                "items": {
+                 "type": "string",
+                 "enum": [
+                  "static",
+                  "build",
+                  "php",
+                  "wordpress",
+                  "node",
+                  "python"
+                 ]
+                }
+               },
+               {
+                "type": "null"
+               }
+              ]
              }
             }
            },
@@ -35606,6 +35739,28 @@
                 "server.content.manage"
                ]
               }
+             },
+             "siteTypes": {
+              "default": null,
+              "anyOf": [
+               {
+                "type": "array",
+                "items": {
+                 "type": "string",
+                 "enum": [
+                  "static",
+                  "build",
+                  "php",
+                  "wordpress",
+                  "node",
+                  "python"
+                 ]
+                }
+               },
+               {
+                "type": "null"
+               }
+              ]
              }
             }
            },
@@ -39932,6 +40087,27 @@
             }
            }
           },
+          "allowed": {
+           "anyOf": [
+            {
+             "type": "array",
+             "items": {
+              "type": "string",
+              "enum": [
+               "static",
+               "build",
+               "php",
+               "wordpress",
+               "node",
+               "python"
+              ]
+             }
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
           "root": {
            "type": "string"
           },
@@ -39995,6 +40171,7 @@
           "suggestion",
           "version",
           "versions",
+          "allowed",
           "root",
           "buildCommand",
           "startCommand",
@@ -41195,6 +41372,10 @@
            "disk"
           ]
          },
+         "shared": {
+          "default": false,
+          "type": "boolean"
+         },
          "featureLimits": {
           "default": {
            "subdomains": 5,
@@ -41273,6 +41454,28 @@
               "server.content.manage"
              ]
             }
+           },
+           "siteTypes": {
+            "default": null,
+            "anyOf": [
+             {
+              "type": "array",
+              "items": {
+               "type": "string",
+               "enum": [
+                "static",
+                "build",
+                "php",
+                "wordpress",
+                "node",
+                "python"
+               ]
+              }
+             },
+             {
+              "type": "null"
+             }
+            ]
            }
           }
          },
@@ -41309,6 +41512,10 @@
             ]
            }
           ]
+         },
+         "ownerChose": {
+          "default": false,
+          "type": "boolean"
          },
          "git": {
           "type": "object",
@@ -56653,8 +56860,33 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 1000
+           },
+           "images": {
+            "default": null,
+            "anyOf": [
+             {
+              "maxItems": 500,
+              "type": "array",
+              "items": {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+             },
+             {
+              "type": "null"
+             }
+            ]
+           },
+           "mail": {
+            "default": true,
+            "type": "boolean"
            }
           }
+         },
+         "shared": {
+          "default": false,
+          "type": "boolean"
          },
          "autoName": {
           "default": true,
@@ -57336,11 +57568,34 @@
              "type": "integer",
              "minimum": 0,
              "maximum": 1000
+            },
+            "images": {
+             "default": null,
+             "anyOf": [
+              {
+               "maxItems": 500,
+               "type": "array",
+               "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+               }
+              },
+              {
+               "type": "null"
+              }
+             ]
+            },
+            "mail": {
+             "default": true,
+             "type": "boolean"
             }
            },
            "required": [
             "backups",
-            "forwards"
+            "forwards",
+            "images",
+            "mail"
            ],
            "additionalProperties": false
           },
@@ -57520,16 +57775,33 @@
           "type": "object",
           "properties": {
            "backups": {
-            "default": 3,
             "type": "integer",
             "minimum": 0,
             "maximum": 1000
            },
            "forwards": {
-            "default": 10,
             "type": "integer",
             "minimum": 0,
             "maximum": 1000
+           },
+           "images": {
+            "anyOf": [
+             {
+              "maxItems": 500,
+              "type": "array",
+              "items": {
+               "type": "string",
+               "format": "uuid",
+               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+             },
+             {
+              "type": "null"
+             }
+            ]
+           },
+           "mail": {
+            "type": "boolean"
            }
           }
          }

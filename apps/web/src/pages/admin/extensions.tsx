@@ -60,6 +60,7 @@ function right(p: string) {
     'guard:server.start': t('Hold back the start of servers'),
     'guard:server.create': t('Refuse new servers'),
     'guard:server.delete': t('Refuse to delete servers'),
+    'guard:vm.start': t('Hold back the start of virtual machines'),
     'guard:user.register': t('Refuse new accounts'),
   }
   return daemon[p] ?? permissionName(p)

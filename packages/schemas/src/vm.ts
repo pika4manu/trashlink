@@ -44,6 +44,10 @@ export const vmCloud = z.object({
 export const vmLimits = z.object({
   backups: z.number().int().min(0).max(1000).default(3),
   forwards: z.number().int().min(0).max(1000).default(10),
+  /** Systems and ISOs that the owner may install. Null: all of them. */
+  images: z.array(z.uuid()).max(500).nullable().default(null),
+  /** Whether the owner may allow outgoing mail, see `blockMail`. */
+  mail: z.boolean().default(true),
 })
 export const vmBackupPlan = z.object({
   every: z.enum(['never', 'day', 'week']).default('never'),

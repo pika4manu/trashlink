@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { config } from '../src/core/config.ts'
+import { uuidv7 } from '../src/core/crypto.ts'
 import { db } from '../src/db/index.ts'
 import { allowPreview } from '../src/modules/domains.ts'
+import { addAddress } from '../src/modules/sites/addresses.ts'
+import { publish } from '../src/modules/sites/index.ts'
 import { detectSite, publishScript } from '../src/modules/sites/publish.ts'
 import { app, boot, server, shutdown, user } from './helpers.ts'
 
@@ -149,4 +152,44 @@ test('examples of automations fit the egg', async () => {
   await set('minecraft')
   expect((await list(s.id)).map((x) => x.id)).toContain('welcome')
   await set((v.normalized as any).query)
+})
+
+test('a website stays with the kinds that are allowed for it', async () => {
+  const u = await user()
+  const s = await site(u.id)
+  await db
+    .updateTable('servers')
+    .set({ feature_limits: JSON.stringify({ subdomains: 1, siteTypes: ['static', 'php'] }) })
+    .where('id', '=', s)
+    .execute()
+  const change = (body: object) => u.call('PATCH', `/servers/${s}/site`, body)
+  expect((await u.call('GET', `/servers/${s}/site`)).body.allowed).toEqual(['static', 'php'])
+  expect((await change({ type: 'node' })).body.code).toBe('site_type_not_allowed')
+  expect((await change({ type: 'php' })).status).toBeLessThan(300)
+  // "Automatic" finds out what the files are, so publishing asks again.
+  await db.updateTable('sites').set({ type: 'node' }).where('server_id', '=', s).execute()
+  const job = { server_id: s } as Parameters<typeof publish>[0]
+  await expect(publish(job, new AbortController().signal, async () => {})).rejects.toMatchObject({
+    code: 'site_type_not_allowed',
+  })
+})
+test('an owner who chooses the address does not get reserved names', async () => {
+  const domain = uuidv7()
+  const name = host()
+  await db
+    .insertInto('dns_domains')
+    .values({
+      id: domain,
+      name,
+      provider: 'manual',
+      zone_id: '',
+      token_enc: '',
+      enabled: true,
+      reserved: ['admin*'],
+    } as any)
+    .execute()
+  const s = await site((await user()).id)
+  await expect(addAddress(s, { name: 'admin1', domainId: domain }, false)).rejects.toMatchObject({
+    code: 'name_reserved',
+  })
 })

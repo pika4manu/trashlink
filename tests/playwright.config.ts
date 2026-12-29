@@ -18,9 +18,10 @@ export default defineConfig({
   reporter: [['list']],
   outputDir: process.env.E2E_OUTPUT ?? '../.dev/e2e',
   projects: [
-    { name: 'main', testIgnore: /extensions\.spec/ },
+    { name: 'main', testIgnore: /(extensions|free-hosting)\.spec/ },
     // Plugins appear for everybody and would disturb the others.
     { name: 'extensions', testMatch: /extensions\.spec/, dependencies: ['main'] },
+    { name: 'free-hosting', testMatch: /free-hosting\.spec/, dependencies: ['extensions'] },
   ],
   use: {
     ignoreHTTPSErrors: !!process.env.E2E_SELF_SIGNED,

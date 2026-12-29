@@ -353,6 +353,7 @@ const sites = per((s): Site & { env: string } => ({
   type: 'auto',
   detected: (s.site?.type ?? 'static') as Site['detected'],
   suggestion: null,
+  allowed: null,
   version: '',
   versions,
   root: '',

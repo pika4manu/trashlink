@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { featureLimits, imageSpec, serverLimits } from '@airlink/schemas'
+import { featureLimits, imageSpec, serverLimits, siteTypes } from '@airlink/schemas'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { audit, diff } from '../../core/audit.ts'
@@ -8,7 +8,7 @@ import { decrypt, encrypt } from '../../core/crypto.ts'
 import { ApiError, conflict, invalid, notFound } from '../../core/errors.ts'
 import { command, isOnline, nodeJson, nodeToken } from '../../core/gateway.ts'
 import { iso, router } from '../../core/http.ts'
-import { defineJob, enqueue, type JobRow } from '../../core/jobs.ts'
+import { defineJob, enqueue, JobError, type JobRow } from '../../core/jobs.ts'
 import { type Actor, canAdmin } from '../../core/policy.ts'
 import { extendSpec } from '../../core/spec.ts'
 import { db } from '../../db/index.ts'
@@ -45,7 +45,6 @@ import {
   runImage,
   type SiteType,
   sitePort,
-  siteTypes,
   versionsOf,
 } from './publish.ts'
 
@@ -206,6 +205,8 @@ export async function publish(
     s = { ...s, detected }
   }
   const type = typeOf(s)
+  const { siteTypes: may } = featureLimits.parse(server.feature_limits)
+  if (may && !may.includes(type)) throw new JobError('site_type_not_allowed')
   await progress({ phase: 'building' })
   await child(job, 'site.build', server.node_id, {}, signal)
   await progress({ phase: 'starting' })
@@ -328,6 +329,8 @@ export default function sites(app: FastifyInstance) {
       suggestion: z.enum(siteTypes).nullable(),
       version: z.string(),
       versions: z.record(z.string(), z.array(z.string())),
+      /** Null: every kind may be chosen. */
+      allowed: z.array(z.enum(siteTypes)).nullable(),
       root: z.string(),
       buildCommand: z.string(),
       startCommand: z.string(),
@@ -356,6 +359,7 @@ export default function sites(app: FastifyInstance) {
         suggestion: looks && looks !== typeOf(s) ? looks : null,
         version: s.version,
         versions: Object.fromEntries(siteTypes.map((t) => [t, versionsOf(t)])),
+        allowed: featureLimits.parse(access.server.feature_limits).siteTypes,
         root: s.root,
         buildCommand: s.build_command,
         startCommand: s.start_command,
@@ -381,6 +385,8 @@ export default function sites(app: FastifyInstance) {
       const s = await need(access.server.id)
       if (b.env !== undefined) parseEnv(b.env)
       const type = b.type ?? s.type
+      const { siteTypes: may } = featureLimits.parse(access.server.feature_limits)
+      if (b.type && b.type !== 'auto' && may && !may.includes(b.type)) throw invalid('site_type_not_allowed')
       if (b.version && type !== 'auto' && !versionsOf(type as SiteType).includes(b.version))
         throw invalid('unknown_version')
       const v = {
@@ -589,8 +595,11 @@ export default function sites(app: FastifyInstance) {
       nodeId: z.uuid().optional(),
       type: z.enum(['auto', ...siteTypes]).default('auto'),
       limits: serverLimits,
+      shared: createBody.shape.shared,
       featureLimits: featureLimits.prefault({ subdomains: 5, backups: 5, databases: 1 }),
       address: newAddress.optional(),
+      /** The owner chose the address, not an administrator: reserved names are refused, and an own domain needs its proof. */
+      ownerChose: z.boolean().default(false),
       git: z
         .object({ url: z.string(), branch: z.string().default(''), secret: z.string().max(2000).default('') })
         .optional(),
@@ -621,6 +630,7 @@ export default function sites(app: FastifyInstance) {
           imageId: await websiteImage(actor),
           dockerImage: runImage(type, ''),
           limits: b.limits,
+          shared: b.shared,
           featureLimits: features,
           nodeId: b.nodeId,
           skipInstall: true,
@@ -639,7 +649,7 @@ export default function sites(app: FastifyInstance) {
             setup_enc: b.wordpress ? encrypt(JSON.stringify(b.wordpress), setupKey(id)) : null,
           })
           .execute()
-        if (b.address) await addAddress(id, b.address, true)
+        if (b.address) await addAddress(id, b.address, !b.ownerChose)
         if (b.git) await saveGit(id, b.git)
         const server = await db
           .selectFrom('servers')

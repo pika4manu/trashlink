@@ -305,7 +305,7 @@ const server = (
     ownBackground: '',
     createdAt: ago(60 * 24 * 90),
     permissions: Object.keys(serverPermissions),
-    featureLimits: { databases: 3, backups: 7, allocations: 4, subdomains: 1, locked: [] },
+    featureLimits: { databases: 3, backups: 7, allocations: 4, subdomains: 1, locked: [], siteTypes: null },
     crashPolicy: { restart: true, maxRestarts: 3, windowSeconds: 600, cleanExitIsCrash: false },
     features: {},
     dockerImage: e.spec.images[0]!.ref,
@@ -381,7 +381,7 @@ const site = (name: string, type: string, host: string, n: Node, cpu: number) =>
     site: { type, host, url: `https://${host}/` },
     address: null,
     image: { id: id(), name: 'Website', features: [], players: false },
-    featureLimits: { databases: 1, backups: 5, allocations: 0, subdomains: 5, locked: [] },
+    featureLimits: { databases: 1, backups: 5, allocations: 0, subdomains: 5, locked: [], siteTypes: null },
   })
 servers.push(
   site('Community site', 'build', 'www.example.com', f1, 100),

@@ -15,6 +15,7 @@ export type SlotName =
   | 'server.console.toolbar'
   | 'server.settings'
   | 'server.files.toolbar'
+  | 'vm.top'
   | 'dashboard.top'
   | 'dashboard.card'
   | 'admin.overview'

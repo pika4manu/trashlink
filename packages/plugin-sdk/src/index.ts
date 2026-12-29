@@ -24,6 +24,8 @@ export interface Guards {
     /** False when people create a server for themselves. */
     admin: boolean
   }
+  /** Every start or restart of a virtual machine that goes through the panel. */
+  'vm.start': Asked & { vmId: string; userId: string | null; action: 'start' | 'restart' }
   'server.delete': Asked & { serverId: string; userId: string | null }
   'user.register': Asked & { email: string; username: string; ip: string; invited: boolean }
 }
@@ -67,7 +69,7 @@ export interface PluginContext {
   /** An action for automations. Declare it in the manifest under `actions`. */
   action(name: string, handler: (serverId: string, input: Record<string, any>) => unknown): void
   job(name: string, handler: (input: any, info: { jobId: string; attempt: number }) => unknown): void
-  /** Events of the panel, such as `server.state`, `server.crash`, `server.player`, `server.created`, `server.trashed` and `user.created`. Needs `admin.servers.read`. */
+  /** Events of the panel, such as `server.state`, `server.crash`, `server.player`, `server.created`, `server.trashed` and `user.created`. Needs `admin.servers.read`. `vm.state`, `vm.created` and `vm.deleted` need `admin.vms.read`. */
   on(event: string, handler: (data: any) => unknown): void
   /**
    * Decides whether an operation may go on. Needs the permission `guard:<operation>`. Answer quickly: after 10 seconds,

@@ -1,5 +1,6 @@
 import { vmBackupPlan } from '@airlink/schemas'
 import ipaddr from 'ipaddr.js'
+import { bus } from '../../core/bus.ts'
 import { decrypt, uuidv7 } from '../../core/crypto.ts'
 import { ApiError, conflict, isUnique, notFound } from '../../core/errors.ts'
 import { command, isOnline, notify } from '../../core/gateway.ts'
@@ -242,6 +243,8 @@ async function off(vm: VmRow, signal: AbortSignal, force = false) {
 const on = (vm: { id: string; node_id: string }) =>
   command(vm.node_id, { case: 'vmPower', value: { vmId: vm.id, action: 'start' } }, 40_000).catch(
     (e: ApiError) => {
+      // A plugin starts it later. The task itself worked.
+      if (e.code === 'held_by_plugin') return
       throw new JobError(e.code, String(e.params?.message ?? e.message))
     },
   )
@@ -375,6 +378,7 @@ defineJob('vm.delete', {
         if (isOnline(b.node_id) || !force) await drop(b.node_id, backupFiles(b.id, b.pool_id, b.disks))
       await dropName(vmId)
       await db.deleteFrom('vms').where('id', '=', vmId).execute()
+      bus.emit('vm.deleted', { vmId })
       await push(vm.node_id)
     } catch (e) {
       await setStatus(vmId, 'failed', (e as { code?: string }).code ?? 'failed')

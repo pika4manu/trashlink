@@ -15,6 +15,10 @@ export interface DomainEvents {
   'server.trashed': { serverId: string }
   'server.restored': { serverId: string }
   'server.deleted': { serverId: string }
+  /** `state`: offline, starting, running or stopping. */
+  'vm.state': { vmId: string; state: string; previous: string }
+  'vm.created': { vmId: string }
+  'vm.deleted': { vmId: string }
   'user.created': { userId: string }
   'server.player': { serverId: string; kind: 'join' | 'leave'; player: string }
   'server.metrics': { serverId: string; cpu: number; mem: number; disk: number; players: number | null }

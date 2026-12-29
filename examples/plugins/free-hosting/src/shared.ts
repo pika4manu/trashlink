@@ -1,7 +1,7 @@
 /** One section, with one content for both pages. Every built-in kind is there once, own texts as often as wanted. */
 export interface Section {
   id: string
-  kind: 'facts' | 'games' | 'steps' | 'rules' | 'text'
+  kind: 'facts' | 'games' | 'sites' | 'vms' | 'steps' | 'rules' | 'text'
   /** Shown on the start page. */
   start: boolean
   /** Shown on the page after signing in. */
@@ -118,7 +118,14 @@ export const defaults: Config = {
   showPlaces: true,
   rules: '',
   steps: [],
-  sections: [part('facts'), part('games', false), part('steps', false), part('rules')],
+  sections: [
+    part('facts'),
+    part('games', false),
+    part('sites', false),
+    part('vms', false),
+    part('steps', false),
+    part('rules'),
+  ],
   showOffer: true,
   mineTitle: '',
   mineText: '',
@@ -199,6 +206,9 @@ export interface PublicInfo {
   running: number
   waiting: number
   servers: number
+  /** Null while they are not offered. */
+  sites: SiteInfo | null
+  vms: VmInfo | null
 }
 export interface MyServer {
   id: string
@@ -219,6 +229,7 @@ export interface MyServer {
 }
 export interface Finding {
   id: string
+  type: 'server' | 'site' | 'vm'
   server_id: string
   server_name: string
   username: string
@@ -227,4 +238,231 @@ export interface Finding {
   blocked: boolean
   state: string
   created_at: string
+}
+
+// ── Websites ────────────────────────────────────────────────────────────────
+export const siteTypes = ['static', 'build', 'php', 'wordpress', 'node', 'python'] as const
+export type SiteType = (typeof siteTypes)[number]
+export interface SiteConfig {
+  open: boolean
+  /** In MiB, like `disk`. */
+  memory: number
+  disk: number
+  cpu: number
+  backups: number
+  databases: number
+  /** Addresses for each website, own domains included. */
+  domains: number
+  /** Connected domain for the first address. Empty: people add one themselves. */
+  domainId: string
+  types: SiteType[]
+  perUser: number
+  max: number
+  /** Percent of the memory of each node that websites may book together. Null: every node, with `share`. */
+  nodes: Record<string, number> | null
+  share: number
+  /** Days until the owner has to say that it is still needed. 0: never. */
+  days: number
+  off: string[]
+}
+/** What can be switched off for websites. */
+export const siteFeatures = {
+  command: 'server.console.send',
+  files: 'server.files.read',
+  sftp: 'server.files.sftp',
+  git: 'server.git.read',
+  network: 'server.network.manage',
+  backups: 'server.backups.read',
+  databases: 'server.databases.read',
+  automations: 'server.automations.read',
+  people: 'server.users.read',
+  activity: 'server.activity.read',
+  settings: 'server.settings.update',
+} as const
+export const siteDefaults: SiteConfig = {
+  open: false,
+  memory: 256,
+  disk: 1024,
+  cpu: 50,
+  backups: 1,
+  databases: 0,
+  domains: 2,
+  domainId: '',
+  types: ['static', 'build', 'php', 'wordpress'],
+  perUser: 1,
+  max: 0,
+  nodes: null,
+  share: 20,
+  days: 30,
+  // The console of a website is a shell.
+  off: ['command'],
+}
+export const siteRanges = {
+  memory: [64, 1_048_576],
+  disk: [64, 10_485_760],
+  cpu: [10, 100_000],
+  backups: [0, 100],
+  databases: [0, 100],
+  domains: [0, 100],
+  perUser: [1, 100],
+  max: [0, 100_000],
+  share: [1, 1000],
+  days: [0, 3650],
+} as const
+export interface SiteInfo {
+  open: boolean
+  memory: number
+  disk: number
+  cpu: number
+  databases: number
+  domains: number
+  types: SiteType[]
+  /** Name of the domain for the first address, or null. */
+  domain: string | null
+  git: boolean
+  perUser: number
+  days: number
+  free: number
+}
+export interface MySite {
+  id: string
+  name: string
+  status: string
+  url: string | null
+  host: string | null
+  blocked: boolean
+  expired: boolean
+  /** Until then the owner has to say that it is still needed. */
+  until: string | null
+}
+
+// ── Virtual machines ────────────────────────────────────────────────────────
+export interface VmNode {
+  share: number
+  /** Storage for the disk. Empty: the first one. */
+  pool: string
+  /** Networks that a machine gets. Empty: the first one behind the address of the node, or the first one at all. */
+  networks: string[]
+}
+export interface VmConfig {
+  open: boolean
+  vcpus: number
+  /** In MiB, like `disk`. */
+  memory: number
+  disk: number
+  /** Percent of one core. 0: all of its cores. */
+  cpu: number
+  /** In Mbit/s. 0: no limit. */
+  network: number
+  backups: number
+  forwards: number
+  images: string[]
+  perUser: number
+  max: number
+  slots: number
+  nodes: Record<string, VmNode>
+  maxHours: number
+  days: number
+  denyIn: boolean
+  mail: boolean
+  autoName: boolean
+  /** Minutes with a full processor until administrators hear of it. 0: never. */
+  busyMinutes: number
+}
+export const vmDefaults: VmConfig = {
+  open: false,
+  vcpus: 1,
+  memory: 1024,
+  disk: 10_240,
+  cpu: 0,
+  network: 100,
+  backups: 1,
+  forwards: 3,
+  images: [],
+  perUser: 1,
+  max: 0,
+  slots: 0,
+  nodes: {},
+  maxHours: 0,
+  days: 30,
+  denyIn: false,
+  mail: false,
+  autoName: true,
+  busyMinutes: 60,
+}
+export const vmRanges = {
+  vcpus: [1, 256],
+  memory: [128, 1_048_576],
+  disk: [1024, 10_485_760],
+  cpu: [0, 25_600],
+  network: [0, 1_000_000],
+  backups: [0, 1000],
+  forwards: [0, 1000],
+  perUser: [1, 100],
+  max: [0, 100_000],
+  slots: [0, 10_000],
+  maxHours: [0, 8760],
+  days: [0, 3650],
+  busyMinutes: [0, 1440],
+} as const
+export interface VmInfo {
+  open: boolean
+  vcpus: number
+  memory: number
+  disk: number
+  forwards: number
+  backups: number
+  images: { id: string; name: string; kind: string; username: string }[]
+  perUser: number
+  maxHours: number
+  days: number
+  free: number
+  waiting: number
+}
+export interface MyVm {
+  id: string
+  name: string
+  image: string
+  /** What it does right now, or `busy` and `failed` while it is set up. */
+  status: string
+  host: string | null
+  place: 'off' | 'waiting' | 'on'
+  position: number
+  waiting: number
+  /** Set in the last hour before the longest time is over. */
+  stopsAt: string | null
+  stopped: string | null
+  blocked: boolean
+  expired: boolean
+  until: string | null
+}
+export interface AdminSites {
+  config: SiteConfig
+  nodes: { id: string; name: string; memory: number }[]
+  domains: { id: string; name: string }[]
+  /** Whether a MySQL host is connected. */
+  database: boolean
+  free: number
+  list: {
+    id: string
+    username: string
+    name: string
+    blocked: boolean
+    expired: boolean
+    created_at: string
+  }[]
+}
+export interface AdminVms {
+  config: VmConfig
+  hosts: {
+    id: string
+    name: string
+    online: boolean
+    memory: number
+    pools: { id: string; name: string }[]
+    networks: { id: string; name: string; nat: boolean; cidr: string }[]
+  }[]
+  images: { id: string; name: string; kind: string; minDisk: number }[]
+  free: number
+  list: (Omit<AdminSites['list'][number], 'blocked'> & { place: 'off' | 'waiting' | 'on' })[]
 }

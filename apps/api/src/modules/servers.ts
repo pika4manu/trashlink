@@ -984,6 +984,7 @@ export default function servers(app: FastifyInstance) {
               allocations: q.allocations,
               subdomains: 1,
               locked: [],
+              siteTypes: null,
             },
           },
           actor.userId,

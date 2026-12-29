@@ -85,7 +85,7 @@ export async function readPackage(
   for (const p of m.data.permissions)
     if (
       !isPermission(p) &&
-      !/^(database|http:(\*|[a-z0-9.-]+)|guard:(server\.(start|create|delete)|user\.register)|daemon:(files:read|files:write|console:write|stats:read|processes:read|http:[a-z0-9.-]+))$/.test(
+      !/^(database|http:(\*|[a-z0-9.-]+)|guard:(server\.(start|create|delete)|vm\.start|user\.register)|daemon:(files:read|files:write|console:write|stats:read|processes:read|http:[a-z0-9.-]+))$/.test(
         p,
       )
     )

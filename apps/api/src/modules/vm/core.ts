@@ -355,8 +355,10 @@ onNode('vmReport', async (nodeId, r) => {
       .where('id', '=', v.id)
       .execute()
     bus.live({ topic: `vm:${v.id}`, type: 'vm', data: { id: v.id, state: v.state, stat } })
-    if (mine.get(v.id) !== v.state)
+    if (mine.get(v.id) !== v.state) {
       bus.live({ topic: 'admin', type: 'vm.state', data: { id: v.id, state: v.state } })
+      bus.emit('vm.state', { vmId: v.id, state: v.state, previous: mine.get(v.id)! })
+    }
     if (keep && v.state !== 'offline')
       await db
         .insertInto('metrics_raw')
@@ -475,10 +477,12 @@ export async function checkRoom(
   nodeId: string,
   need: { vcpus: number; memory: number; disks: { poolId: string; size: number }[] },
   except?: string,
+  shared = false,
 ) {
   const r = await room(nodeId, except)
-  if (r.cpu.max !== null && r.cpu.used + need.vcpus > r.cpu.max) throw conflict('vm_no_room', { what: 'cpu' })
-  if (r.memory.max !== null && r.memory.used + need.memory > r.memory.max)
+  if (!shared && r.cpu.max !== null && r.cpu.used + need.vcpus > r.cpu.max)
+    throw conflict('vm_no_room', { what: 'cpu' })
+  if (!shared && r.memory.max !== null && r.memory.used + need.memory > r.memory.max)
     throw conflict('vm_no_room', { what: 'memory' })
   for (const id of new Set(need.disks.map((d) => d.poolId))) {
     const p = await db

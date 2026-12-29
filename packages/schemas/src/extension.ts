@@ -19,7 +19,13 @@ export const settingField = z.object({
   required: z.boolean().default(false),
 })
 /** Operations a plugin may hold back with `ctx.guard`. Each needs the permission `guard:<name>`. */
-export const guardNames = ['server.start', 'server.create', 'server.delete', 'user.register'] as const
+export const guardNames = [
+  'server.start',
+  'server.create',
+  'server.delete',
+  'vm.start',
+  'user.register',
+] as const
 export type GuardName = (typeof guardNames)[number]
 /** Places in the interface where plugins may add something. Props of each slot are part of the versioned SDK. */
 export const uiSlots = [
@@ -29,6 +35,7 @@ export const uiSlots = [
   'server.console.toolbar',
   'server.settings',
   'server.files.toolbar',
+  'vm.top',
   'dashboard.top',
   'dashboard.card',
   'admin.overview',

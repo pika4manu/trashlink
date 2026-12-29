@@ -1,4 +1,5 @@
 import { definePlugin, type PluginContext, type PluginRequest } from '@airlink/plugin-sdk'
+import { type Host, lane } from './host.ts'
 import { checker, type Process } from './programs.ts'
 import {
   type Config,
@@ -12,6 +13,8 @@ import {
   type Section,
   tools,
 } from './shared.ts'
+import { sites } from './sites.ts'
+import { vms } from './vms.ts'
 
 const texts = {
   en: {
@@ -25,11 +28,31 @@ const texts = {
     name: 'Give your server a name.',
     otherQueued: 'The node is full. {name} is number {n} in the queue and starts by itself.',
     otherTurn: '{name} starts now.',
-    none: 'You have no free server.',
+    none: 'This was not found.',
     stopping: 'The server is still stopping. Try again in a moment.',
     turn: 'It is your turn: {name} is starting. Join soon, it stops when nobody plays.',
     gone: '{name} was blocked: {why}',
     failed: '{name} could not be started. Check the installation.',
+    soon: '{name} is stopped in {n} days unless you say that you still need it. Open “Free hosting” and click “Keep it”.',
+    expired: '{name} was stopped because nobody said that it is still needed. Your files are still there.',
+    renew: 'The time is over. Open “Free hosting” and click “Keep it”.',
+    password: 'The password needs at least 10 characters.',
+    siteClosed: 'There are no new free websites at the moment.',
+    siteFull: 'All free websites are taken. Try again later.',
+    siteOne: 'You already have as many free websites as you can.',
+    siteOften: 'You created several websites today. Try again tomorrow.',
+    siteType: 'This kind of website is not available here.',
+    siteAddress: 'Choose an address with letters, numbers and hyphens.',
+    vmClosed: 'There are no new free virtual machines at the moment.',
+    vmFull: 'All free virtual machines are taken. Try again later.',
+    vmOne: 'You already have as many free virtual machines as you can.',
+    vmOften: 'You created several virtual machines today. Try again tomorrow.',
+    vmImage: 'This system is not available.',
+    vmAccess: 'Set a password or an SSH key. Otherwise you cannot sign in.',
+    vmKey: 'This is not a public SSH key. It starts with ssh-ed25519 or ssh-rsa.',
+    vmQueued: 'Your machine is number {n} in the queue. It starts by itself when it is its turn.',
+    vmTurn: 'It is your turn: {name} is starting.',
+    vmFailed: '{name} could not be started. Open it to see the reason.',
   },
   de: {
     queued: 'Du bist Nummer {n} in der Warteschlange. Dein Server startet von selbst, sobald du dran bist.',
@@ -42,11 +65,33 @@ const texts = {
     name: 'Gib deinem Server einen Namen.',
     otherQueued: 'Der Node ist voll. {name} steht auf Platz {n} der Warteschlange und startet von selbst.',
     otherTurn: '{name} startet jetzt.',
-    none: 'Du hast keinen kostenlosen Server.',
+    none: 'Das wurde nicht gefunden.',
     stopping: 'Der Server stoppt noch. Versuche es gleich noch einmal.',
     turn: 'Du bist dran: {name} startet. Komm bald auf den Server, ohne Spieler geht er wieder aus.',
     gone: '{name} wurde gesperrt: {why}',
     failed: '{name} konnte nicht gestartet werden. Prüfe die Installation.',
+    soon: '{name} wird in {n} Tagen gestoppt, wenn du nicht sagst, dass du es noch brauchst. Öffne „Kostenloses Hosting“ und klicke auf „Behalten“.',
+    expired:
+      '{name} wurde gestoppt, weil niemand gesagt hat, dass es noch gebraucht wird. Deine Dateien sind noch da.',
+    renew: 'Die Zeit ist um. Öffne „Kostenloses Hosting“ und klicke auf „Behalten“.',
+    password: 'Das Passwort braucht mindestens 10 Zeichen.',
+    siteClosed: 'Zurzeit gibt es keine neuen kostenlosen Websites.',
+    siteFull: 'Alle kostenlosen Websites sind vergeben. Versuche es später noch einmal.',
+    siteOne: 'Du hast schon so viele kostenlose Websites, wie möglich sind.',
+    siteOften: 'Du hast heute schon mehrere Websites erstellt. Versuche es morgen wieder.',
+    siteType: 'Diese Art von Website gibt es hier nicht.',
+    siteAddress: 'Wähle eine Adresse aus Buchstaben, Zahlen und Bindestrichen.',
+    vmClosed: 'Zurzeit gibt es keine neuen kostenlosen virtuellen Maschinen.',
+    vmFull: 'Alle kostenlosen virtuellen Maschinen sind vergeben. Versuche es später noch einmal.',
+    vmOne: 'Du hast schon so viele kostenlose virtuelle Maschinen, wie möglich sind.',
+    vmOften: 'Du hast heute schon mehrere virtuelle Maschinen erstellt. Versuche es morgen wieder.',
+    vmImage: 'Dieses System gibt es hier nicht.',
+    vmAccess: 'Lege ein Passwort oder einen SSH-Schlüssel fest. Sonst kannst du dich nicht anmelden.',
+    vmKey: 'Das ist kein öffentlicher SSH-Schlüssel. Er beginnt mit ssh-ed25519 oder ssh-rsa.',
+    vmQueued:
+      'Deine Maschine ist Nummer {n} in der Warteschlange. Sie startet von selbst, sobald sie dran ist.',
+    vmTurn: 'Du bist dran: {name} startet.',
+    vmFailed: '{name} konnte nicht gestartet werden. Öffne die Maschine, um den Grund zu sehen.',
   },
 }
 type Key = keyof (typeof texts)['en']
@@ -134,7 +179,7 @@ const sections = (v: unknown): Section[] => {
         kind: x?.kind,
         start: !!x?.start,
         // The form to create a server already shows the games there.
-        mine: !!x?.mine && x.kind !== 'games',
+        mine: !!x?.mine && !['games', 'sites', 'vms'].includes(x.kind),
         title: str(x?.title, 120),
         text: own ? str(x.text, 5000) : '',
         link: own && /^(https?:\/\/|\/(?!\/))/i.test(link) ? link : '',
@@ -144,7 +189,13 @@ const sections = (v: unknown): Section[] => {
     .filter(
       (x) => (x.kind === 'text' || usual.some((u) => u.kind === x.kind)) && !seen.has(x.id) && seen.add(x.id),
     )
-  return [...l, ...usual.filter((u) => !seen.has(u.id)).map((u) => ({ ...u, start: false, mine: false }))]
+  return [
+    ...l,
+    ...usual
+      .filter((u) => !seen.has(u.id))
+      // Settings from before these existed: they only show once they are offered.
+      .map((u) => ({ ...u, start: u.kind === 'sites' || u.kind === 'vms', mine: false })),
+  ]
 }
 /** Settings of older versions: one node or all of them, and one list of sections for each page. */
 const joined = (old: Record<string, any> | null | undefined): Partial<Config> => {
@@ -193,6 +244,7 @@ export default definePlugin({
     const count = async (where: string) =>
       (await q<{ n: number }>(`select count(*)::int n from servers where not trashed and ${where}`))[0]!.n
     let config: Config = { ...defaults, ...joined(await ctx.kv.get('config')) }
+    config.sections = sections(config.sections)
 
     /** Own pictures of eggs as data addresses, by egg. */
     const pictures: Record<string, { version: string; data: string }> = {}
@@ -288,13 +340,8 @@ export default definePlugin({
 
     const active = ['starting', 'running', 'stopping']
     // ── The queue ─────────────────────────────────────────────────────────
-    let last: Promise<unknown> = Promise.resolve()
     /** Changes of the queue happen one after the other, so a place is never given away twice. */
-    const alone = <T>(fn: () => Promise<T>): Promise<T> => {
-      const p = last.then(fn, fn)
-      last = p.catch(() => {})
-      return p
-    }
+    const alone = lane()
     let known: { at: number; list: Node[] } | null = null
     const nodes = async (): Promise<Node[]> => {
       if (known && Date.now() - known.at < 10_000) return known.list
@@ -425,12 +472,49 @@ export default definePlugin({
         await alone(next)
       }
     }
-    const language = async (r: Row) => (await ctx.kv.get<string>(`locale:${r.user_id}`)) ?? 'en'
+    const languageOf = async (user: string) => (await ctx.kv.get<string>(`locale:${user}`)) ?? 'en'
+    const language = (r: Row) => languageOf(r.user_id)
+
+    // ── Websites and virtual machines ─────────────────────────────────────
+    const creating = new Set<string>()
+    const often = async (user: string, type: string, most: number) =>
+      (
+        await q("select 1 from created where user_id = $1 and type = $2 and at > now() - interval '1 day'", [
+          user,
+          type,
+        ])
+      ).length >= most
+    const created = (user: string, type: string) =>
+      q('insert into created (user_id, type) values ($1, $2)', [user, type])
+    const host: Host = {
+      ctx,
+      q,
+      no: (req, k) => no(req, k as Key),
+      say: (locale, k, v) => say(locale, k as Key, v),
+      language: languageOf,
+      report: (...x) => report(...x),
+      often,
+      created,
+      block: () => config.block,
+      changed: () => {
+        page = null
+      },
+    }
+    const web = await sites(host)
+    const machines = await vms(host)
 
     ctx.guard('server.start', (i) =>
       alone(async () => {
         const r = await row(i.serverId)
-        if (!r) return await askOther(i)
+        if (!r) {
+          // Websites book their memory for good, so they never wait.
+          const site = await web.row(i.serverId)
+          if (site) {
+            const deny = await web.held(site, i.locale)
+            return deny ? { deny } : null
+          }
+          return await askOther(i)
+        }
         // The panel refuses suspended servers before it asks, so someone lifted the suspension there.
         if (r.blocked) await lift(r)
         if (i.userId === r.user_id) await ctx.kv.set(`locale:${r.user_id}`, i.locale)
@@ -562,15 +646,18 @@ export default definePlugin({
         await nextOther()
         await free(e.serverId)
         await q('update servers set trashed = true where server_id = $1', [e.serverId])
+        await q('update sites set trashed = true where server_id = $1', [e.serverId])
         await next()
       }),
     )
     ctx.on('server.restored', async (e) => {
-      const known = await q('select 1 from servers where server_id = $1', [e.serverId])
-      if (!known.length) return
       await q('update servers set trashed = false where server_id = $1', [e.serverId])
+      await q('update sites set trashed = false where server_id = $1', [e.serverId])
     })
-    ctx.on('server.deleted', (e) => q('delete from servers where server_id = $1', [e.serverId]))
+    ctx.on('server.deleted', async (e) => {
+      await q('delete from servers where server_id = $1', [e.serverId])
+      await q('delete from sites where server_id = $1', [e.serverId])
+    })
 
     // ── Every minute: empty servers, time limits and abuse ────────────────
     const busy = new Map<string, number>()
@@ -634,17 +721,30 @@ export default definePlugin({
       }
       return false
     }
+    /** Writes it down. Returns the reason, or null when it is known already. */
+    const report = async (
+      type: string,
+      x: { id: string; name: string; user_id: string; username: string },
+      kind: string,
+      key: string,
+      detail: string,
+      block: boolean,
+    ) => {
+      const isNew = await q(
+        'insert into events (server_id, server_name, user_id, username, kind, key, detail, blocked, type) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) on conflict do nothing returning id',
+        [x.id, x.name, x.user_id, x.username, kind, key, detail.slice(0, 500), block, type],
+      )
+      if (!isNew.length) return null
+      const cpu = type === 'server' ? 'full CPU without players' : 'full CPU for a long time'
+      const why = `${kind === 'miner' ? 'miner' : kind === 'cpu' ? cpu : 'program or file that is not allowed'} (${detail.slice(0, 120)})`
+      await ctx.notify('admins', `${x.username}, ${x.name}: ${why}`)
+      return why
+    }
     /** Writes it down and blocks the server. True when it was blocked. */
     const found = async (r: Row, kind: string, key: string, detail: string, serious = true) => {
       const block = serious && config.block
-      const isNew = await q(
-        'insert into events (server_id, server_name, user_id, username, kind, key, detail, blocked) values ($1,$2,$3,$4,$5,$6,$7,$8) on conflict do nothing returning id',
-        [r.server_id, r.name, r.user_id, r.username, kind, key, detail.slice(0, 500), block],
-      )
-      if (!isNew.length) return false
-      const why = `${kind === 'miner' ? 'miner' : kind === 'cpu' ? 'full CPU without players' : 'program or file that is not allowed'} (${detail.slice(0, 120)})`
-      await ctx.notify('admins', `${r.username}, ${r.name}: ${why}`)
-      if (!block) return false
+      const why = await report('server', { ...r, id: r.server_id }, kind, key, detail, block)
+      if (!why || !block) return false
       await q('update servers set blocked = true where server_id = $1', [r.server_id])
       await ctx.api('POST', `/servers/${r.server_id}/power/kill`).catch(() => {})
       await ctx.api('POST', `/admin/servers/${r.server_id}/suspend`, { reason: `Free hosting: ${why}` })
@@ -659,6 +759,7 @@ export default definePlugin({
     const scans = new Map<string, string>()
     const scan = async (id: string) => {
       await q('update servers set scanned_at = now() where server_id = $1', [id])
+      await q('update sites set scanned_at = now() where server_id = $1', [id])
       const { jobs } = await ctx.api<{ jobs: string[] }>('POST', '/admin/radar/scan', { serverId: id })
       if (jobs[0]) scans.set(id, jobs[0])
     }
@@ -669,20 +770,24 @@ export default definePlugin({
         if (j && ['queued', 'running', 'waiting'].includes(j.status)) continue
         scans.delete(id)
         const r = await row(id)
-        if (j?.status !== 'succeeded' || !r) continue
+        const site = r ? undefined : await web.row(id)
+        const x = r ?? site
+        if (j?.status !== 'succeeded' || !x) continue
         const { items } = await ctx.api('GET', `/admin/radar?limit=100&serverId=${id}`)
         for (const f of items)
-          if (!r.blocked && ['critical', 'high'].includes(f.severity))
-            r.blocked = await found(
-              r,
+          if (!x.blocked && ['critical', 'high'].includes(f.severity)) {
+            const what = [
               f.rule.startsWith('miner') ? 'miner' : 'file',
               `file:${f.rule}:${f.sha256}`,
               `${f.path}${f.inner ? ` → ${f.inner}` : ''} (${f.rule})`,
               f.severity === 'critical',
-            )
+            ] as const
+            x.blocked = r ? await found(r, ...what) : await web.block(site!, ...what)
+          }
       }
-      const due = await q(
-        "select * from servers where place = 'on' and off_since is null and (scanned_at is null or scanned_at < now() - interval '1 hour') limit 5",
+      const due = await q<{ server_id: string }>(
+        `(select server_id from servers where place = 'on' and off_since is null and (scanned_at is null or scanned_at < now() - interval '1 hour') limit 5)
+         union all (select server_id from sites where not trashed and not blocked and not expired and (scanned_at is null or scanned_at < now() - interval '1 hour') order by scanned_at nulls first limit 5)`,
       )
       for (const r of due) await scan(r.server_id).catch((e) => ctx.log.warn('scan failed', e.code))
     }
@@ -701,6 +806,8 @@ export default definePlugin({
               }),
             ),
           )
+        await web.tick().catch((e) => ctx.log.warn('websites failed', e.code ?? e.message))
+        await machines.tick().catch((e) => ctx.log.warn('machines failed', e.code ?? e.message))
         await files().catch((e) => ctx.log.warn('radar failed', e.code ?? e.message))
         await alone(release)
         await alone(nextOther)
@@ -766,6 +873,9 @@ export default definePlugin({
         running,
         waiting: await count("place = 'waiting'"),
         servers,
+        // Without the right to do so, or with a node that does not answer, the rest still works.
+        sites: await web.info().catch(() => null),
+        vms: await machines.info().catch(() => null),
       }
       page = { at: Date.now(), info: i }
       return i
@@ -842,6 +952,8 @@ export default definePlugin({
       const list = await mine(req.user!.id)
       return {
         info: await info(),
+        ...(await web.mine(req.user!.id)),
+        ...(await machines.mine(req.user!.id)),
         servers: await Promise.all(list.map(show)),
         deleted: list.length < config.perUser ? ((await gone(req.user!.id))?.name ?? null) : null,
       }
@@ -854,6 +966,7 @@ export default definePlugin({
       const line = o ? await othersOf(o.node_id) : []
       return {
         server: r ? await show(r) : null,
+        site: r ? null : await web.show(req.params.serverId!),
         other: o
           ? { position: line.findIndex((x) => x.server_id === o.server_id) + 1, waiting: line.length }
           : null,
@@ -868,7 +981,6 @@ export default definePlugin({
         return null
       },
     )
-    const creating = new Set<string>()
     ctx.route('POST', '/mine', { access: 'user' }, async (req) => {
       const u = req.user!
       const name = String(req.body?.name ?? '').trim()
@@ -881,10 +993,7 @@ export default definePlugin({
       try {
         if ((await mine(u.id)).length >= config.perUser) return no(req, 'one')
         if (config.maxServers && (await count('true')) >= config.maxServers) return no(req, 'full')
-        const today = await q("select 1 from created where user_id = $1 and at > now() - interval '1 day'", [
-          u.id,
-        ])
-        if (today.length >= config.perUser + 2) return no(req, 'often')
+        if (await often(u.id, 'server', config.perUser + 2)) return no(req, 'often')
         const { ask } = await egg(image)
         const given = req.body?.variables ?? {}
         // The node where free servers have booked the smallest part of what they may use comes first.
@@ -927,7 +1036,7 @@ export default definePlugin({
           }
         }
         if (!s) return no(req, 'full')
-        await q('insert into created (user_id) values ($1)', [u.id])
+        await created(u.id, 'server')
         if (tools.some((x) => config.off.includes(x))) await setTools(s.id)
         await ctx.kv.set(`locale:${u.id}`, u.locale)
         page = null
@@ -991,7 +1100,7 @@ export default definePlugin({
           "select server_id, username, name, place, waiting_since, on_since, empty_since, stopped, blocked, created_at from servers where not trashed order by (place = 'on') desc, (place = 'waiting') desc, waiting_since, created_at desc limit 500",
         ),
         findings: await q(
-          "select id::text, server_id, server_name, username, kind, detail, blocked, state, created_at from events order by (state = 'open') desc, id desc limit 200",
+          "select id::text, type, server_id, server_name, username, kind, detail, blocked, state, created_at from events order by (state = 'open') desc, id desc limit 200",
         ),
       }
     })
@@ -1093,14 +1202,21 @@ export default definePlugin({
     })
     ctx.route('POST', '/admin/findings/:id', { access: 'admin' }, async (req) => {
       const allow = req.body?.allow === true
-      const [f] = await q<{ server_id: string }>(
-        'update events set state = $2 where id = $1 returning server_id',
+      const [f] = await q<{ server_id: string; type: string }>(
+        'update events set state = $2 where id = $1 returning server_id, type',
         [Number(req.params.id), allow ? 'allowed' : 'done'],
       )
       if (!f) return { status: 404, body: { code: 'not_found' } }
       const others = await q("select 1 from events where server_id = $1 and state = 'open' and blocked", [
         f.server_id,
       ])
+      if (f.type === 'site') {
+        if ((await web.row(f.server_id))?.blocked && !others.length) {
+          await web.unblock(f.server_id)
+          await scan(f.server_id).catch((e) => ctx.log.warn('scan failed', e.code))
+        }
+        return null
+      }
       const r = await row(f.server_id)
       if (r?.blocked && !others.length) {
         await ctx.api('POST', `/admin/servers/${r.server_id}/unsuspend`)

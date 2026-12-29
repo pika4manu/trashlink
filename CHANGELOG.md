@@ -4,6 +4,9 @@ This project follows [semantic versioning](https://semver.org). The newest relea
 
 ## [Unreleased]
 
+- **Free websites and virtual machines:** the plugin Free hosting 2.0 offers them next to free servers. You choose for each the number, size, nodes, allowed kinds or systems and features. Machines have a queue, and both stop if nobody renews them
+- **Limits for owners:** which kinds of websites they can publish, which systems they can install on a machine, and whether they may allow outgoing mail
+- **New for plugins:** a guard for starts of virtual machines, their events, and a place above every page of a machine
 - **HTTPS for websites:** works even if the panel itself has no domain
 - **Smaller releases:** the web server Caddy comes straight from its own project, checked against a fixed checksum
 
