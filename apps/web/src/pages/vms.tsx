@@ -1,5 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router'
+import { ArrowRightLeft, Ban, CircleCheck, Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { EditVm } from '../app/edit-vm.tsx'
 import { GiB, NumberInput, SizeInput, UserPicker, type UserRow } from '../app/inputs.tsx'
 import { showJob } from '../app/jobs.tsx'
 import { useCan, useMe } from '../app/session.tsx'
@@ -13,42 +15,92 @@ import {
   useVmsLive,
   type Vm,
   VmBadge,
-  VmPower,
-  vmState,
+  vmHost,
 } from '../app/vm.tsx'
-import { api, useApi } from '../lib/api.ts'
+import { api, refresh, useApi } from '../lib/api.ts'
 import { bytes, percent } from '../lib/format.ts'
 import { t } from '../lib/i18n.ts'
+import { history, place } from '../lib/place.ts'
 import {
   Button,
   Checkbox,
+  confirm,
+  Dialog,
   EmptyState,
   Field,
   Form,
   Input,
   LinkButton,
   Load,
-  Meter,
+  Menu,
   Note,
   PageHeader,
   Panel,
-  Segmented,
   Select,
+  Sensitive,
+  toast,
+  useAction,
   useDebounced,
 } from '../ui/core.tsx'
 
 export function Vms() {
   const can = useCan()
-  const admin = can('admin.vms.read')
-  const [all, setAll] = useState(() => admin && localStorage.getItem('airlink.vms') !== 'mine')
+  const p = new URLSearchParams(place.search)
   const [search, setSearch] = useState('')
+  const [node, setNode] = useState(p.get('node') ?? '')
+  const nodes = useApi('/admin/nodes', can('admin.nodes.read') ? {} : null).data ?? []
   const text = useDebounced(search)
   const q = useApi(
     '/vms',
-    { query: { all: String(all) as any, search: text } },
+    { query: { all: 'true' as any, search: text, nodeId: node } },
     { keep: true, refetchInterval: 30_000 },
   )
-  useVmsLive((q.data ?? []).map((v) => v.id))
+  const l = q.data ?? []
+  // Only an empty list has to know whether a node can run machines at all.
+  const hosts = useApi('/admin/vm', q.data && !l.length ? {} : null).data?.hosts
+  const ready = !!hosts?.some((h) => h.enabled)
+  useVmsLive(l.map((v) => v.id))
+  const [chosen, setChosen] = useState<string[]>([])
+  const [edit, setEdit] = useState(p.get('open') ?? '')
+  const [move, setMove] = useState<Vm | null>(null)
+  const [suspend, setSuspend] = useState<Vm | null>(null)
+  const manage = can('admin.vms.manage')
+  const act = useAction(async (fn: () => Promise<unknown>) => {
+    await fn()
+    await refresh('/vms')
+  })
+  const many = (action: 'start' | 'stop' | 'restart') =>
+    act.run(async () => {
+      const r = await Promise.allSettled(
+        chosen.map((vmId) => api.post('/vms/{vmId}/power', { path: { vmId }, body: { action } })),
+      )
+      const bad = r.filter((x) => x.status === 'rejected').length
+      setChosen([])
+      toast(bad ? t('{n} of {total} did not work.', { n: bad, total: r.length }) : t('Done.'), {
+        bad: bad > 0,
+      })
+    })
+  const remove = async (v: Vm) => {
+    if (
+      await confirm({
+        title: t('Delete {name}?', { name: v.name }),
+        body: v.node.online
+          ? t('The machine, its disks and its backups are deleted for good.')
+          : t('The node is offline. The machine is removed from the panel, but its files stay on the node.'),
+        action: t('Delete'),
+        danger: true,
+        typed: v.name,
+      })
+    )
+      void act.run(async () => {
+        const r = await api.delete('/vms/{vmId}', {
+          path: { vmId: v.id },
+          query: { force: String(!v.node.online) as any },
+        })
+        showJob(r.jobId)
+      })
+  }
+  const all = l.length > 0 && l.every((v) => chosen.includes(v.id))
   return (
     <>
       <PageHeader
@@ -60,119 +112,309 @@ export function Vms() {
           </span>
         }
         actions={
-          can('admin.vms.manage') && (
+          manage && (
             <LinkButton variant="primary" to="/admin/vms/new">
               {t('Create machine')}
             </LinkButton>
           )
         }
       />
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        {admin && (
-          <Segmented
-            label={t('Show')}
-            value={all ? 'all' : 'mine'}
-            onChange={(v) => {
-              localStorage.setItem('airlink.vms', v)
-              setAll(v === 'all')
-            }}
-            options={[
-              { value: 'all', label: t('All') },
-              { value: 'mine', label: t('Mine') },
-            ]}
-          />
-        )}
+      <div className="mb-3 flex flex-wrap items-center gap-3">
         <Input
           type="search"
+          className="w-64! max-sm:w-full!"
           aria-label={t('Search')}
-          placeholder={t('Search')}
-          className="max-w-72"
+          placeholder={t('Name, address or owner')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
+        {nodes.length > 1 && (
+          <Select
+            aria-label={t('Node')}
+            className="w-40"
+            value={node}
+            onChange={(e) => setNode(e.target.value)}
+            options={[
+              { value: '', label: t('Every node') },
+              ...nodes.map((n) => ({ value: n.id, label: n.name })),
+            ]}
+          />
+        )}
+        {chosen.length > 0 && (
+          <span className="ms-auto flex flex-wrap items-center gap-2">
+            <span className="text-dim">{t('{n} selected', { n: chosen.length })}</span>
+            <Button size="sm" busy={act.busy} onClick={() => many('start')}>
+              {t('Start')}
+            </Button>
+            <Button size="sm" busy={act.busy} onClick={() => many('restart')}>
+              {t('Restart')}
+            </Button>
+            <Button size="sm" busy={act.busy} onClick={() => many('stop')}>
+              {t('Shut down')}
+            </Button>
+          </span>
+        )}
       </div>
       <div className="panel">
         <Load
           q={q}
+          rows={10}
           empty={
             q.data &&
-            !q.data.length && (
+            !l.length && (
               <EmptyState
-                title={text ? t('Nothing found') : t('No virtual machines yet')}
+                title={text || node ? t('Nothing found') : t('No virtual machines yet')}
                 hint={
-                  text
+                  text || node || !manage || !hosts
                     ? undefined
-                    : can('admin.vms.manage')
-                      ? t('Switch the feature on for a node first, then create a machine.')
-                      : t('Machines that an administrator gives you appear here.')
+                    : ready
+                      ? t('Create your first one with the button at the top.')
+                      : t('Switch the feature on for a node first, then create a machine.')
                 }
                 action={
-                  !text && admin && <LinkButton to="/admin/virtualization">{t('Virtualization')}</LinkButton>
+                  !text &&
+                  !node &&
+                  manage &&
+                  hosts &&
+                  !ready && <LinkButton to="/admin/virtualization">{t('Virtualization')}</LinkButton>
                 }
               />
             )
           }
         >
-          <ul className="rows">
-            {q.data?.map((v) => (
-              <Row key={v.id} v={v} owner={all} />
-            ))}
-          </ul>
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="border-b text-sm text-dim">
+                <tr>
+                  <th className="w-8 ps-4">
+                    <Checkbox
+                      label={<span className="sr-only">{t('Select all')}</span>}
+                      checked={all}
+                      onChange={(e) => setChosen(e.target.checked ? l.map((v) => v.id) : [])}
+                    />
+                  </th>
+                  {[t('Name'), t('State'), t('Owner'), t('Node'), t('CPU'), t('Memory'), t('Disk')].map(
+                    (x, i) => (
+                      <th
+                        key={x}
+                        className={`px-3 py-2 font-normal whitespace-nowrap ${i > 3 ? 'text-end' : 'text-start'}`}
+                      >
+                        {x}
+                      </th>
+                    ),
+                  )}
+                  <th className="w-10" />
+                </tr>
+              </thead>
+              <tbody className="rows">
+                {l.map((v) => {
+                  const on = v.state === 'running'
+                  return (
+                    <tr key={v.id}>
+                      <td className="ps-4">
+                        <Checkbox
+                          label={<span className="sr-only">{t('Select {name}', { name: v.name })}</span>}
+                          checked={chosen.includes(v.id)}
+                          onChange={(e) =>
+                            setChosen(e.target.checked ? [...chosen, v.id] : chosen.filter((x) => x !== v.id))
+                          }
+                        />
+                      </td>
+                      <td className="min-w-40 px-3 py-1.5">
+                        <Link className="font-medium hover:underline" to={`/vms/${v.id}` as string}>
+                          {v.name}
+                        </Link>
+                        <span className="block text-sm text-dim">
+                          {vmHost(v) && <Sensitive>{vmHost(v)!}</Sensitive>}
+                        </span>
+                      </td>
+                      <td className="px-3">
+                        <VmBadge v={v} />
+                      </td>
+                      <td className="px-3 whitespace-nowrap">{v.owner.username}</td>
+                      <td className="px-3 whitespace-nowrap">{v.node.name}</td>
+                      <td className="px-3 text-end tabular-nums">{on ? percent(v.stat.cpu ?? 0) : '–'}</td>
+                      <td className="px-3 text-end whitespace-nowrap tabular-nums">
+                        {on ? bytes(v.stat.memory ?? 0) : '–'}
+                        <span className="text-dim"> / {bytes(v.memory)}</span>
+                      </td>
+                      <td className="px-3 text-end whitespace-nowrap tabular-nums">
+                        {v.stat.disk === undefined ? '–' : bytes(v.stat.disk)}
+                        <span className="text-dim"> / {bytes(v.disk)}</span>
+                      </td>
+                      <td className="pe-3">
+                        {manage && (
+                          <Menu
+                            label={t('Actions for {name}', { name: v.name })}
+                            items={[
+                              { icon: <Pencil />, label: t('Edit'), onClick: () => setEdit(v.id) },
+                              {
+                                icon: <ArrowRightLeft />,
+                                label: t('Move to another node'),
+                                onClick: () => setMove(v),
+                              },
+                              v.suspended
+                                ? {
+                                    icon: <CircleCheck />,
+                                    label: t('Lift suspension'),
+                                    onClick: () =>
+                                      void act.run(() =>
+                                        api.post('/vms/{vmId}/suspend', {
+                                          path: { vmId: v.id },
+                                          body: { suspended: false },
+                                        }),
+                                      ),
+                                  }
+                                : { icon: <Ban />, label: t('Suspend'), onClick: () => setSuspend(v) },
+                              '-',
+                              {
+                                icon: <Trash2 />,
+                                label: t('Delete'),
+                                danger: true,
+                                onClick: () => void remove(v),
+                              },
+                            ]}
+                          />
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
         </Load>
       </div>
+      {edit && (
+        <EditVm
+          id={edit}
+          onClose={() => {
+            setEdit('')
+            if (p.has('open')) history.replace('/admin/vms')
+          }}
+        />
+      )}
+      {move && <Move v={move} onClose={() => setMove(null)} />}
+      {suspend && <Suspend v={suspend} onClose={() => setSuspend(null)} />}
     </>
   )
 }
-function Row({ v, owner }: { v: Vm; owner: boolean }) {
-  const on = vmState(v) === 'running'
+function Suspend({ v, onClose }: { v: Vm; onClose: () => void }) {
+  const [reason, setReason] = useState('')
   return (
-    <li className="grid items-center gap-x-6 gap-y-3 px-5 py-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1.6fr)_auto]">
-      <div className="min-w-0">
-        <Link to={`/vms/${v.id}` as any} className="font-semibold hover:underline">
-          {v.name}
-        </Link>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <VmBadge v={v} />
-          <span className="truncate text-dim">
-            {[v.image, v.node.name, owner && v.owner.username].filter(Boolean).join(' · ')}
-          </span>
-        </div>
-        <div className="truncate font-mono text-sm text-dim">{v.host ?? v.addresses.join(', ')}</div>
-      </div>
-      <div className="grid grid-cols-3 gap-5 text-sm">
-        {(
-          [
-            [
-              'CPU',
-              on ? (v.stat.cpu ?? 0) : 0,
-              v.vcpus * 100,
-              t('{n} vCPU', { n: v.vcpus }),
-              on && percent(v.stat.cpu ?? 0),
-            ],
-            [
-              t('Memory'),
-              on ? (v.stat.memory ?? 0) : 0,
-              v.memory,
-              bytes(v.memory),
-              on && bytes(v.stat.memory),
-            ],
-            [t('Disk'), v.stat.disk ?? 0, v.disk, bytes(v.disk), bytes(v.stat.disk ?? 0)],
-          ] as const
-        ).map(([label, value, max, total, now]) => (
-          <div key={label} className="min-w-0">
-            <div className="flex justify-between gap-2">
-              <span className="text-dim">{label}</span>
+    <Dialog
+      open
+      onClose={onClose}
+      title={t('Suspend {name}', { name: v.name })}
+      description={t('It is switched off at once, and its owner cannot use it until you release it.')}
+    >
+      <Form
+        danger
+        submit={t('Suspend')}
+        cancel={onClose}
+        onSubmit={async () => {
+          await api.post('/vms/{vmId}/suspend', {
+            path: { vmId: v.id },
+            body: { suspended: true, reason },
+          })
+          await refresh('/vms')
+          onClose()
+        }}
+      >
+        <Field label={t('Reason')} optional hint={t('The owner can read it.')}>
+          <Input autoFocus maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </Field>
+      </Form>
+    </Dialog>
+  )
+}
+function Move({ v, onClose }: { v: Vm; onClose: () => void }) {
+  const q = useApi('/vms/{vmId}/targets', { path: { vmId: v.id } })
+  const list = q.data ?? []
+  const [id, setId] = useState('')
+  const n = list.find((x) => x.id === id) ?? list.find((x) => x.ok) ?? list[0]
+  const [poolId, setPool] = useState('')
+  const [four, setFour] = useState<string | null>(null)
+  const [six, setSix] = useState<string | null>(null)
+  const nets = (v6: boolean) => n?.networks.filter((x) => x.v6 === v6) ?? []
+  const pick = (x: string | null, v6: boolean) =>
+    x === null || (x && !nets(v6).some((k) => k.id === x)) ? (nets(v6)[0]?.id ?? '') : x
+  const [a, b] = [pick(four, false), pick(six, true)]
+  const pool = n?.pools.find((p) => p.id === poolId) ?? n?.pools[0]
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t('Move {name}', { name: v.name })}
+      description={t('The machine is off while its disks are copied, and it gets new addresses.')}
+    >
+      <Load
+        q={q}
+        empty={
+          !list.length && (
+            <EmptyState
+              title={t('There is no other node')}
+              hint={t('Machines move between nodes of the same cluster.')}
+            />
+          )
+        }
+      >
+        {n && (
+          <Form
+            submit={t('Move')}
+            cancel={onClose}
+            disabled={!n.ok || !pool}
+            onSubmit={async () => {
+              const r = await api.post('/vms/{vmId}/move', {
+                path: { vmId: v.id },
+                body: { nodeId: n.id, poolId: pool!.id, networkIds: [a, b].filter(Boolean) },
+              })
+              await refresh('/vms')
+              onClose()
+              showJob(r.jobId)
+            }}
+          >
+            <Field label={t('Node')}>
+              <Select
+                value={n.id}
+                onChange={(e) => setId(e.target.value)}
+                options={list.map((x) => ({ value: x.id, label: x.name }))}
+              />
+            </Field>
+            {!n.ok && <Note kind="warn">{t('The nodes do not reach each other. Check the cluster.')}</Note>}
+            <Field label={t('Storage')}>
+              <Select
+                value={pool?.id ?? ''}
+                onChange={(e) => setPool(e.target.value)}
+                options={n.pools.map((p) => ({
+                  value: p.id,
+                  label: t('{name} ({size} free)', { name: p.name, size: bytes(p.free) }),
+                }))}
+              />
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {(
+                [
+                  ['IPv4', a, setFour, false],
+                  ['IPv6', b, setSix, true],
+                ] as const
+              ).map(([label, value, set, v6]) => (
+                <Field key={label} label={label}>
+                  <Select value={value} onChange={(e) => set(e.target.value)}>
+                    <option value="">{t('None')}</option>
+                    {nets(v6).map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              ))}
             </div>
-            <div className="truncate">
-              {now && `${now} / `}
-              {total}
-            </div>
-            <Meter value={value} max={max} label={label} plain />
-          </div>
-        ))}
-      </div>
-      <VmPower v={v} />
-    </li>
+          </Form>
+        )}
+      </Load>
+    </Dialog>
   )
 }
 

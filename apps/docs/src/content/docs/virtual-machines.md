@@ -29,6 +29,8 @@ ls /dev/kvm
 3. Open **Images** and click **Add systems**. Debian, Ubuntu, AlmaLinux, Rocky, Arch and Alpine are ready to choose, and you can add your own cloud images and ISOs.
 4. Open **Administration → Virtual machines** and click **Create machine**. The owner sees it on the dashboard, next to the servers.
 
+To change a machine later, open its menu in the same list and click **Edit**. You find everything there that you chose when you created it, except the system and the node. Addresses change only while the machine is off, and disks can only grow. The menu also moves, suspends and deletes machines.
+
 You get a first storage in the data folder of the daemon and a private network. That is enough to begin.
 
 Without KVM you can still turn it on **emulated**. That is 10 to 50 times slower and only good for trying it out.
@@ -91,7 +93,7 @@ Nodes in a cluster share the work. One can keep the images, another the backups,
 3. Create a cluster under **Virtualization → Clusters** and add the nodes.
 4. Click **Check connections**. You see for each pair whether it works, and how fast it is.
 
-Machines then move between these nodes under **Settings → Move to another node**. They are off while their disks are copied. The memory of a running machine is not moved, machines do not start on another node by themselves, and there is no shared storage.
+Machines then move between these nodes: under **Administration → Virtual machines**, open the menu of a machine and click **Move to another node**. They are off while their disks are copied. The memory of a running machine is not moved, machines do not start on another node by themselves, and there is no shared storage.
 
 ## cloud-init
 

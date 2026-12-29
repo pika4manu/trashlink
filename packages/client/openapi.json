@@ -56365,7 +56365,7 @@
   "/api/v1/vms": {
    "get": {
     "operationId": "getVms",
-    "summary": "Virtual machines. Your own, or all you may manage.",
+    "summary": "Virtual machines. Your own, or all you may see.",
     "tags": [
      "Virtual machines"
     ],
@@ -56385,6 +56385,16 @@
       },
       "in": "query",
       "name": "search",
+      "required": false
+     },
+     {
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "in": "query",
+      "name": "nodeId",
       "required": false
      }
     ],

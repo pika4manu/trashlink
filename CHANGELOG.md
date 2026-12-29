@@ -9,6 +9,7 @@ This project follows [semantic versioning](https://semver.org). The newest relea
 - **New for plugins:** a guard for starts of virtual machines, their events, and a place above every page of a machine
 - **HTTPS for websites:** works even if the panel itself has no domain
 - **Smaller releases:** the web server Caddy comes straight from its own project, checked against a fixed checksum
+- **Virtual machines in the administration:** the list works like the one of the servers, with all machines, a search for name, address or owner, and a menu to edit, move, suspend and delete them. Their settings no longer contain these actions
 
 ## [1.0.0-beta.4]
 

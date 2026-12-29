@@ -161,7 +161,10 @@ function List({ kind }: { kind: 'server' | 'site' }) {
                   </th>
                   {[t('Name'), t('State'), t('Owner'), t('Node'), t('CPU'), t('Memory'), t('Disk')].map(
                     (x, i) => (
-                      <th key={x} className={`px-3 py-2 font-normal ${i > 3 ? 'text-end' : 'text-start'}`}>
+                      <th
+                        key={x}
+                        className={`px-3 py-2 font-normal whitespace-nowrap ${i > 3 ? 'text-end' : 'text-start'}`}
+                      >
                         {x}
                       </th>
                     ),
@@ -193,8 +196,8 @@ function List({ kind }: { kind: 'server' | 'site' }) {
                     <td className="px-3">
                       <StatusBadge status={s.status} />
                     </td>
-                    <td className="px-3">{s.owner.username}</td>
-                    <td className="px-3">{s.node.name}</td>
+                    <td className="px-3 whitespace-nowrap">{s.owner.username}</td>
+                    <td className="px-3 whitespace-nowrap">{s.node.name}</td>
                     <td className="px-3 text-end tabular-nums">
                       {s.usage && isOn(s.status) ? percent(s.usage.cpu) : '–'}
                     </td>

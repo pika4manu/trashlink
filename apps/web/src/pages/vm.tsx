@@ -1,14 +1,14 @@
 import type { VmFirewall, VmNaming } from '@airlink/schemas'
-import { Link, useNavigate, useParams } from '@tanstack/react-router'
+import { Link, useParams } from '@tanstack/react-router'
 import { Trash2 } from 'lucide-react'
 import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react'
-import { GiB, NumberInput, SizeInput, UserPicker } from '../app/inputs.tsx'
+import { GiB, NumberInput, SizeInput } from '../app/inputs.tsx'
 import { showJob } from '../app/jobs.tsx'
 import { Slot } from '../app/plugins.tsx'
 import { useMe } from '../app/session.tsx'
 import { rememberServer, useServerNav } from '../app/shell.tsx'
 import {
-  BitInput,
+  AddressFields,
   type CloudDraft,
   CloudFields,
   Experimental,
@@ -16,13 +16,17 @@ import {
   FirewallFields,
   NamingFields,
   nameOfUse,
+  namingExample,
+  startAddresses,
+  startNaming,
+  toNetworks,
   useVmsLive,
   VmBadge,
   type VmDetail,
   VmPower,
 } from '../app/vm.tsx'
-import { ApiError, api, useApi } from '../lib/api.ts'
-import { ago, bytes, dateTime, duration, number, percent } from '../lib/format.ts'
+import { ApiError, api, refresh, useApi } from '../lib/api.ts'
+import { ago, bytes, dateTime, duration, percent } from '../lib/format.ts'
 import { t } from '../lib/i18n.ts'
 import {
   Badge,
@@ -39,9 +43,11 @@ import {
   Form,
   IconButton,
   Input,
+  LinkButton,
   Load,
   Meter,
   Note,
+  PageHeader,
   Panel,
   Segmented,
   Select,
@@ -623,14 +629,7 @@ function NameDialog({ v, onClose }: { v: VmDetail; onClose: () => void }) {
   const domains = q.data?.domains ?? []
   const old = v.dns
   const [n, setN] = useState<VmNaming | null>(null)
-  const now: VmNaming = n ?? {
-    domainId: old?.domainId ?? domains[0]?.id ?? '',
-    pattern: old
-      ? old.host.slice(0, -(1 + (domains.find((d) => d.id === old.domainId)?.name.length ?? 0)))
-      : '{name}.{node}',
-    uses: (old?.uses as VmNaming['uses']) ?? [{ protocol: 'tcp', port: 22 }],
-    locked: old?.locked ?? false,
-  }
+  const now = n ?? startNaming(v, q.data)
   const save = async (name: VmNaming | null) => {
     await api.put('/vms/{vmId}/name', { path: { vmId: v.id }, body: { name } })
     onClose()
@@ -666,15 +665,7 @@ function NameDialog({ v, onClose }: { v: VmDetail; onClose: () => void }) {
           }
           onSubmit={() => save(now)}
         >
-          <NamingFields
-            value={now}
-            onChange={setN}
-            domains={domains}
-            example={{
-              name: v.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-              node: v.node.name.toLowerCase(),
-            }}
-          />
+          <NamingFields value={now} onChange={setN} domains={domains} example={namingExample(v)} />
         </Form>
       </Load>
     </Dialog>
@@ -683,9 +674,7 @@ function NameDialog({ v, onClose }: { v: VmDetail; onClose: () => void }) {
 function AddressDialog({ v, onClose }: { v: VmDetail; onClose: () => void }) {
   const q = useApi('/admin/vm', {})
   const nets = q.data?.networks.filter((n) => n.nodeId === v.node.id) ?? []
-  const start = (six: boolean) => v.networks.find((n) => n.ip.includes(':') === six)
-  const [four, setFour] = useState({ id: start(false)?.id ?? '', ip: start(false)?.ip ?? '' })
-  const [six, setSix] = useState({ id: start(true)?.id ?? '', ip: start(true)?.ip ?? '' })
+  const [a, setA] = useState(() => startAddresses(v))
   return (
     <Dialog open onClose={onClose} title={t('Addresses')} wide>
       <Load q={q}>
@@ -696,47 +685,13 @@ function AddressDialog({ v, onClose }: { v: VmDetail; onClose: () => void }) {
           onSubmit={async () => {
             await api.put('/vms/{vmId}/networks', {
               path: { vmId: v.id },
-              body: {
-                networks: [four, six]
-                  .filter((x) => x.id)
-                  .map((x) => ({ id: x.id, ...(x.ip ? { ip: x.ip } : {}) })),
-              },
+              body: { networks: toNetworks(a) },
             })
             onClose()
           }}
         >
           {v.state !== 'offline' && <Note kind="warn">{t('Shut the machine down first.')}</Note>}
-          {(
-            [
-              ['IPv4', false, four, setFour],
-              ['IPv6', true, six, setSix],
-            ] as const
-          ).map(([label, v6, x, set]) => (
-            <div key={label} className="grid gap-4 sm:grid-cols-2">
-              <Field label={label}>
-                <Select value={x.id} onChange={(e) => set({ id: e.target.value, ip: '' })}>
-                  <option value="">{t('None')}</option>
-                  {nets
-                    .filter((n) => n.cidr.includes(':') === v6)
-                    .map((n) => (
-                      <option key={n.id} value={n.id}>
-                        {`${n.name} · ${n.cidr}`}
-                      </option>
-                    ))}
-                </Select>
-              </Field>
-              {x.id && (
-                <Field label={t('Address')} optional>
-                  <Input
-                    className="font-mono text-sm"
-                    placeholder={t('The next free one')}
-                    value={x.ip}
-                    onChange={(e) => set({ ...x, ip: e.target.value.trim() })}
-                  />
-                </Field>
-              )}
-            </div>
-          ))}
+          <AddressFields value={a} onChange={setA} networks={nets} />
           <p className="text-sm text-dim">
             {t(
               'cloud-init sets the new addresses up at the next start. On systems installed by hand you do it yourself.',
@@ -1200,254 +1155,30 @@ function BackupsBody({ v }: { v: VmDetail }) {
 // ── Settings ──────────────────────────────────────────────────────────────────
 export const SettingsPage = () => <Frame>{(v) => <SettingsBody key={v.id} v={v} />}</Frame>
 function SettingsBody({ v }: { v: VmDetail }) {
-  const path = { vmId: v.id }
   const [name, setName] = useState(v.name)
-  const [r, setR] = useState({
-    vcpus: v.vcpus,
-    memory: v.memory,
-    cpuPercent: v.cpuPercent,
-    network: v.network,
-    uefi: v.uefi,
-    limits: v.limits,
-  })
-  const [owner, setOwner] = useState<any>({ ...v.owner, email: '' })
-  const [move, setMove] = useState(false)
-  const [reason, setReason] = useState<string | null>(null)
-  const go = useNavigate()
-  const act = useAction((fn: () => Promise<unknown>) => fn())
-  const remove = async (force: boolean) => {
-    if (
-      !(await confirm({
-        title: t('Delete {name}?', { name: v.name }),
-        body: force
-          ? t('The node is offline. The machine is removed from the panel, but its files stay on the node.')
-          : t('The machine, its disks and its backups are deleted for good.'),
-        action: t('Delete'),
-        danger: true,
-      }))
-    )
-      return
-    await act.run(async () => {
-      started(await api.delete('/vms/{vmId}', { path, query: { force: String(force) as any } }))
-      rememberServer(null)
-      await go({ to: '/' })
-    })
-  }
   return (
-    <Cards>
-      <Panel title={t('Name')}>
-        <Form
-          submit={t('Save')}
-          disabled={name === v.name || !name.trim()}
-          onSubmit={() => api.patch('/vms/{vmId}', { path, body: { name } })}
-        >
-          <Field label={t('Name')} name="name">
-            <Input required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
-          </Field>
-        </Form>
-      </Panel>
-      {v.admin && (
-        <Panel title={t('Resources')} description={t('Active after the next start.')}>
+    <>
+      <PageHeader
+        title={t('Settings')}
+        actions={v.admin && <LinkButton to={`/admin/vms?open=${v.id}`}>{t('Limits and owner')}</LinkButton>}
+      />
+      <Cards>
+        <Panel title={t('General')}>
           <Form
             submit={t('Save')}
+            disabled={name === v.name || !name.trim()}
             onSubmit={async () => {
-              await api.patch('/vms/{vmId}', {
-                path,
-                body: { ...r, ...(owner && owner.id !== v.owner.id ? { ownerId: owner.id } : {}) },
-              })
-              toast(t('Saved'))
+              await api.patch('/vms/{vmId}', { path: { vmId: v.id }, body: { name } })
+              await refresh('/vms')
+              toast(t('Saved.'))
             }}
           >
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={t('vCPUs')} name="vcpus">
-                <NumberInput
-                  required
-                  min={1}
-                  max={256}
-                  value={r.vcpus}
-                  onChange={(vcpus) => setR({ ...r, vcpus })}
-                />
-              </Field>
-              <Field label={t('Memory')} name="memory">
-                <SizeInput zero={false} value={r.memory} onChange={(memory) => setR({ ...r, memory })} />
-              </Field>
-              <Field label={t('CPU in percent')} hint={t('100 is one full core. Empty means no limit.')}>
-                <NumberInput
-                  min={0}
-                  placeholder={t('No limit')}
-                  value={r.cpuPercent || null}
-                  onChange={(cpuPercent) => setR({ ...r, cpuPercent })}
-                />
-              </Field>
-              <Field label={t('Network in Mbit/s')}>
-                <BitInput value={r.network} onChange={(network) => setR({ ...r, network })} />
-              </Field>
-              <Field label={t('Backups the owner may keep')}>
-                <NumberInput
-                  min={0}
-                  max={1000}
-                  value={r.limits.backups}
-                  onChange={(backups) => setR({ ...r, limits: { ...r.limits, backups } })}
-                />
-              </Field>
-              <Field label={t('Ports the owner may open')}>
-                <NumberInput
-                  min={0}
-                  max={1000}
-                  value={r.limits.forwards}
-                  onChange={(forwards) => setR({ ...r, limits: { ...r.limits, forwards } })}
-                />
-              </Field>
-              <Field label={t('Owner')}>
-                <UserPicker value={owner} onChange={setOwner} />
-              </Field>
-              <Checkbox
-                className="self-center"
-                label={t('The owner may allow outgoing mail')}
-                checked={r.limits.mail}
-                onChange={(e) => setR({ ...r, limits: { ...r.limits, mail: e.target.checked } })}
-              />
-              <Checkbox
-                className="self-center"
-                label={t('Start with UEFI')}
-                hint={t('An installed system may not start anymore after a change.')}
-                checked={r.uefi}
-                onChange={(e) => setR({ ...r, uefi: e.target.checked })}
-              />
-            </div>
+            <Field label={t('Name')} name="name">
+              <Input required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+            </Field>
           </Form>
         </Panel>
-      )}
-      {v.admin && (
-        <Panel title={t('Manage')}>
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setMove(true)}>{t('Move to another node')}</Button>
-            {v.suspended ? (
-              <Button
-                onClick={() =>
-                  act.run(() => api.post('/vms/{vmId}/suspend', { path, body: { suspended: false } }))
-                }
-              >
-                {t('Release')}
-              </Button>
-            ) : (
-              <Button onClick={() => setReason('')}>{t('Suspend')}</Button>
-            )}
-            <Button variant="danger" busy={act.busy} onClick={() => remove(!v.node.online)}>
-              {t('Delete')}
-            </Button>
-          </div>
-          <p className="mt-3 text-sm text-dim">
-            {t('Number {n} on the panel. Network card {mac}.', { n: number(v.number), mac: v.mac })}
-          </p>
-        </Panel>
-      )}
-      {move && <Move v={v} onClose={() => setMove(false)} />}
-      <Dialog open={reason !== null} onClose={() => setReason(null)} title={t('Suspend machine')}>
-        <Form
-          danger
-          submit={t('Suspend')}
-          cancel={() => setReason(null)}
-          onSubmit={async () => {
-            await api.post('/vms/{vmId}/suspend', { path, body: { suspended: true, reason: reason ?? '' } })
-            setReason(null)
-          }}
-        >
-          <p>{t('It is switched off at once, and its owner cannot use it until you release it.')}</p>
-          <Field label={t('Reason')} hint={t('The owner sees it.')} optional>
-            <Input maxLength={500} value={reason ?? ''} onChange={(e) => setReason(e.target.value)} />
-          </Field>
-        </Form>
-      </Dialog>
-    </Cards>
-  )
-}
-function Move({ v, onClose }: { v: VmDetail; onClose: () => void }) {
-  const q = useApi('/vms/{vmId}/targets', { path: { vmId: v.id } })
-  const list = q.data ?? []
-  const [id, setId] = useState('')
-  const n = list.find((x) => x.id === id) ?? list.find((x) => x.ok) ?? list[0]
-  const [poolId, setPool] = useState('')
-  const [four, setFour] = useState<string | null>(null)
-  const [six, setSix] = useState<string | null>(null)
-  const nets = (v6: boolean) => n?.networks.filter((x) => x.v6 === v6) ?? []
-  const pick = (x: string | null, v6: boolean) =>
-    x === null || (x && !nets(v6).some((k) => k.id === x)) ? (nets(v6)[0]?.id ?? '') : x
-  const [a, b] = [pick(four, false), pick(six, true)]
-  const pool = n?.pools.find((p) => p.id === poolId) ?? n?.pools[0]
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      title={t('Move to another node')}
-      description={t('The machine is off while its disks are copied, and it gets new addresses.')}
-    >
-      <Load
-        q={q}
-        empty={
-          !list.length && (
-            <EmptyState
-              title={t('There is no other node')}
-              hint={t('Machines move between nodes of the same cluster.')}
-            />
-          )
-        }
-      >
-        {n && (
-          <Form
-            submit={t('Move')}
-            cancel={onClose}
-            disabled={!n.ok || !pool}
-            onSubmit={async () => {
-              started(
-                await api.post('/vms/{vmId}/move', {
-                  path: { vmId: v.id },
-                  body: { nodeId: n.id, poolId: pool!.id, networkIds: [a, b].filter(Boolean) },
-                }),
-              )
-              onClose()
-            }}
-          >
-            <Field label={t('Node')}>
-              <Select
-                value={n.id}
-                onChange={(e) => setId(e.target.value)}
-                options={list.map((x) => ({ value: x.id, label: x.name }))}
-              />
-            </Field>
-            {!n.ok && <Note kind="warn">{t('The nodes do not reach each other. Check the cluster.')}</Note>}
-            <Field label={t('Storage')}>
-              <Select
-                value={pool?.id ?? ''}
-                onChange={(e) => setPool(e.target.value)}
-                options={n.pools.map((p) => ({
-                  value: p.id,
-                  label: t('{name} ({size} free)', { name: p.name, size: bytes(p.free) }),
-                }))}
-              />
-            </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {(
-                [
-                  ['IPv4', a, setFour, false],
-                  ['IPv6', b, setSix, true],
-                ] as const
-              ).map(([label, value, set, v6]) => (
-                <Field key={label} label={label}>
-                  <Select value={value} onChange={(e) => set(e.target.value)}>
-                    <option value="">{t('None')}</option>
-                    {nets(v6).map((x) => (
-                      <option key={x.id} value={x.id}>
-                        {x.name}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              ))}
-            </div>
-          </Form>
-        )}
-      </Load>
-    </Dialog>
+      </Cards>
+    </>
   )
 }

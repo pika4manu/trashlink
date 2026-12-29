@@ -526,3 +526,98 @@ export function NamingFields({
     </>
   )
 }
+
+type Setup = Result<'/admin/vm'>
+/** What the name of a machine starts with in a form: its own, the rule of its node, or a plain one. */
+export function startNaming(v: VmDetail, d: Setup | undefined): VmNaming {
+  const domains = d?.domains ?? []
+  const old = v.dns
+  if (old) {
+    const domain = domains.find((x) => x.id === old.domainId)?.name ?? ''
+    return {
+      domainId: old.domainId,
+      pattern: old.host.slice(0, -(1 + domain.length)),
+      uses: old.uses as VmNaming['uses'],
+      locked: old.locked,
+    }
+  }
+  return (
+    (d?.hosts.find((h) => h.nodeId === v.node.id)?.naming as VmNaming | null | undefined) ?? {
+      domainId: domains[0]?.id ?? '',
+      pattern: '{name}.{node}',
+      uses: [{ protocol: 'tcp', port: 22 }],
+      locked: false,
+    }
+  )
+}
+export const namingExample = (v: VmDetail) => ({
+  name: v.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+  node: v.node.name.toLowerCase(),
+})
+
+/** One address of each kind, as when a machine is created. */
+export interface Addresses {
+  four: { id: string; ip: string }
+  six: { id: string; ip: string }
+}
+export const startAddresses = (v: VmDetail): Addresses => {
+  const of = (six: boolean) => {
+    const n = v.networks.find((x) => x.ip.includes(':') === six)
+    return { id: n?.id ?? '', ip: n?.ip ?? '' }
+  }
+  return { four: of(false), six: of(true) }
+}
+export const toNetworks = (a: Addresses) =>
+  [a.four, a.six].filter((x) => x.id).map((x) => ({ id: x.id, ...(x.ip ? { ip: x.ip } : {}) }))
+export function AddressFields({
+  value,
+  onChange,
+  networks,
+  disabled,
+}: {
+  value: Addresses
+  onChange: (a: Addresses) => void
+  networks: Setup['networks']
+  disabled?: boolean
+}) {
+  return (
+    <>
+      {(
+        [
+          ['IPv4', 'four'],
+          ['IPv6', 'six'],
+        ] as const
+      ).map(([label, k]) => (
+        <div key={k} className="grid gap-4 sm:grid-cols-2">
+          <Field label={label}>
+            <Select
+              disabled={disabled}
+              value={value[k].id}
+              onChange={(e) => onChange({ ...value, [k]: { id: e.target.value, ip: '' } })}
+            >
+              <option value="">{t('None')}</option>
+              {networks
+                .filter((n) => n.cidr.includes(':') === (k === 'six'))
+                .map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {`${n.name} · ${n.cidr}`}
+                  </option>
+                ))}
+            </Select>
+          </Field>
+          {value[k].id && (
+            <Field label={t('Address')} optional>
+              <Input
+                disabled={disabled}
+                className="font-mono text-sm"
+                placeholder={t('The next free one')}
+                value={value[k].ip}
+                onChange={(e) => onChange({ ...value, [k]: { ...value[k], ip: e.target.value.trim() } })}
+              />
+            </Field>
+          )}
+        </div>
+      ))}
+    </>
+  )
+}

@@ -11,6 +11,7 @@ import {
   vmUse,
 } from '@airlink/schemas'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
+import { sql } from 'kysely'
 import { WebSocket } from 'ws'
 import { z } from 'zod'
 import { audit } from '../../core/audit.ts'
@@ -18,7 +19,7 @@ import { bus } from '../../core/bus.ts'
 import { encrypt, uuidv7 } from '../../core/crypto.ts'
 import { ApiError, conflict, invalid, notFound } from '../../core/errors.ts'
 import { agentFor, command, isOnline, nodeToken } from '../../core/gateway.ts'
-import { authorize, iso, router, routes } from '../../core/http.ts'
+import { authorize, iso, like, router, routes } from '../../core/http.ts'
 import { enqueue } from '../../core/jobs.ts'
 import { type Actor, canAdmin, nodeScope } from '../../core/policy.ts'
 import { db } from '../../db/index.ts'
@@ -319,9 +320,13 @@ export default function machines(app: FastifyInstance) {
   const route = router(app, '/vms', 'Virtual machines')
   const user = { user: true } as const
   route('GET /', {
-    summary: 'Virtual machines. Your own, or all you may manage.',
+    summary: 'Virtual machines. Your own, or all you may see.',
     policy: user,
-    query: z.object({ all: z.stringbool().default(false), search: z.string().max(100).optional() }),
+    query: z.object({
+      all: z.stringbool().default(false),
+      search: z.string().max(100).optional(),
+      nodeId: z.uuid().optional(),
+    }),
     response: z.array(summary),
     handler: async ({ actor, query: q }) => {
       const rows = await base()
@@ -347,7 +352,30 @@ export default function machines(app: FastifyInstance) {
               ? e('vms.owner_id', '=', actor.userId)
               : e.val(false),
         )
-        .$if(!!q.search, (x) => x.where('vms.name', 'ilike', `%${q.search!.replace(/[\\%_]/g, '\\$&')}%`))
+        .$if(!!q.nodeId, (x) => x.where('vms.node_id', '=', q.nodeId!))
+        .$if(!!q.search, (x) =>
+          x.where((e) =>
+            e.or([
+              e('vms.name', 'ilike', like(q.search!)),
+              e('users.username', 'ilike', like(q.search!)),
+              e.exists(
+                e
+                  .selectFrom('vm_addresses as a')
+                  .select('a.ip')
+                  .whereRef('a.vm_id', '=', 'vms.id')
+                  .where(sql<string>`host(a.ip)`, 'ilike', like(q.search!)),
+              ),
+              e.exists(
+                e
+                  .selectFrom('vm_names as x')
+                  .innerJoin('dns_domains as d', 'd.id', 'x.domain_id')
+                  .select('x.name')
+                  .whereRef('x.vm_id', '=', 'vms.id')
+                  .where(sql<string>`x.name || '.' || d.name`, 'ilike', like(q.search!)),
+              ),
+            ]),
+          ),
+        )
         .orderBy('vms.name')
         .limit(1000)
         .execute()

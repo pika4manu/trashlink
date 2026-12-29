@@ -133,7 +133,14 @@ const vm = (
 const vms: Vm[] = [vm(1, 'Website', false, images[0]!), vm(2, 'Build runner', true, images[1]!)]
 const one = (c: { p: Record<string, string> }) => find(vms, c.p.vmId!)
 
-get('/vms', () => vms)
+get('/vms', (c) => {
+  const [search, node] = [(c.q.get('search') ?? '').toLowerCase(), c.q.get('nodeId')]
+  return vms.filter(
+    (v) =>
+      (!node || v.node.id === node) &&
+      [v.name, v.owner.username, v.host ?? '', ...v.addresses].some((x) => x.toLowerCase().includes(search)),
+  )
+})
 get('/vms/images', () => images)
 get('/vms/{vmId}', one)
 get('/vms/{vmId}/log', () => ({ log: 'Debian GNU/Linux 13 website ttyS0\n\nwebsite login: ' }))
@@ -183,6 +190,15 @@ on('POST /vms/{vmId}/power', (c) => {
   v.state = c.b.action === 'stop' || c.b.action === 'kill' ? 'offline' : 'running'
 })
 on('PATCH /vms/{vmId}', (c) => void Object.assign(one(c), c.b))
+on('POST /vms/{vmId}/suspend', (c) => {
+  const v = one(c)
+  v.suspended = c.b.suspended
+  v.suspendReason = c.b.reason || null
+  if (v.suspended) v.state = 'offline'
+})
+on('PATCH /vms/{vmId}/disks/{diskId}', () => {
+  throw unavailable()
+})
 on('PUT /vms/{vmId}/firewall', (c) => {
   one(c).firewall = c.b
 })

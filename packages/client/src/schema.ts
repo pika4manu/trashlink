@@ -6904,7 +6904,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Virtual machines. Your own, or all you may manage. */
+        /** Virtual machines. Your own, or all you may see. */
         get: operations["getVms"];
         put?: never;
         /**
@@ -30113,6 +30113,7 @@ export interface operations {
             query?: {
                 all?: string;
                 search?: string;
+                nodeId?: string;
             };
             header?: never;
             path?: never;

@@ -170,3 +170,26 @@ test('machines that take turns do not need free memory', async () => {
   await expect(checkRoom(s.node, need)).rejects.toMatchObject({ code: 'vm_no_room' })
   await expect(checkRoom(s.node, need, undefined, true)).resolves.toBeUndefined()
 })
+test('the list of the administration finds machines by name, owner and address, and by node', async () => {
+  const s = await setup()
+  const elsewhere = await setup()
+  const reader = await user(['admin.vms.read'])
+  await db.transaction().execute((t) => takeAddress(t, s.node, s.net, s.vm))
+  const { username } = await db
+    .selectFrom('users')
+    .select('username')
+    .where('id', '=', s.owner.id)
+    .executeTakeFirstOrThrow()
+  const list = async (who: typeof reader, query: string) =>
+    ((await who.call('GET', `/vms?${query}`)).body as { id: string }[]).map((v) => v.id)
+  const all = await list(reader, 'all=true')
+  expect(all).toEqual(expect.arrayContaining([s.vm, elsewhere.vm]))
+  expect(await list(reader, `all=true&nodeId=${s.node}`)).toEqual([s.vm])
+  expect(await list(reader, `all=true&search=${username}`)).toContain(s.vm)
+  expect(await list(reader, `all=true&search=${username}`)).not.toContain(elsewhere.vm)
+  expect(await list(reader, `all=true&search=10.9.0.&nodeId=${s.node}`)).toEqual([s.vm])
+  expect(await list(reader, `all=true&search=10.9.0.&nodeId=${elsewhere.node}`)).toEqual([])
+  // A search never shows more than somebody may see.
+  expect(await list(elsewhere.owner, `all=true&search=${username}`)).toEqual([])
+  expect(await list(elsewhere.owner, `search=${username}`)).toEqual([])
+})
