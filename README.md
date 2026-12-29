@@ -21,7 +21,7 @@ Host servers, virtual machines and websites yourself: a panel for the browser an
 On Ubuntu 24.04 or 26.04, or Debian 12 or 13:
 
 ```bash
-curl -fsSL https://github.com/pika4manu/trashlink/releases/latest/download/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/pika4manu/trashlink/main/deploy/install.sh | sudo bash
 ```
 
 It asks what to install (panel, daemon or both) and for your domain. At the end it shows the username and password for the first sign-in.

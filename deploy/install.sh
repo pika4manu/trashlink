@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs Airlink on Ubuntu 24.04/26.04 and Debian 12/13.
 #
-#   curl -fsSL https://github.com/pika4manu/trashlink/releases/latest/download/install.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/pika4manu/trashlink/main/deploy/install.sh | sudo bash
 #
 # It checks the signature of a release, builds exactly that code on this machine and hands over to the `airlink` command inside, which also does updates.
 # It asks what to install. Options answer the questions in advance, see --help. Running it again repairs an installation and never removes data.
@@ -308,6 +308,10 @@ main() {
   ((${free:-99999} > 6144)) || die "Only $free MB are free in /opt. Building Airlink here needs 6 GB."
   need_packages ca-certificates curl openssl jq tar
 
+  # Before the first stable release there are only beta versions.
+  if [[ -z $version && " ${ARGS[*]:-} " != *" --channel "* && ! -L $ROOT/$first/current ]] && [[ $(curl -sL --retry 3 -o /dev/null -w '%{http_code}' "$RELEASES/channels/stable.json") == 404 ]]; then
+    channel=beta; ARGS+=(--channel beta); warn "There is no stable version yet, so this installs the newest beta."
+  fi
   if [[ -z $version ]]; then
     # Running the installer again keeps the version. Updates are a decision of their own.
     if [[ $channel == source ]]; then

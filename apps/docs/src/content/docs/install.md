@@ -16,7 +16,7 @@ A domain is recommended. Before you start, create an **A record** at your domain
 ## Install
 
 ```bash
-curl -fsSL https://github.com/pika4manu/trashlink/releases/latest/download/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/pika4manu/trashlink/main/deploy/install.sh | sudo bash
 ```
 
 The installer asks up to four questions:
@@ -58,7 +58,7 @@ You can run the installer again at any time. It repairs the installation and nev
 Options answer the questions in advance. For scripts, `--yes` uses the defaults for everything else:
 
 ```bash
-curl -fsSL https://github.com/pika4manu/trashlink/releases/latest/download/install.sh | sudo bash -s -- --yes --all --domain panel.example.com --email you@example.com
+curl -fsSL https://raw.githubusercontent.com/pika4manu/trashlink/main/deploy/install.sh | sudo bash -s -- --yes --all --domain panel.example.com --email you@example.com
 ```
 
 Without a domain, Airlink requests a certificate for the public IP address. If that fails, for example in a home network, it creates its own certificate and your browser shows a warning. The installer prints the fingerprint so you can compare it.
@@ -101,7 +101,7 @@ If ports 80 and 443 are in use, the installer picks 8880 and 4443 and tells you.
 Use this if a web server already runs on the machine:
 
 ```bash
-curl -fsSL https://github.com/pika4manu/trashlink/releases/latest/download/install.sh | sudo bash -s -- --behind-proxy --domain panel.example.com
+curl -fsSL https://raw.githubusercontent.com/pika4manu/trashlink/main/deploy/install.sh | sudo bash -s -- --behind-proxy --domain panel.example.com
 ```
 
 The panel then listens on `http://127.0.0.1:8080`. Your proxy has to pass on WebSockets, the `Host` header and the address of the visitor.
