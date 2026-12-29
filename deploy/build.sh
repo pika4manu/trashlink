@@ -58,7 +58,7 @@ build_daemon() {
 rm -rf "$out"; mkdir -p "$out"
 "build_$part"
 cp -r deploy/systemd "$out/systemd"
-cp deploy/install.sh deploy/airlink "$out/"; chmod 755 "$out/airlink" "$out/install.sh"
+cp deploy/install.sh deploy/airlink deploy/caddy.sums "$out/"; chmod 755 "$out/airlink" "$out/install.sh"
 [[ ! -f LICENSE ]] || cp LICENSE "$out/"
 sed -n "s/^const CADDY = '\(.*\)'$/\1/p" deploy/release.ts >"$out/caddy.version"
 echo "$version" >"$out/version"

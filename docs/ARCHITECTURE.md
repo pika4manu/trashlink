@@ -326,7 +326,7 @@ Passkeys need a domain, because WebAuthn does not allow an IP address as its ide
 
 **Updates.** Check the signature → back up database and settings → start the new version, which migrates the database → check its health. If that fails, the old version and the backup come back. Updating the daemon does not stop servers. The panel only writes a wish into a folder; a separate systemd service with the needed rights carries it out.
 
-**Built on the server.** GitHub only signs. `SHA256SUMS` of a release names its commit, and every machine builds this commit with `deploy/build.sh` as the account `airlink-build`. Only Caddy is a finished file.
+**Built on the server.** GitHub only signs. `SHA256SUMS` of a release names its commit, and every machine builds this commit with `deploy/build.sh` as the account `airlink-build`. Caddy is downloaded from its own project and checked against `deploy/caddy.sums`.
 
 **Channel `source`.** Builds the newest commit of the main branch in the same way, without a signature. Versions are `<version of the changelog>.<number of commits>.g<commit>`, so they sort like releases. The daemon keeps its version while `daemon/` and `proto/` do not change. The panel asks GitHub for the newest commit but only requests "source"; the updater decides what is built.
 

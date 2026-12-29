@@ -90,7 +90,7 @@ latest() {
   echo "$v"
 }
 # fetch COMPONENT VERSION: brings a checked version to /opt/airlink/COMPONENT/VERSION.
-# The signed list of a release names its commit, and this machine builds it. Older releases and Caddy are finished files.
+# The signed list of a release names its commit, and this machine builds it. Older releases hold finished files.
 fetch() {
   local c=$1 v=$2 dir="$ROOT/$1/$2" t file commit
   [[ -f $dir/.complete ]] && return 0
@@ -104,7 +104,7 @@ fetch() {
   grep -qx "# airlink $v" "$t/SHA256SUMS" || die "The release files belong to another version."
   if ! grep -q "  $file\$" "$t/SHA256SUMS"; then
     commit=$(sed -n 's/^# commit \([0-9a-f]\{40\}\)$/\1/p' "$t/SHA256SUMS"); rm -rf "$t"
-    [[ -n $commit && $c != caddy ]] || die "Version $v has no $c for this processor."
+    [[ -n $commit ]] || die "Version $v has no $c for this processor."
     build "$c" "$v" "$commit"; return
   fi
   get "$RELEASES/v$v/$file" "$t/$file"
@@ -147,7 +147,6 @@ source_version() { # source_version COMMIT
 daemon_version() { source_version "$(code log -1 --format=%H "$1" -- daemon proto)"; }
 build() { # build COMPONENT VERSION [COMMIT]: a release says which commit it is, other versions contain it
   local c=$1 v=$2 out="$ROOT/source/out-$1" dir="$ROOT/$1/$2" commit=${3:-${2##*.g}} daemon=$2
-  [[ $c != caddy ]] || die "Caddy comes from a release."
   [[ -n ${SOURCE_VERSION:-} ]] || get_code
   if [[ -n ${3:-} ]]; then
     code cat-file -e "$commit^{commit}" 2>/dev/null || die "The code of version $v could not be found."

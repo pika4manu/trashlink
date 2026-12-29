@@ -1,9 +1,9 @@
 /**
- * Prepares a release. Servers build the panel and the daemon themselves, so a published one (`--source`) only holds the installer,
- * Caddy and a signed list that names the commit. Without `--source` it packs finished programs too, which the installation tests use.
+ * Prepares a release. Servers build the panel and the daemon themselves, so a published one (`--source`) only holds the installer
+ * and a signed list that names the commit. Without `--source` it packs finished programs too, which the installation tests use.
  *
  * `node deploy/release.ts --out release [--version 1.2.3] [--channel stable] [--key release.pem] [--arch amd64,arm64]`.
- * Needs the daemon binaries in daemon/target/<triple>/release (see docs/CONTRIBUTING) and Docker or the internet for Node and Caddy.
+ * Needs the daemon binaries in daemon/target/<triple>/release (see docs/CONTRIBUTING) and the internet for Node.
  * Without --key a key pair for tests is created next to the output. Real releases are signed in CI.
  */
 import { execFileSync } from 'node:child_process'
@@ -41,12 +41,8 @@ const { values: o } = parseArgs({
 })
 const root = resolve(import.meta.dirname, '..')
 const NODE = '26.15.1'
+/** The checksums of this version are in deploy/caddy.sums. Change both together. */
 const CADDY = '2.11.9'
-/** Pinned, so a changed image cannot slip in. One per processor: Docker may keep only one image per digest. */
-const CADDY_IMAGE = {
-  amd64: 'caddy@sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424',
-  arm64: 'caddy@sha256:9ee998103a2bc0d4392bbe9738b4069da1562d6920b3cd8088cfd098a8270120',
-} as Record<string, string>
 const triple = { amd64: 'x86_64-unknown-linux-musl', arm64: 'aarch64-unknown-linux-musl' } as Record<
   string,
   string
@@ -105,21 +101,6 @@ function node(arch: string) {
   }
   return file
 }
-function caddy(arch: string) {
-  const file = join(cache, `caddy-${CADDY}-${arch}`)
-  if (!existsSync(file)) {
-    run('docker', ['pull', '-q', '--platform', `linux/${arch}`, CADDY_IMAGE[arch]!])
-    const id = run('docker', ['create', '--platform', `linux/${arch}`, CADDY_IMAGE[arch]!])
-      .toString()
-      .trim()
-    try {
-      run('docker', ['cp', '-q', `${id}:/usr/bin/caddy`, file])
-    } finally {
-      run('docker', ['rm', '-f', id])
-    }
-  }
-  return file
-}
 /** The same input gives the same archive, so anyone can check a release by building it again. */
 const epoch = process.env.SOURCE_DATE_EPOCH ?? run('git', ['log', '-1', '--format=%ct']).toString().trim()
 const pack = (from: string, name: string) => {
@@ -137,41 +118,35 @@ const script = readFileSync(join(root, 'deploy/install.sh'), 'utf8')
 const common = (to: string) => {
   writeFileSync(join(to, 'install.sh'), script, { mode: 0o755 })
   copyFileSync(join(root, 'deploy/airlink'), join(to, 'airlink'))
+  copyFileSync(join(root, 'deploy/caddy.sums'), join(to, 'caddy.sums'))
   chmodSync(join(to, 'airlink'), 0o755)
   cpSync(join(root, 'deploy/systemd'), join(to, 'systemd'), { recursive: true })
   writeFileSync(join(to, 'version'), `${version}\n`)
   writeFileSync(join(to, 'caddy.version'), `${CADDY}\n`)
   if (existsSync(join(root, 'LICENSE'))) copyFileSync(join(root, 'LICENSE'), join(to, 'LICENSE'))
 }
-for (const arch of o.arch!.split(',')) {
+for (const arch of o.source ? [] : o.arch!.split(',')) {
   if (!triple[arch]) throw new Error(`Unknown processor ${arch}`)
   const tmp = mkdtempSync(join(tmpdir(), 'airlink-release-'))
   try {
-    if (!o.source) {
-      const panel = join(tmp, 'panel')
-      mkdirSync(panel)
-      common(panel)
-      copyFileSync(node(arch), join(panel, 'node'))
-      chmodSync(join(panel, 'node'), 0o755)
-      cpSync(join(root, 'apps/api/dist'), join(panel, 'server'), { recursive: true })
-      writeFileSync(
-        join(panel, 'server/package.json'),
-        JSON.stringify({ ...json(join(panel, 'server/package.json')), version }),
-      )
-      cpSync(join(root, 'apps/web/dist'), join(panel, 'web'), { recursive: true })
-      pack(panel, `airlink-panel-${version}-linux-${arch}.tar.gz`)
-      const daemon = join(tmp, 'daemon')
-      mkdirSync(daemon)
-      common(daemon)
-      copyFileSync(join(root, 'daemon/target', triple[arch]!, 'release/airlinkd'), join(daemon, 'airlinkd'))
-      chmodSync(join(daemon, 'airlinkd'), 0o755)
-      pack(daemon, `airlink-daemon-${version}-linux-${arch}.tar.gz`)
-    }
-    const web = join(tmp, 'caddy')
-    mkdirSync(web)
-    copyFileSync(caddy(arch), join(web, 'caddy'))
-    chmodSync(join(web, 'caddy'), 0o755)
-    pack(web, `airlink-caddy-${version}-linux-${arch}.tar.gz`)
+    const panel = join(tmp, 'panel')
+    mkdirSync(panel)
+    common(panel)
+    copyFileSync(node(arch), join(panel, 'node'))
+    chmodSync(join(panel, 'node'), 0o755)
+    cpSync(join(root, 'apps/api/dist'), join(panel, 'server'), { recursive: true })
+    writeFileSync(
+      join(panel, 'server/package.json'),
+      JSON.stringify({ ...json(join(panel, 'server/package.json')), version }),
+    )
+    cpSync(join(root, 'apps/web/dist'), join(panel, 'web'), { recursive: true })
+    pack(panel, `airlink-panel-${version}-linux-${arch}.tar.gz`)
+    const daemon = join(tmp, 'daemon')
+    mkdirSync(daemon)
+    common(daemon)
+    copyFileSync(join(root, 'daemon/target', triple[arch]!, 'release/airlinkd'), join(daemon, 'airlinkd'))
+    chmodSync(join(daemon, 'airlinkd'), 0o755)
+    pack(daemon, `airlink-daemon-${version}-linux-${arch}.tar.gz`)
   } finally {
     rmSync(tmp, { recursive: true, force: true })
   }

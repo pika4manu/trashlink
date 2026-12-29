@@ -4,6 +4,8 @@ This project follows [semantic versioning](https://semver.org). The newest relea
 
 ## [Unreleased]
 
+- **Smaller releases:** the web server Caddy comes straight from its own project, checked against a fixed checksum
+
 ## [1.0.0-beta.4]
 
 - **Websites:** static pages, React and similar, PHP, WordPress, Node.js and Python, recognized by their files. They come from an upload or from Git

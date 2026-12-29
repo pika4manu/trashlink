@@ -248,12 +248,17 @@ setup_panel() {
   keep RELEASES "$RELEASES"; keep RELEASE_KEY "$RELEASE_KEY"; keep CHANNEL "${O[channel]:-${CHANNEL:-stable}}"
   ok "Panel $AIRLINK_VERSION"
 }
-# Caddy has its own version, so panel updates do not replace it without need.
+# Caddy has its own version, so panel updates do not replace it without need. It comes from its own project, checked against caddy.sums.
 fetch_caddy() {
   [[ -x $ROOT/caddy/$1/caddy ]] || {
-    local v=$AIRLINK_VERSION
-    ! from_source "$v" || v=$(latest beta)
-    fetch caddy "$v"; rm -rf "${ROOT:?}/caddy/$1"; mv "$ROOT/caddy/$v" "$ROOT/caddy/$1"
+    local t file; file="caddy_$1_linux_$(arch).tar.gz"
+    step "Downloading the web server Caddy $1"
+    mkdir -p "$ROOT/caddy"; t=$(mktemp -d "$ROOT/caddy/.new-XXXXXX")
+    get "https://github.com/caddyserver/caddy/releases/download/v$1/$file" "$t/$file"
+    (cd "$t" && grep "  $file\$" "$HERE/caddy.sums" | sha512sum -c --quiet -) || { rm -rf "$t"; die "$file is damaged. Try again."; }
+    mkdir "$t/x"; tar -xzf "$t/$file" -C "$t/x" --no-same-owner caddy LICENSE
+    chmod 755 "$t/x" "$t/x/caddy"
+    rm -rf "${ROOT:?}/caddy/$1"; mv "$t/x" "$ROOT/caddy/$1"; rm -rf "$t"
   }
   link caddy "$1"
 }
@@ -464,7 +469,7 @@ update_one() {
   CODE=$code
 }
 # The daemon may be the program of an older release. The scripts next to it still have to know how to follow the code.
-own_scripts() { ! has_daemon || install -m 755 "$ROOT/source/code/deploy/airlink" "$ROOT/source/code/deploy/install.sh" "$ROOT/daemon/$(current daemon)/"; }
+own_scripts() { ! has_daemon || install -m 755 "$ROOT/source/code/deploy/airlink" "$ROOT/source/code/deploy/install.sh" "$ROOT/source/code/deploy/caddy.sums" "$ROOT/daemon/$(current daemon)/"; }
 cmd_update() {
   root
   local to='' check='' c
