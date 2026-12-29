@@ -145,6 +145,69 @@ pub fn view(s: &Server) -> serde_json::Value {
     let l = s.players.lock().unwrap_or_else(|e| e.into_inner());
     json!({ "state": s.state(), "cpu": if on { p.cpu } else { 0.0 }, "memory": if on { p.memory } else { 0 }, "disk": s.disk.load(Ordering::Relaxed), "netRx": if on { p.rx_rate } else { 0 }, "netTx": if on { p.tx_rate } else { 0 }, "players": l.count, "maxPlayers": l.max, "startedAt": on.then(|| s.started_at.load(Ordering::Relaxed)) })
 }
+fn metrics(s: &Server, p: &Sample) -> ServerMetrics {
+    ServerMetrics {
+        server_id: s.id.clone(),
+        cpu_percent: p.cpu,
+        memory: p.memory,
+        disk: s.disk.load(Ordering::Relaxed),
+        net_rx: p.rx_rate,
+        net_tx: p.tx_rate,
+        players: s.players.lock().unwrap_or_else(|e| e.into_inner()).count.map_or(-1, |c| c as i32),
+        uptime_seconds: (now() - s.started_at.load(Ordering::Relaxed)).max(0) as u64,
+    }
+}
+/// Tells the panel and open consoles at once that the number of players changed.
+pub fn report(app: &App, s: &Server) {
+    let _ = s.console.tx.send(crate::console::Event::Stats(Arc::new(view(s))));
+    if app.link.online.load(Ordering::Relaxed) {
+        let p = s.sample.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        app.link.send(Body::Metrics(MetricsBatch {
+            servers: vec![metrics(s, &p)],
+            node: None,
+            at_ms: crate::console::now_ms(),
+        }));
+    }
+}
+/// Asks every running game who is on. Each one on its own, so a slow game does not hold up the others.
+pub async fn players(app: Arc<App>) {
+    let mut tick = tokio::time::interval(Duration::from_secs(5));
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    loop {
+        tick.tick().await;
+        for s in app.servers() {
+            let spec = s.spec();
+            if s.state() != "running" || spec.player_query.is_empty() {
+                continue;
+            }
+            let Some(port) = spec.ports.iter().find(|p| p.primary).map(|p| p.port as u16) else { continue };
+            if std::mem::replace(&mut s.players.lock().unwrap_or_else(|e| e.into_inner()).asking, true) {
+                continue;
+            }
+            let app = app.clone();
+            tokio::spawn(async move {
+                let addr = (s.net.ip, port).into();
+                let minecraft = spec.player_query == "minecraft";
+                let info =
+                    if minecraft { crate::mc::minecraft(addr).await } else { crate::mc::source(addr).await };
+                let (changed, empty) = {
+                    let mut l = s.players.lock().unwrap_or_else(|e| e.into_inner());
+                    l.asking = false;
+                    (info.is_some_and(|i| l.answered(i)), l.empty_since)
+                };
+                if changed {
+                    report(&app, &s);
+                }
+                if spec.sleep_when_empty
+                    && minecraft
+                    && empty.is_some_and(|t| now() - t > spec.sleep_after_minutes.max(1) as i64 * 60)
+                {
+                    s.sleep(&app).await;
+                }
+            });
+        }
+    }
+}
 pub async fn run(app: Arc<App>) {
     let mut tick = tokio::time::interval(Duration::from_secs(2));
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -171,21 +234,7 @@ pub async fn run(app: Arc<App>) {
                 let _ = s.console.tx.send(crate::console::Event::Stats(Arc::new(view(&s))));
             }
             if full {
-                batch.push(ServerMetrics {
-                    server_id: s.id.clone(),
-                    cpu_percent: p.cpu,
-                    memory: p.memory,
-                    disk: s.disk.load(Ordering::Relaxed),
-                    net_rx: p.rx_rate,
-                    net_tx: p.tx_rate,
-                    players: s
-                        .players
-                        .lock()
-                        .unwrap_or_else(|e| e.into_inner())
-                        .count
-                        .map_or(-1, |c| c as i32),
-                    uptime_seconds: (now() - s.started_at.load(Ordering::Relaxed)).max(0) as u64,
-                });
+                batch.push(metrics(&s, &p));
             }
         }
         if full && app.link.online.load(Ordering::Relaxed) {
@@ -198,7 +247,7 @@ pub async fn run(app: Arc<App>) {
         }
     }
 }
-/// Slower checks: disk usage, players, sleeping, expired trash.
+/// Slower checks: disk usage and expired trash.
 pub async fn upkeep(app: Arc<App>) {
     let mut over: std::collections::HashMap<String, u32> = Default::default();
     let mut next: std::collections::HashMap<String, Instant> = Default::default();
@@ -209,42 +258,6 @@ pub async fn upkeep(app: Arc<App>) {
         for s in app.servers() {
             if !s.is_active() {
                 continue;
-            }
-            let spec = s.spec();
-            if s.state() == "running"
-                && !spec.player_query.is_empty()
-                && let Some(p) = spec.ports.iter().find(|p| p.primary)
-            {
-                let addr = (s.net.ip, p.port as u16).into();
-                let info = if spec.player_query == "minecraft" {
-                    crate::mc::minecraft(addr).await
-                } else {
-                    crate::mc::source(addr).await
-                };
-                if let Some(i) = info {
-                    let mut l = s.players.lock().unwrap_or_else(|e| e.into_inner());
-                    l.count = Some(i.online);
-                    l.max = i.max;
-                    if i.online == 0 {
-                        l.names.clear();
-                        l.empty_since.get_or_insert_with(now);
-                    } else {
-                        l.empty_since = None;
-                        for n in i.names {
-                            if !l.names.contains(&n) {
-                                l.names.push(n);
-                            }
-                        }
-                    }
-                }
-                let idle = s.players.lock().unwrap_or_else(|e| e.into_inner()).empty_since;
-                if spec.sleep_when_empty
-                    && spec.player_query == "minecraft"
-                    && idle.is_some_and(|t| now() - t > spec.sleep_after_minutes.max(1) as i64 * 60)
-                {
-                    let (s, app) = (s.clone(), app.clone());
-                    tokio::spawn(async move { s.sleep(&app).await });
-                }
             }
             if next.get(&s.id).is_none_or(|t| *t <= Instant::now()) {
                 let took = s.measure(&app).await;

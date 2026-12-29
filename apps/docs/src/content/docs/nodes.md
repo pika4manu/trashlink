@@ -26,7 +26,7 @@ Under **Ports** you add addresses and port ranges. Each server gets one main por
 
 ## Limits
 
-A node has settings for how much memory, disk and CPU servers may reserve together. **0** uses the whole machine. With **Overbooking in percent** at 50, servers together can reserve 1.5 times of what exists. That is useful, because servers rarely use everything at once, but the machine can then run out of memory.
+A node has settings for how much memory, disk and CPU servers may reserve together. **0** uses the whole machine. Under **Overbooking** you choose how much servers together may reserve beyond that. Memory and CPU have no limit unless you set one. With 50 percent, servers together can reserve 1.5 times of what exists. Without a limit, a machine can run out of memory when many servers use all of theirs at once.
 
 ## Maintenance and moving servers
 

@@ -45,7 +45,12 @@ export interface Config extends Pages {
   images: string[]
   /** Own names and descriptions of eggs. Empty ones stay as the egg says. */
   looks: Record<string, Look>
-  nodeId: string
+  /** Percent of the memory of each node that free servers may use together. Null: every node, with `share`. */
+  nodes: Record<string, number> | null
+  share: number
+  /** Lets all other servers wait too when the running ones would use more than this percent of the memory. */
+  queueOthers: boolean
+  othersShare: number
   /** In MiB, like `disk`. */
   memory: number
   disk: number
@@ -120,7 +125,7 @@ export const defaults: Config = {
   createTitle: '',
   createText: '',
   categories: [],
-  slots: 5,
+  slots: 0,
   maxServers: 0,
   perUser: 1,
   idleMinutes: 5,
@@ -128,7 +133,10 @@ export const defaults: Config = {
   maxHours: 0,
   images: [],
   looks: {},
-  nodeId: '',
+  nodes: null,
+  share: 30,
+  queueOthers: false,
+  othersShare: 100,
   memory: 2048,
   disk: 5120,
   cpu: 100,
@@ -141,7 +149,9 @@ export const defaults: Config = {
 }
 /** Lowest and highest value of every number. */
 export const ranges = {
-  slots: [1, 10_000],
+  slots: [0, 10_000],
+  share: [1, 1000],
+  othersShare: [1, 1000],
   maxServers: [0, 100_000],
   perUser: [1, 100],
   idleMinutes: [1, 1440],
@@ -183,7 +193,9 @@ export interface PublicInfo {
   perUser: number
   limits: Limits
   games: Game[]
+  /** How many can run at once. */
   slots: number
+  free: number
   running: number
   waiting: number
   servers: number

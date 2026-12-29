@@ -104,6 +104,7 @@ async fn run(path: &Path) -> anyhow::Result<()> {
     }
     tokio::spawn(stats::run(app.clone()));
     tokio::spawn(stats::upkeep(app.clone()));
+    tokio::spawn(stats::players(app.clone()));
     tokio::spawn(link::run(app.clone()));
     let a = app.clone();
     tokio::spawn(async move {

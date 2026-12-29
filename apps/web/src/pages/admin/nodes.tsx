@@ -258,7 +258,7 @@ function NodeForm({ n, onClose, onDone }: { n?: Node; onClose: () => void; onDon
     directUrl: n?.directUrl ?? '',
     tags: n?.tags.join(', ') ?? '',
     limits: n?.limits ?? { memory: 0, disk: 0, cpu: 0 },
-    over: n?.overallocate ?? { memory: 0, disk: 0, cpu: 0 },
+    over: n?.overallocate ?? { memory: null, disk: 0, cpu: null },
   })
   const set = (p: Partial<typeof f>) => setF({ ...f, ...p })
   return (
@@ -364,19 +364,30 @@ function NodeForm({ n, onClose, onDone }: { n?: Node; onClose: () => void; onDon
               </div>
             </fieldset>
             <fieldset>
-              <legend className="mb-1 font-medium">{t('Overbooking in percent')}</legend>
+              <legend className="mb-1 font-medium">{t('Overbooking')}</legend>
               <p className="mb-2 text-sm text-dim">
-                {t('50 lets servers together reserve 1.5 times of what exists.')}
+                {t(
+                  'How much servers together may reserve beyond what exists, in percent. 50 means 1.5 times.',
+                )}
               </p>
               <div className="grid gap-4 sm:grid-cols-3">
                 {(['memory', 'disk', 'cpu'] as const).map((k) => (
                   <Field key={k} label={k === 'cpu' ? t('CPU') : k === 'memory' ? t('Memory') : t('Disk')}>
-                    <NumberInput
-                      min={0}
-                      max={1000}
-                      value={f.over[k]}
-                      onChange={(v) => set({ over: { ...f.over, [k]: v } })}
-                    />
+                    {f.over[k] !== null && (
+                      <NumberInput
+                        min={0}
+                        max={1000}
+                        value={f.over[k]}
+                        onChange={(v) => set({ over: { ...f.over, [k]: v } })}
+                      />
+                    )}
+                    {k !== 'disk' && (
+                      <Checkbox
+                        label={t('No limit')}
+                        checked={f.over[k] === null}
+                        onChange={(e) => set({ over: { ...f.over, [k]: e.target.checked ? null : 0 } })}
+                      />
+                    )}
                   </Field>
                 ))}
               </div>
@@ -613,7 +624,7 @@ export function NodePage() {
                         ? i?.diskTotal
                         : (i?.cpuThreads ?? 0) * 100) ||
                     0) *
-                  (1 + n.overallocate[k] / 100)
+                  (1 + (n.overallocate[k] ?? 0) / 100)
                 const l = k === 'cpu' ? t('CPU') : k === 'memory' ? t('Memory') : t('Disk')
                 const f = (v: number) => (k === 'cpu' ? percent(v) : bytes(v))
                 return (

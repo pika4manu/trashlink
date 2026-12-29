@@ -10701,12 +10701,12 @@ export interface operations {
                             cpu: number;
                         };
                         overallocate: {
-                            /** @default 0 */
-                            memory: number;
+                            /** @default null */
+                            memory: number | null;
                             /** @default 0 */
                             disk: number;
-                            /** @default 0 */
-                            cpu: number;
+                            /** @default null */
+                            cpu: number | null;
                         };
                         info: unknown;
                         enrollment: {
@@ -10779,12 +10779,12 @@ export interface operations {
                     };
                     /** @default {} */
                     overallocate?: {
-                        /** @default 0 */
-                        memory?: number;
+                        /** @default null */
+                        memory?: number | null;
                         /** @default 0 */
                         disk?: number;
-                        /** @default 0 */
-                        cpu?: number;
+                        /** @default null */
+                        cpu?: number | null;
                     };
                 };
             };
@@ -10865,12 +10865,12 @@ export interface operations {
                             cpu: number;
                         };
                         overallocate: {
-                            /** @default 0 */
-                            memory: number;
+                            /** @default null */
+                            memory: number | null;
                             /** @default 0 */
                             disk: number;
-                            /** @default 0 */
-                            cpu: number;
+                            /** @default null */
+                            cpu: number | null;
                         };
                         info: unknown;
                         enrollment: {
@@ -10976,12 +10976,12 @@ export interface operations {
                         cpu?: number;
                     };
                     overallocate?: {
-                        /** @default 0 */
-                        memory?: number;
+                        /** @default null */
+                        memory?: number | null;
                         /** @default 0 */
                         disk?: number;
-                        /** @default 0 */
-                        cpu?: number;
+                        /** @default null */
+                        cpu?: number | null;
                     };
                     maintenance?: boolean;
                     draining?: boolean;

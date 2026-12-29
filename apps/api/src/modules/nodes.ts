@@ -20,9 +20,10 @@ const nodeLimits = z.object({
   cpu: z.number().int().min(0).default(0),
 })
 const over = z.object({
-  memory: z.number().min(0).max(1000).default(0),
+  /** Null: no limit, more can be reserved than there is. */
+  memory: z.number().min(0).max(1000).nullable().default(null),
   disk: z.number().min(0).max(1000).default(0),
-  cpu: z.number().min(0).max(1000).default(0),
+  cpu: z.number().min(0).max(1000).nullable().default(null),
 })
 const step = z.object({ step: z.string(), ok: z.boolean(), detail: z.string(), at: z.string() })
 export const nodeView = z.object({
@@ -133,8 +134,17 @@ export function capacity(n: Row) {
     disk: l.disk || i?.diskTotal || 0,
     cpu: l.cpu || (i?.cpuThreads ?? 0) * 100,
   }
-  const free = (k: 'memory' | 'disk' | 'cpu') => total[k] * (1 + o[k] / 100) - Number(n.usage?.[k] ?? 0)
-  return { memory: free('memory'), disk: free('disk'), cpu: free('cpu'), total }
+  const free = (k: 'memory' | 'disk' | 'cpu') =>
+    total[k] * (1 + (o[k] ?? 0) / 100) - Number(n.usage?.[k] ?? 0)
+  const at = (k: 'memory' | 'cpu') => (o[k] === null ? Infinity : free(k))
+  return {
+    memory: at('memory'),
+    disk: free('disk'),
+    cpu: at('cpu'),
+    total,
+    /** Part of the memory that nobody reserved. Negative when overbooked. */
+    unused: 1 - Number(n.usage?.memory ?? 0) / (total.memory || 1),
+  }
 }
 export interface Placement {
   memory: number
@@ -146,7 +156,7 @@ export interface Placement {
   /** Ignores memory and CPU that are booked but maybe not in use. */
   shared?: boolean
 }
-/** Chooses the online node with the largest share of free memory that fits the server. */
+/** Chooses the online node with the largest share of unreserved memory that fits the server. */
 export async function placeServer(p: Placement, trx: Db = db): Promise<string> {
   const rows = await nodeQuery(trx)
     .where('nodes.status', '=', 'online')
@@ -164,7 +174,7 @@ export async function placeServer(p: Placement, trx: Db = db): Promise<string> {
         (!p.cpu || (p.shared ? c.total.cpu : c.cpu) >= p.cpu) &&
         (n.ports?.total ?? 0) - (n.ports?.used ?? 0) >= p.ports,
     )
-  fit.sort((a, b) => b.c.memory / (b.c.total.memory || 1) - a.c.memory / (a.c.total.memory || 1))
+  fit.sort((a, b) => b.c.unused - a.c.unused)
   if (!fit[0]) throw conflict('no_node_fits')
   return fit[0].n.id
 }

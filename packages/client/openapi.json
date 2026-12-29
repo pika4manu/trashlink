@@ -9477,10 +9477,17 @@
             "type": "object",
             "properties": {
              "memory": {
-              "default": 0,
-              "type": "number",
-              "minimum": 0,
-              "maximum": 1000
+              "default": null,
+              "anyOf": [
+               {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
+               },
+               {
+                "type": "null"
+               }
+              ]
              },
              "disk": {
               "default": 0,
@@ -9489,10 +9496,17 @@
               "maximum": 1000
              },
              "cpu": {
-              "default": 0,
-              "type": "number",
-              "minimum": 0,
-              "maximum": 1000
+              "default": null,
+              "anyOf": [
+               {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000
+               },
+               {
+                "type": "null"
+               }
+              ]
              }
             },
             "required": [
@@ -9740,10 +9754,17 @@
           "type": "object",
           "properties": {
            "memory": {
-            "default": 0,
-            "type": "number",
-            "minimum": 0,
-            "maximum": 1000
+            "default": null,
+            "anyOf": [
+             {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000
+             },
+             {
+              "type": "null"
+             }
+            ]
            },
            "disk": {
             "default": 0,
@@ -9752,10 +9773,17 @@
             "maximum": 1000
            },
            "cpu": {
-            "default": 0,
-            "type": "number",
-            "minimum": 0,
-            "maximum": 1000
+            "default": null,
+            "anyOf": [
+             {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000
+             },
+             {
+              "type": "null"
+             }
+            ]
            }
           }
          }
@@ -9987,10 +10015,17 @@
            "type": "object",
            "properties": {
             "memory": {
-             "default": 0,
-             "type": "number",
-             "minimum": 0,
-             "maximum": 1000
+             "default": null,
+             "anyOf": [
+              {
+               "type": "number",
+               "minimum": 0,
+               "maximum": 1000
+              },
+              {
+               "type": "null"
+              }
+             ]
             },
             "disk": {
              "default": 0,
@@ -9999,10 +10034,17 @@
              "maximum": 1000
             },
             "cpu": {
-             "default": 0,
-             "type": "number",
-             "minimum": 0,
-             "maximum": 1000
+             "default": null,
+             "anyOf": [
+              {
+               "type": "number",
+               "minimum": 0,
+               "maximum": 1000
+              },
+              {
+               "type": "null"
+              }
+             ]
             }
            },
            "required": [
@@ -10243,10 +10285,17 @@
           "type": "object",
           "properties": {
            "memory": {
-            "default": 0,
-            "type": "number",
-            "minimum": 0,
-            "maximum": 1000
+            "default": null,
+            "anyOf": [
+             {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000
+             },
+             {
+              "type": "null"
+             }
+            ]
            },
            "disk": {
             "default": 0,
@@ -10255,10 +10304,17 @@
             "maximum": 1000
            },
            "cpu": {
-            "default": 0,
-            "type": "number",
-            "minimum": 0,
-            "maximum": 1000
+            "default": null,
+            "anyOf": [
+             {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000
+             },
+             {
+              "type": "null"
+             }
+            ]
            }
           }
          },

@@ -28,7 +28,7 @@ import {
   usePluginApi,
 } from '@airlink/plugin-sdk/ui'
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
-import type { Config, Finding, Limits, Look, MyServer, Pages, PublicInfo, Section } from './shared.ts'
+import type { Config, Finding, Game, Limits, Look, MyServer, Pages, PublicInfo, Section } from './shared.ts'
 import { features, ranges, tools } from './shared.ts'
 import { messages } from './texts.ts'
 
@@ -44,7 +44,7 @@ const values = (i: PublicInfo) => ({
   minutes: i.idleMinutes,
   servers: i.perUser,
   places: i.slots,
-  free: Math.max(0, i.slots - i.running),
+  free: i.free,
 })
 const dim: CSSProperties = { color: 'var(--dim)' }
 const row: CSSProperties = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }
@@ -518,6 +518,79 @@ function Own({ s, done }: { s: MyServer; done: () => Promise<unknown> }) {
     </Panel>
   )
 }
+/** One game to pick. The whole card is the button, and the chosen one has a check mark. */
+function Choice({
+  game: g,
+  picture: src,
+  on,
+  onPick,
+}: {
+  game: Game
+  picture: string | undefined
+  on: boolean
+  onPick: () => void
+}) {
+  const [over, setOver] = useState(false)
+  const [focus, setFocus] = useState(false)
+  return (
+    <label
+      onPointerEnter={() => setOver(true)}
+      onPointerLeave={() => setOver(false)}
+      style={{
+        ...card,
+        position: 'relative',
+        display: 'block',
+        padding: 12,
+        cursor: 'pointer',
+        transition: 'border-color .12s, background-color .12s, box-shadow .12s',
+        background: on || over ? 'var(--raise)' : 'var(--panel)',
+        borderColor: on ? 'var(--ink)' : 'var(--line)',
+        boxShadow: on ? '0 0 0 1px var(--ink)' : 'none',
+        outline: focus ? '2px solid var(--ink)' : 'none',
+        outlineOffset: 3,
+      }}
+    >
+      <input
+        type="radio"
+        name="game"
+        checked={on}
+        onChange={onPick}
+        onFocus={(e) => setFocus(e.target.matches(':focus-visible'))}
+        onBlur={() => setFocus(false)}
+        style={{ position: 'absolute', opacity: 0, width: 1, height: 1, pointerEvents: 'none' }}
+      />
+      {src && <Picture src={src} whole={g.whole} />}
+      <span style={{ display: 'flex', gap: 10, alignItems: 'center', minHeight: 22 }}>
+        <strong style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{g.name}</strong>
+        <svg
+          aria-hidden
+          viewBox="0 0 22 22"
+          width="22"
+          height="22"
+          style={{
+            flex: 'none',
+            opacity: on ? 1 : 0,
+            transform: on ? 'none' : 'scale(.7)',
+            transition: '.12s',
+          }}
+        >
+          <circle cx="11" cy="11" r="11" fill="var(--ink)" />
+          <path
+            d="M6.5 11.5l3 3 6-6.5"
+            fill="none"
+            stroke="var(--panel)"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </span>
+      {g.description && (
+        <span style={{ ...dim, display: 'block', fontSize: 13, marginTop: 4 }}>{g.description}</span>
+      )}
+    </label>
+  )
+}
 function Create({
   info,
   pictures,
@@ -582,26 +655,13 @@ function Create({
           )}
           <div style={grid(230)}>
             {group?.games.map((g) => (
-              <label
+              <Choice
                 key={g.id}
-                style={{
-                  ...card,
-                  display: 'block',
-                  cursor: 'pointer',
-                  borderColor: g === game ? 'var(--ink)' : 'var(--line)',
-                }}
-              >
-                {pictures[g.id] && <Picture src={pictures[g.id]!} whole={g.whole} />}
-                <span style={{ display: 'flex', gap: 8, alignItems: 'center', fontWeight: 600 }}>
-                  <input type="radio" name="game" checked={g === game} onChange={() => choose(g.id)} />
-                  {g.name}
-                </span>
-                {g.description && (
-                  <span style={{ ...dim, display: 'block', fontSize: 13, marginTop: 4 }}>
-                    {g.description}
-                  </span>
-                )}
-              </label>
+                game={g}
+                picture={pictures[g.id]}
+                on={g === game}
+                onPick={() => choose(g.id)}
+              />
             ))}
           </div>
         </fieldset>
@@ -657,15 +717,44 @@ function Top() {
     </div>
   )
 }
-function Overview({ server }: { server: { id: string; status?: string } }) {
+function Overview({
+  server,
+}: {
+  server: { id: string; status?: string; usage?: { players: number | null } | null }
+}) {
   const t = useText()
-  const { data: d, load } = useData<{ server: MyServer | null }>(`/servers/${server.id}`, 5)
-  const before = useRef(server.status)
+  const api = usePluginApi(ID)
+  const { busy, run } = useRun()
+  const { data: d, load } = useData<{
+    server: MyServer | null
+    other: { position: number; waiting: number } | null
+  }>(`/servers/${server.id}`, 5)
+  const players = server.usage?.players ?? 0
+  const now = `${server.status} ${players}`
+  const before = useRef(now)
   useEffect(() => {
-    if (before.current !== server.status) void load()
-    before.current = server.status
-  }, [server.status])
+    if (before.current !== now) void load()
+    before.current = now
+  }, [now])
   const s = d?.server
+  if (d?.other)
+    return (
+      <Note
+        title={fill(t.number, { n: d.other.position })}
+        actions={
+          <Button
+            busy={!!busy}
+            onClick={() =>
+              run('leave', async () => (await api('POST', `/servers/${server.id}/leave`), load()))
+            }
+          >
+            {t.leave}
+          </Button>
+        }
+      >
+        {t.otherWaits}
+      </Note>
+    )
   if (!s || s.blocked) return null
   if (s.place === 'waiting')
     return (
@@ -674,7 +763,7 @@ function Overview({ server }: { server: { id: string; status?: string } }) {
       </Note>
     )
   // While someone plays, or when the server is off, there is nothing to say.
-  if (!s.stopsAt || server.status !== 'running') return null
+  if (!s.stopsAt || server.status !== 'running' || (players > 0 && s.ends === 'empty')) return null
   return <Timer at={s.stopsAt} ends={s.ends} of={s.of} />
 }
 
@@ -684,7 +773,8 @@ interface AdminData {
   /** Versions of the own pictures, by egg. */
   pictures: Record<string, string>
   images: { id: string; name: string; description: string; features: string[] }[]
-  nodes: { id: string; name: string }[]
+  nodes: { id: string; name: string; memory: number }[]
+  places: PublicInfo
   servers: {
     server_id: string
     username: string
@@ -766,12 +856,13 @@ function Servers({ d, load }: { d: AdminData; load: () => Promise<unknown> }) {
   const { busy, run } = useRun()
   const on = d.servers.filter((s) => s.place === 'on').length
   const waiting = d.servers.filter((s) => s.place === 'waiting').length
+  const live = fill(t.live, { running: on, slots: on + d.places.free })
   return (
     <div style={stack(16)}>
       <Panel>
-        <Meter value={on} max={d.config.slots} label={fill(t.live, { running: on, slots: d.config.slots })} />
+        <Meter value={on} max={Math.max(1, on + d.places.free)} label={live} />
         <p style={{ ...dim, marginTop: 8 }}>
-          {fill(t.live, { running: on, slots: d.config.slots })} · {fill(t.inQueue, { n: waiting })}
+          {live} · {fill(t.inQueue, { n: waiting })}
         </p>
       </Panel>
       <Panel flush>
@@ -1385,16 +1476,6 @@ function Settings({ d, load, pages }: { d: AdminData; load: () => Promise<unknow
           {num('backups', t.backups)}
           {num('databases', t.databases)}
           {num('allocations', t.allocations, t.allocationsHint)}
-          <Field label={t.node}>
-            <Select
-              value={c.nodeId}
-              onChange={(e) => set('nodeId', e.target.value)}
-              options={[
-                { value: '', label: t.anyNode },
-                ...d.nodes.map((n) => ({ value: n.id, label: n.name })),
-              ]}
-            />
-          </Field>
         </div>
         <div style={{ ...row, marginTop: 14 }}>
           <Button
@@ -1420,11 +1501,69 @@ function Settings({ d, load, pages }: { d: AdminData; load: () => Promise<unknow
           <div style={grid(190)}>{tools.map(feature)}</div>
         </div>
       </Panel>
+      <Panel title={t.nodesTitle} description={t.nodesHint}>
+        {d.nodes.length === 0 && <p style={dim}>{t.noNodes}</p>}
+        <div style={stack(10)}>
+          {d.nodes.map((n) => {
+            const now = c.nodes ? c.nodes[n.id] : c.share
+            const change = (v: number | undefined) => {
+              const all = c.nodes ?? Object.fromEntries(d.nodes.map((x) => [x.id, c.share]))
+              const { [n.id]: _, ...rest } = all
+              set('nodes', v === undefined ? rest : { ...rest, [n.id]: v })
+            }
+            const part = (n.memory * (now || 0)) / 100
+            const places = Math.floor(part / (c.memory * 1024 ** 2)) || 0
+            return (
+              <div key={n.id} style={{ ...card, ...row, padding: '10px 14px' }}>
+                <div style={{ flex: '1 1 180px', minWidth: 0, overflowWrap: 'anywhere' }}>
+                  <Checkbox
+                    label={n.name}
+                    checked={now !== undefined}
+                    onChange={(e) => change(e.target.checked ? c.share : undefined)}
+                  />
+                </div>
+                {now !== undefined && (
+                  <>
+                    <span style={{ ...dim, fontSize: 13 }}>
+                      {n.memory
+                        ? fill(t.nodeRoom, { part: formatBytes(part), all: formatBytes(n.memory), n: places })
+                        : t.nodeUnknown}
+                    </span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6, width: 110 }}>
+                      <Input
+                        type="number"
+                        aria-label={fill(t.nodeShare, { name: n.name })}
+                        min={1}
+                        max={1000}
+                        value={Number.isNaN(now) ? '' : now}
+                        onChange={(e) => change(e.target.valueAsNumber)}
+                        required
+                      />
+                      %
+                    </span>
+                  </>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      </Panel>
+      <Panel title={t.othersTitle} description={t.othersHint}>
+        <div style={stack(14)}>
+          <Toggle
+            checked={c.queueOthers}
+            onChange={(v) => set('queueOthers', v)}
+            label={t.queueOthers}
+            hint={t.queueOthersHint}
+          />
+          {c.queueOthers && <div style={grid(260)}>{num('othersShare', t.othersShare)}</div>}
+        </div>
+      </Panel>
       <Panel title={t.queueTitle} description={t.queueHint}>
         <div style={grid(190)}>
           {num('perUser', t.perUser)}
           {num('maxServers', t.maxServers, t.zero)}
-          {num('slots', t.slots, t.slotsHint)}
+          {num('slots', t.slots, t.zero)}
           {num('idleMinutes', t.idleMinutes)}
           {num('unknownMinutes', t.unknownMinutes, t.unknownHint)}
           {num('maxHours', t.maxHours, t.zero)}

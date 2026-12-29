@@ -114,7 +114,14 @@ export function ServerLayout() {
       {edit && <EditServer id={s.id} onClose={() => setEdit(false)} />}
       {nav[0]?.items[0]?.to.startsWith(`/servers/${param}`) && (
         <Tabs
-          items={nav.flatMap((g) => g.items.map((e) => ({ to: e.to, label: e.label, exact: !!e.exact })))}
+          items={nav.flatMap((g) =>
+            g.items.map((e) => ({
+              to: e.to,
+              label: e.label,
+              exact: !!e.exact,
+              icon: <e.icon aria-hidden className="size-4 flex-none" strokeWidth={1.75} />,
+            })),
+          )}
         />
       )}
       <div className="mb-4 grid gap-2 empty:hidden">

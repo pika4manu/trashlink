@@ -66,6 +66,8 @@ onNode('metrics', async (nodeId, m) => {
       .execute()
     bus.live({ topic: 'admin', type: 'node.usage', data: { id: nodeId, info: JSON.parse(infoJson(n)) } })
   }
+  // One server alone means that its number of players changed. That is only for the live view.
+  if (!m.node) return
   // The live view gets every report; the history keeps one every 30 seconds.
   if (Date.now() - (stored.get(nodeId) ?? 0) < 29_000) return
   stored.set(nodeId, Date.now())

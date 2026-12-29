@@ -11,10 +11,10 @@ The plugin **Free hosting** turns a panel into a free host. Every account can cr
 1. Open **Administration → Extensions → Store**, install **Free hosting**, turn it on and accept its rights.
 2. Open **Free hosting** in the administration, and there **Settings**.
 3. Choose the **allowed eggs**. Until you choose one, nobody can create a server. **Edit** changes the name, description, category and picture that people see.
-4. Set the **fixed size**, with backups, databases and ports, and the number of **servers at the same time**. All of them together must fit into the memory of your nodes.
+4. Set the **fixed size**, with backups, databases and ports, and choose under **Nodes for free servers** how much of each node they may use.
 5. Allow people to create accounts under **Administration → Settings**, if you have not yet.
 
-Stopped free servers count only for storage and ports. So you can have many more servers than fit into the memory at once. The panel does not stop you from allowing too many at the same time, so leave room for the system and your other servers.
+Stopped free servers count only for storage and ports. So you can have many more servers than fit into the memory at once.
 
 ## What people see
 
@@ -55,11 +55,19 @@ Without **Files**, the pages for worlds and game settings are gone too, because 
 
 ## The queue
 
+Each node has a percentage of its memory for free servers, 30 percent if you do not change it. A node with 32 GB and 30 percent has 9.6 GB for them, which is enough for 4 servers with 2 GB at the same time. Only the memory is counted. The part is not kept free: your other servers can use it too.
+
 - When all places are in use, a server that is started gets a number. It starts by itself when it is its turn, and its owner gets a notification.
 - This is true for every way to start a free server: the console, automations, the API, and also for administrators. Your other servers are not affected.
 - Without players, the server stops after 5 minutes. You can change this time. While nobody is on, a countdown is shown above every page of the server. It is gone as soon as someone joins.
 - Some eggs cannot tell how many people play. Their servers stop after a fixed time, 60 minutes if you do not change it.
+- Every node has its own queue. You can also limit the number of servers on all nodes together with **Servers at the same time**.
+- If you untick a node, free servers that are already there cannot start any more.
 - After a restart or a crash, the place stays reserved for 45 seconds.
+
+### Other servers
+
+All other servers have no queue. They start at once, even when a node has promised more memory than it has. If you prefer that they wait too, turn on **Let them wait when a node is full** and choose how much of the memory running servers may use. A server that waits shows its number on its page and starts by itself.
 
 ## Protection against abuse
 

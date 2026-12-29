@@ -50,6 +50,59 @@ pub struct Players {
     pub max: u32,
     pub names: Vec<String>,
     pub empty_since: Option<i64>,
+    /// When someone joined or left according to the console.
+    pub changed: Option<std::time::Instant>,
+    pub asking: bool,
+    /// Who left last. The console says it twice.
+    left: String,
+}
+impl Players {
+    fn moved(&mut self, name: &str, joined: bool, sure: bool) -> bool {
+        let known = self.names.iter().any(|n| n == name);
+        let new = if joined { !known } else { known || (sure && self.left != name) };
+        if !new {
+            return false;
+        }
+        self.names.retain(|n| n != name);
+        let before = self.count.unwrap_or(0);
+        if joined {
+            self.names.push(name.to_owned());
+            self.left.clear();
+            self.count = Some((before + 1).max(self.names.len() as u32));
+        } else {
+            self.left = name.to_owned();
+            self.count = Some(before.saturating_sub(1).max(self.names.len() as u32));
+        }
+        self.empty_since = (self.count == Some(0)).then(now);
+        self.changed = Some(std::time::Instant::now());
+        true
+    }
+    /// Takes over what the game answered. True when the number is another one.
+    pub fn answered(&mut self, i: crate::mc::Info) -> bool {
+        // Minecraft builds its answer every few seconds, so right after a join it is still the old one.
+        if self.changed.is_some_and(|t| t.elapsed().as_secs() < 8) {
+            return false;
+        }
+        let before = self.count.replace(i.online);
+        self.max = i.max;
+        let real = i.names.iter().all(|n| !n.contains(' '));
+        if i.online == 0 {
+            self.names.clear();
+            self.empty_since.get_or_insert_with(now);
+        } else {
+            self.empty_since = None;
+            if real && i.names.len() == i.online as usize {
+                self.names = i.names;
+            } else if real {
+                for n in i.names {
+                    if !self.names.contains(&n) {
+                        self.names.push(n);
+                    }
+                }
+            }
+        }
+        before != self.count
+    }
 }
 #[derive(Default)]
 struct Patterns {
@@ -75,8 +128,11 @@ impl Match {
         }
     }
 }
-static JOINED: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\]: (\.?\w{1,17}) (joined|left) the game$").expect("valid pattern"));
+static JOINED: LazyLock<Regex> = LazyLock::new(|| {
+    // The first two are written by the game itself, also when a plugin changes or hides the messages.
+    Regex::new(r"\]: (\.?\w{1,17})(?:\[[^\]]*\] (logged in) with entity id .*| (lost connection): .*| (joined|left) the game)$")
+            .expect("valid pattern")
+});
 
 /// Does what game images do: fills in {{VARIABLES}}, shows the command and replaces the shell with it, so signals arrive.
 const STARTUP: &str = r##"cd /home/container || exit 1
@@ -520,17 +576,13 @@ impl Server {
         if self.spec().player_query == "minecraft"
             && let Some(c) = JOINED.captures(&text)
         {
-            let (name, joined) = (c[1].to_owned(), &c[2] == "joined");
-            {
-                let mut p = self.players.lock().unwrap_or_else(|e| e.into_inner());
-                p.names.retain(|n| *n != name);
-                if joined {
-                    p.names.push(name.clone());
-                }
-                let n = p.names.len() as u32;
-                p.count = Some(n);
-                p.empty_since = (n == 0).then(now);
+            let name = c[1].to_owned();
+            let word = c.get(4).map(|m| m.as_str());
+            let joined = c.get(2).is_some() || word == Some("joined");
+            if !self.players.lock().unwrap_or_else(|e| e.into_inner()).moved(&name, joined, word.is_some()) {
+                return;
             }
+            crate::stats::report(app, self);
             app.link.queue(
                 app,
                 Body::ServerEvent(ServerEvent {
@@ -916,5 +968,41 @@ mod tests {
             Some(2456)
         );
         assert_eq!(super::busy_port("no such image: x:25565"), None);
+    }
+}
+
+#[cfg(test)]
+mod count {
+    use super::*;
+    fn line(p: &mut Players, l: &str) -> bool {
+        let c = JOINED.captures(l).expect("a join or leave");
+        let word = c.get(4).map(|m| m.as_str());
+        p.moved(&c[1], c.get(2).is_some() || word == Some("joined"), word.is_some())
+    }
+    #[test]
+    fn counts_players() {
+        let info =
+            |online, name: &str, n| crate::mc::Info { online, max: 20, names: vec![name.to_owned(); n] };
+        let mut p = Players::default();
+        assert!(line(
+            &mut p,
+            "[12:00:00 INFO]: Bob[/1.2.3.4:5] logged in with entity id 7 at ([world]1.0, 2.0, 3.0)"
+        ));
+        assert!(!line(&mut p, "[12:00:00 INFO]: Bob joined the game"));
+        assert_eq!((p.count, p.empty_since), (Some(1), None));
+        // An answer from before the join changes nothing.
+        assert!(!p.answered(info(0, "", 0)));
+        assert_eq!(p.count, Some(1));
+        assert!(line(&mut p, "[12:00:00] [Server thread/INFO]: Bob lost connection: Disconnected"));
+        assert!(!line(&mut p, "[12:00:00] [Server thread/INFO]: Bob left the game"));
+        assert_eq!(p.count, Some(0));
+        assert!(p.empty_since.is_some());
+        p.changed = None;
+        assert!(p.answered(info(2, "Anonymous Player", 2)));
+        assert_eq!((p.count, p.empty_since), (Some(2), None));
+        assert!(line(&mut p, "[12:00:00 INFO]: Amy left the game"));
+        assert_eq!(p.count, Some(1));
+        assert!(JOINED.captures("[12:00:00 INFO]: <Bob> Amy joined the game").is_none());
+        assert!(JOINED.captures("[12:00:00 INFO]: /1.2.3.4:5 lost connection: Timed out").is_none());
     }
 }

@@ -3,7 +3,7 @@
   "kind": "plugin",
   "id": "dev.airlink.free-hosting",
   "name": "Free hosting",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "airlink": ">=0.1.0",
   "description": "Free game servers with fixed resources for every account. With a start page, a queue, servers that stop when nobody plays, and a search for miners and foreign programs.",
   "author": "Airlink",
