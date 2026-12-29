@@ -71,28 +71,28 @@ sudo airlink address panel.example.com
 
 ## Options
 
-| Option                                     | Meaning                                                                             |
-| :----------------------------------------- | :---------------------------------------------------------------------------------- |
-| `--all`                                    | Panel and daemon on this machine                                                    |
-| `--yes`                                    | Ask nothing                                                                         |
-| `--panel-only`                             | Only the panel, without servers on this machine                                     |
-| `--daemon-only --panel URL --token TOKEN`  | Only the daemon. The panel shows the full command under **Nodes**                   |
-| `--domain NAME`                            | Domain with an automatic certificate                                                |
-| `--email ADDRESS`                          | For the first account and the certificate authority                                 |
-| `--acme-ca URL`                            | Another certificate authority that speaks ACME                                      |
-| `--address IP`                             | The address to use without a domain, if the automatic choice is wrong               |
-| `--self-signed`                            | Never ask a certificate authority                                                   |
-| `--tls-cert FILE --tls-key FILE`           | Your own certificate                                                                |
-| `--behind-proxy`                           | Plain HTTP on 127.0.0.1 for your own proxy. Needs `--domain`                        |
-| `--port`, `--http-port`, `--internal-port` | Other ports. Defaults: 443, 80 and 8080                                             |
-| `--database-url URL`                       | Use an existing PostgreSQL database (15 or newer)                                   |
-| `--direct NAME`                            | Domain of this node, so browsers connect to it directly. With `--daemon-only`       |
-| `--sftp-port N`                            | Port for SFTP, default 2022                                                         |
-| `--data DIR`                               | Folder for servers, default `/var/lib/airlink`                                      |
-| `--channel beta`                           | Get new versions earlier                                                            |
-| `--channel source`                         | [Follow the newest code](/trashlink/updates/#channels) without waiting for releases |
-| `--version X`                              | Install exactly this version                                                        |
-| `--skip-checks`                            | Continue on a system that is not supported                                          |
+| Option                                     | Meaning                                                                                          |
+| :----------------------------------------- | :----------------------------------------------------------------------------------------------- |
+| `--all`                                    | Panel and daemon on this machine                                                                 |
+| `--yes`                                    | Ask nothing                                                                                      |
+| `--panel-only`                             | Only the panel, without servers on this machine                                                  |
+| `--daemon-only --panel URL --token TOKEN`  | Only the daemon. The panel shows the full command under **Nodes**                                |
+| `--domain NAME`                            | Domain with an automatic certificate                                                             |
+| `--email ADDRESS`                          | For the first account and the certificate authority                                              |
+| `--acme-ca URL`                            | Another certificate authority that speaks ACME                                                   |
+| `--address IP`                             | The address to use without a domain, if the automatic choice is wrong                            |
+| `--self-signed`                            | Never ask a certificate authority. Domains for [websites](/trashlink/websites/) then do not work |
+| `--tls-cert FILE --tls-key FILE`           | Your own certificate                                                                             |
+| `--behind-proxy`                           | Plain HTTP on 127.0.0.1 for your own proxy. Needs `--domain`                                     |
+| `--port`, `--http-port`, `--internal-port` | Other ports. Defaults: 443, 80 and 8080                                                          |
+| `--database-url URL`                       | Use an existing PostgreSQL database (15 or newer)                                                |
+| `--direct NAME`                            | Domain of this node, so browsers connect to it directly. With `--daemon-only`                    |
+| `--sftp-port N`                            | Port for SFTP, default 2022                                                                      |
+| `--data DIR`                               | Folder for servers, default `/var/lib/airlink`                                                   |
+| `--channel beta`                           | Get new versions earlier                                                                         |
+| `--channel source`                         | [Follow the newest code](/trashlink/updates/#channels) without waiting for releases              |
+| `--version X`                              | Install exactly this version                                                                     |
+| `--skip-checks`                            | Continue on a system that is not supported                                                       |
 
 If ports 80 and 443 are in use, the installer picks 8880 and 4443 and tells you.
 

@@ -72,7 +72,7 @@ Choose what the name is for, such as SSH. A name itself knows no ports. If you t
 
 ## Firewall
 
-It works on the node, so nothing inside a machine can turn it off. Owners set their own rules under **Network**, for both directions. Mail to port 25 is blocked at first, because hacked machines send spam through it. A machine can never send from an address that is not its own.
+It works on the node, so nothing inside a machine can turn it off. Owners set their own rules under **Network**, for both directions. Mail to port 25 is blocked at first, because hacked machines send spam through it. If the owner should not be able to allow it, edit the machine and untick **The owner may allow outgoing mail** under **Advanced limits**. A machine can never send from an address that is not its own.
 
 ## Overallocation
 
@@ -109,4 +109,4 @@ A backup has the state of the disks at one moment, as after a power failure. Dat
 
 ## Who can do what
 
-Only administrators with the right **Manage virtual machines, their networks and storage** create machines. Owners start and stop their machine, use its console and screen, change its firewall, open ports within their limit, make backups and install it again. They cannot change its size or addresses.
+Only administrators with the right **Manage virtual machines, their networks and storage** create machines. With the plugin [Free hosting](../free-hosting/#free-virtual-machines), people can also create their own with a fixed size. Owners start and stop their machine, use its console and screen, change its firewall, open ports within their limit, make backups and install it again. They cannot change its size or addresses.

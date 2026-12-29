@@ -165,6 +165,7 @@ Automations and admin
 - [x] 4.10 Example theme, example plugin, scaffolding CLI, hot reload
 - [x] 4.11 Visual egg editor: all fields, live validation, real test install, raw view
 - [x] 4.12 Signed webhooks with retries and delivery log
+- [~] 4.13 Plugin Free hosting: free servers, websites and virtual machines with a queue, renewal and checks against abuse. _Open: the pages for machines were tested with made up data, not with real KVM._
 
 ## Phase 5: Minecraft tools
 

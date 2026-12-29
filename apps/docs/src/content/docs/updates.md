@@ -45,7 +45,7 @@ sudo airlink update --channel source
 
 ## Built on your machine
 
-A release has no finished programs for the panel and the daemon. It names the exact code, signed with the release key, and your machine builds it.
+A release has no finished programs for the panel and the daemon. It names the exact code, signed with the release key, and your machine builds it. The web server Caddy is downloaded from its own project on GitHub and checked against a fixed checksum.
 
 - The first time also downloads the tools. The daemon takes several minutes, and longer on a small machine. The old version keeps running until the new one is ready.
 - It needs 6 GB of free disk space and about 2 GB of free memory. Tools and code are in `/opt/airlink/source`, and an account without rights builds there.

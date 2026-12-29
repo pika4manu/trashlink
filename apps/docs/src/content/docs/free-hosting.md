@@ -126,7 +126,7 @@ They can do it in the last 7 days, and get a notification 3 days before the end.
 
 On websites, Airlink looks for known miners and dangerous files. A website with a busy processor for 30 minutes gives you a notification. Other programs are not checked, because websites build and run different ones.
 
-Nobody can look into a virtual machine, so its programs and files are not checked. You only see how busy its processor is, and can suspend it on its page.
+Nobody can look into a virtual machine, so its programs and files are not checked. You only see how busy its processor is, and can suspend it from its menu under **Administration → Virtual machines**.
 
 A blocked server is stopped and suspended. **Free hosting → Abuse** shows the reason. There you can unblock it, or allow the program for this server.
 

@@ -26,7 +26,7 @@ With **People can create servers themselves**, everyone can create servers withi
 
 Deleted servers can be restored for a day, in this list or from the bell of their owner.
 
-[Websites](../websites/) and [virtual machines](../virtual-machines/) have their own lists under **Administration**, which work in the same way. Only administrators create them.
+[Websites](../websites/) and [virtual machines](../virtual-machines/) have their own lists under **Administration**, which work in the same way. Only administrators create them, unless you offer free ones with the plugin [Free hosting](../free-hosting/). A deleted virtual machine cannot be restored.
 
 ## Alerts
 

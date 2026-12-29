@@ -8,7 +8,7 @@ Websites are separate from servers and virtual machines. They have their own pla
 
 ## Create a website
 
-Only administrators create websites. The owner then manages files, domains and settings.
+Only administrators create websites. The owner then manages files, domains and settings. With the plugin [Free hosting](../free-hosting/#free-websites), people can also create their own with a fixed size.
 
 1. Open **Administration → Websites** and click **New website**.
 2. Choose what kind it is, or leave **Automatic**.

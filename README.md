@@ -13,6 +13,7 @@ Host servers, virtual machines and websites yourself: a panel for the browser an
 - **Websites:** static pages, React, PHP, WordPress, Node.js and Python under own domains with HTTPS
 - **Virtual machines (experimental):** KVM machines next to servers, with cloud-init, own addresses, WireGuard and clusters
 - **Minecraft tools:** players, plugins and mods, worlds, resource packs, versions, performance
+- **Free hosting** as a plugin: free servers, websites and virtual machines for every account
 - **Plugins, themes, a REST API, webhooks and MCP** for everything else
 - English and German, light and dark, on phones too
 
