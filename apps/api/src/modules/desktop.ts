@@ -201,33 +201,37 @@ export default function desktop(app: FastifyInstance) {
       return { id: r.id, code: r.code }
     },
   })
+  const params = z.object({ code: z.string().max(20) })
   route('GET /links/:code', {
+    params,
     summary: 'Which device asks for access',
     policy: { user: true, noApiKey: true },
     rate: 30,
     response: z.object({ code: z.string(), device: z.string(), ip: z.string(), here: z.boolean() }),
     handler: async ({ params, req }) => {
-      const r = waiting((params as { code: string }).code)
+      const r = waiting(params.code)
       return { code: r.code, device: r.device, ip: r.ip, here: r.ip === req.ip }
     },
   })
   route('POST /links/:code/approve', {
+    params,
     summary: 'Let the desktop app in',
     policy: { user: true, noApiKey: true, elevated: true },
     rate: 30,
     handler: async ({ actor, params }) => {
-      const r = waiting((params as { code: string }).code)
+      const r = waiting(params.code)
       r.userId = actor.userId
       // The app asks every two seconds, so it does not need long any more.
       r.until = Date.now() + 60_000
     },
   })
   route('POST /links/:code/deny', {
+    params,
     summary: 'Do not let the desktop app in',
     policy: { user: true, noApiKey: true },
     rate: 30,
     handler: async ({ params }) => {
-      requests.delete(waiting((params as { code: string }).code).id)
+      requests.delete(waiting(params.code).id)
     },
   })
   route('POST /links/claim', {

@@ -20391,7 +20391,8 @@
     "parameters": [
      {
       "schema": {
-       "type": "string"
+       "type": "string",
+       "maxLength": 20
       },
       "in": "path",
       "name": "code",
@@ -20487,7 +20488,8 @@
     "parameters": [
      {
       "schema": {
-       "type": "string"
+       "type": "string",
+       "maxLength": 20
       },
       "in": "path",
       "name": "code",
@@ -20555,7 +20557,8 @@
     "parameters": [
      {
       "schema": {
-       "type": "string"
+       "type": "string",
+       "maxLength": 20
       },
       "in": "path",
       "name": "code",

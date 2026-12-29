@@ -256,9 +256,11 @@ export function Login() {
   useEffect(() => {
     secondStep = ''
   }, [])
+  // Read once: after the first step away the address no longer has it.
+  const [target] = useState(next)
   const enter = async () => {
     await signedIn()
-    void go({ to: next(), replace: true })
+    void go({ to: target, replace: true })
   }
   const key = useAction(async () => {
     await signWithPasskey()
@@ -266,7 +268,7 @@ export function Login() {
   })
   useEffect(() => {
     if (cfg.setupRequired) void go({ to: '/setup', replace: true })
-    else if (me.data) void go({ to: next(), replace: true })
+    else if (me.data) void go({ to: target, replace: true })
   }, [me.data, cfg.setupRequired])
   if (mailed)
     return (

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { type BrowserContext, expect, type Page, test } from '@playwright/test'
 import { TOTP } from 'otpauth'
 import { api, dialog, origin, unique, watch } from './lib.ts'
@@ -192,4 +193,33 @@ test('an administrator looks at an account and suspends it', async ({ page: admi
   await expect.poll(async () => (await p.request.get('/api/v1/account')).status()).toBe(401)
   await ctx.close()
   await api(admin)('DELETE', `/admin/users/${u.id}`)
+})
+
+test('signing in leads back to the address with everything behind it, and an app gets its key', async ({
+  browser,
+}) => {
+  const fresh = await browser.newContext({ storageState: { cookies: [], origins: [] }, baseURL: origin })
+  const p = await fresh.newPage()
+  const secret = 'secret of the app'
+  const challenge = createHash('sha256').update(secret).digest('hex')
+  const { id, code } = await api(p)('POST', '/desktop/links', { device: 'Laptop', challenge })
+  await p.goto(`/connect-app?code=${code}`)
+  await p.fill('input[autocomplete^=username]', 'admin')
+  await p.fill('input[type=password]', process.env.E2E_PASSWORD ?? 'correct-horse-battery')
+  await p.click('button[type=submit]')
+  await expect(p.getByText(code)).toBeVisible()
+  await expect(p.getByText('Laptop')).toBeVisible()
+  await p.getByRole('button', { name: 'Connect', exact: true }).click()
+  await expect(p.getByRole('heading', { name: 'Connected' }).or(p.getByRole('dialog'))).toBeVisible()
+  if (await dialog(p).isVisible()) {
+    await dialog(p)
+      .locator('input[type=password]')
+      .fill(process.env.E2E_PASSWORD ?? 'correct-horse-battery')
+    await p.keyboard.press('Enter')
+  }
+  await expect(p.getByRole('heading', { name: 'Connected' })).toBeVisible()
+  const claim = await api(p)('POST', '/desktop/links/claim', { id, secret })
+  expect(claim).toMatchObject({ state: 'ready', user: 'admin' })
+  await api(p)('DELETE', `/account/api-keys/${claim.keyId}`)
+  await fresh.close()
 })
