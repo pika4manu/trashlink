@@ -3730,5 +3730,15 @@
  "…": "…",
  "Create a Fabric server with performance mods and a hard, large world": "Erstelle einen Fabric-Server mit Performance-Mods und einer schweren, großen Welt",
  "Create a server with the newest Paper version, voice chat and a small lobby": "Erstelle einen Server mit der neuesten Paper-Version, Voice-Chat und einer kleinen Lobby",
- "Create a survival server for me and five friends with homes, claims and a shop": "Erstelle einen Survival-Server für mich und fünf Freunde mit Homes, geschützten Grundstücken und Shop"
+ "Create a survival server for me and five friends with homes, claims and a shop": "Erstelle einen Survival-Server für mich und fünf Freunde mit Homes, geschützten Grundstücken und Shop",
+ "Choose it yourself": "Selbst auswählen",
+ "Create a new server:": "Erstelle einen neuen Server:",
+ "Describe the server you want": "Beschreibe den Server, den du willst",
+ "Fabric with performance mods and a hard, large world": "Fabric mit Performance-Mods und einer schweren, großen Welt",
+ "For example: {idea}": "Zum Beispiel: {idea}",
+ "Set up this server:": "Richte diesen Server ein:",
+ "Survival for me and five friends with homes, claims and a shop": "Survival für mich und fünf Freunde mit Homes, Claims und einem Shop",
+ "The assistant chooses plugins or mods, installs them, writes the settings and tests the result.": "Der Assistent wählt Plugins oder Mods aus, installiert sie, schreibt die Einstellungen und testet das Ergebnis.",
+ "The assistant creates it with the right egg, version, plugins and settings. Or choose everything yourself below.": "Der Assistent erstellt ihn mit dem passenden Egg, der richtigen Version, Plugins und Einstellungen. Oder wähle unten alles selbst.",
+ "The newest Paper version with voice chat and a small lobby": "Die neueste Paper-Version mit Voice-Chat und einer kleinen Lobby"
 }

@@ -1,6 +1,7 @@
 import type { ImageSpec } from '@airlink/schemas'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
+import { SetupPrompt, serverIdeas, useAssistant } from '../app/ask.tsx'
 import { CardBackground } from '../app/edit-server.tsx'
 import {
   FeatureFields,
@@ -39,6 +40,7 @@ function Create({ admin }: { admin: boolean }) {
   const me = useMe()
   const can = useCan()
   const go = useNavigate()
+  const helper = useAssistant()?.available
   const images = useApi('/servers/images', {})
   const templates = useApi('/server-templates', {}).data ?? []
   const nodes = useApi('/admin/nodes', admin && can('admin.nodes.read') ? {} : null).data ?? []
@@ -109,6 +111,18 @@ function Create({ admin }: { admin: boolean }) {
   return (
     <>
       <PageHeader title={t('New server')} />
+      {helper && !!images.data?.length && (
+        <div className="mb-5">
+          <SetupPrompt
+            title={t('Describe the server you want')}
+            hint={t(
+              'The assistant creates it with the right egg, version, plugins and settings. Or choose everything yourself below.',
+            )}
+            prefix={t('Create a new server:')}
+            ideas={serverIdeas}
+          />
+        </div>
+      )}
       <Load
         q={images}
         empty={
