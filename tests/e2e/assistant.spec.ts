@@ -158,6 +158,12 @@ test('works on the open page, which stays open', async ({ page: p }) => {
   // The chat is there again after a reload
   await p.reload()
   await expect(chat.getByText('I did not touch it.')).toBeVisible()
+  // Setting up a server starts in the chat too
+  await p.goto('/servers/new')
+  await chat.getByRole('button', { name: 'New chat' }).click()
+  await expect(chat.getByRole('button', { name: /^Create a survival server/ })).toBeVisible()
+  await expect(p.locator('main').getByRole('textbox', { name: /Describe/ })).toHaveCount(0)
+  await shot(p, 'create')
   await call('DELETE', `/servers/${s.id}`)
   w.check()
 })

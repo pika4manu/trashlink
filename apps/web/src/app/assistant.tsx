@@ -1,3 +1,4 @@
+import { useRouterState } from '@tanstack/react-router'
 import {
   ArrowUp,
   Ban,
@@ -426,33 +427,46 @@ function Conversation({ c, writing }: { c: Chat; writing: string }) {
 /** Ideas that fit the open page. */
 function Ideas() {
   const can = useCan()
+  const path = useRouterState({ select: (s) => s.location.pathname })
   const s = currentServer.use()
-  const here = s && new RegExp(`^/(servers|vms)/${s.id}`).test(place.pathname) ? s : null
-  const list = here?.vm
+  const here = s && new RegExp(`^/(servers|vms)/${s.id}`).test(path) ? s : null
+  const list = /^\/(admin\/)?servers\/new/.test(path)
     ? [
-        msg('Is this machine doing well?'),
-        msg('Create a backup of this machine'),
-        msg('Explain how I connect to it'),
+        msg('Create a survival server for me and five friends with homes, claims and a shop'),
+        msg('Create a server with the newest Paper version, voice chat and a small lobby'),
+        msg('Create a Fabric server with performance mods and a hard, large world'),
       ]
-    : here
+    : here?.minecraft && path.endsWith('/content')
       ? [
-          msg('Is everything all right with this server?'),
-          msg('Find errors in the console and fix them'),
-          ...(here.minecraft
-            ? [msg('Which plugins or mods are outdated?'), msg('Make the server faster')]
-            : [msg('Create a backup every night')]),
+          msg('Let Bedrock players join and add voice chat'),
+          msg('Ranks for admins, builders and players with colored prefixes'),
+          msg('Which plugins or mods are outdated?'),
         ]
-      : can('admin.servers.read')
+      : here?.vm
         ? [
-            msg('Which servers and nodes need attention?'),
-            msg('List all servers that have not been used for a month'),
-            msg('Set up a Minecraft server for me and my friends'),
+            msg('Is this machine doing well?'),
+            msg('Create a backup of this machine'),
+            msg('Explain how I connect to it'),
           ]
-        : [
-            msg('What can you do for me?'),
-            msg('How are my servers doing?'),
-            msg('Set up a Minecraft server for me and my friends'),
-          ]
+        : here
+          ? [
+              msg('Is everything all right with this server?'),
+              msg('Find errors in the console and fix them'),
+              ...(here.minecraft
+                ? [msg('Which plugins or mods are outdated?'), msg('Make the server faster')]
+                : [msg('Create a backup every night')]),
+            ]
+          : can('admin.servers.read')
+            ? [
+                msg('Which servers and nodes need attention?'),
+                msg('List all servers that have not been used for a month'),
+                msg('Set up a Minecraft server for me and my friends'),
+              ]
+            : [
+                msg('What can you do for me?'),
+                msg('How are my servers doing?'),
+                msg('Set up a Minecraft server for me and my friends'),
+              ]
   return (
     <div className="grid min-h-0 flex-1 content-end gap-2 overflow-y-auto px-4 py-4">
       <p className="text-lg font-semibold">{t('What should be done?')}</p>

@@ -17,6 +17,8 @@ Airlink looks at the files of a server and recognizes Vanilla, Paper, Purpur, Fo
 
 ## Ready-made servers
 
+Where the [assistant](../assistant/) is on, describe in the chat what you want, and it uses these setups for you. The page **Setups** is only shown without it.
+
 **Plugins → Setups** turns a server into a complete one: Survival, With friends, Community, Creative, Hardcore, Lobby and others. You choose the name, the world and the plugins. Airlink then
 
 1. makes a new world, or keeps the one you have. The old world stays under **Worlds**,

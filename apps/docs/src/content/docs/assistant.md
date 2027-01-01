@@ -30,7 +30,7 @@ Some things you can ask for:
 
 Every step is listed in the chat. Select one to see exactly what was sent and what came back. Links in the answers lead to pages of the panel.
 
-**New server** and the setups of a Minecraft server start with a field for a description. The ready-made setups are still there under **Choose it yourself**, and without an assistant they are shown right away.
+To set up a server, describe it in the chat. On **New server** and on the plugins page of a Minecraft server, a new chat suggests descriptions to start from. For people who have the assistant, it replaces the page **Setups** of a Minecraft server. Everybody else still sees that page.
 
 ## What it does alone
 

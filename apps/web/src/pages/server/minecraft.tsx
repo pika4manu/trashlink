@@ -1,5 +1,6 @@
 import { ExternalLink, Leaf, Package, Pin, Search, Trash2 } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
+import { useAssistant } from '../../app/ask.tsx'
 import { showJob } from '../../app/jobs.tsx'
 import { Markdown } from '../../app/markdown.tsx'
 import { api, refresh, useApi } from '../../lib/api.ts'
@@ -130,6 +131,8 @@ function ContentPage({ info }: { info: any }) {
   const [chosen, setChosen] = useState<string[]>([])
   const [plan, setPlan] = useState<{ kind: Kind; items: any[] } | null>(null)
   const manage = s.can('server.content.manage')
+  // The assistant does this in the chat.
+  const helper = !!useAssistant()?.available && s.can('server.assistant.use')
   const d = q.data
   const kind = (d?.kind ?? 'plugin') as Kind
   const list = (d?.items ?? []) as unknown as Installed[]
@@ -219,7 +222,7 @@ function ContentPage({ info }: { info: any }) {
               ? [
                   { value: 'search' as const, label: t('Find new') },
                   ...(info.kind === 'mods' ? [{ value: 'packs' as const, label: t('Modpacks') }] : []),
-                  { value: 'setups' as const, label: t('Setups') },
+                  ...(helper ? [] : [{ value: 'setups' as const, label: t('Setups') }]),
                 ]
               : []),
           ]}
@@ -414,7 +417,7 @@ function ContentPage({ info }: { info: any }) {
           }}
         />
       )}
-      {tab === 'setups' && <Setups />}
+      {tab === 'setups' && !helper && <Setups />}
       {plan && <Plan {...plan} onClose={() => setPlan(null)} />}
     </>
   )
