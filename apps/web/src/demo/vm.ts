@@ -124,7 +124,7 @@ const vm = (
     nodeAddress: '203.0.113.2',
     dns: { host, domainId: domain.id, uses: [{ protocol: 'tcp', port: 22 }], locked: nat, error: null },
     firewall: { denyIn: false, denyOut: false, blockMail: true, rules: [] },
-    limits: { backups: 3, forwards: 5, images: null, mail: true },
+    limits: { backups: 3, forwards: 5, images: null, mail: true, assistant: true },
     backup: { every: 'day', keep: 7, poolId: null },
     createdAt: ago(60 * 24 * 20),
     ...more,

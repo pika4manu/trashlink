@@ -140,6 +140,10 @@ const whole: Record<string, string> = {
   'account.recovery_codes': msg('Recovery codes replaced'),
   'account.export': msg('Account data downloaded'),
   'account.desktop.open': msg('Opened in a program on the PC'),
+  'assistant.allow': msg('Actions of the assistant allowed'),
+  'assistant.model.create': msg('AI model added'),
+  'assistant.model.update': msg('AI model changed'),
+  'assistant.model.delete': msg('AI model removed'),
   'account.mcp.approve': msg('AI action approved'),
   'account.mcp.deny': msg('AI action denied'),
   'cli.admin.disable_2fa': msg('Two-step login turned off on the command line'),
@@ -434,6 +438,7 @@ export function ActivityList({
                 <Changes value={e.changes} />
                 <span className="text-sm text-dim md:col-start-3 md:text-end">
                   {!own && <span className="text-ink">{e.actorName ?? t('System')} </span>}
+                  {e.via === 'assistant' && <span>{t('with the assistant')} </span>}
                   {e.impersonatorId && <span>({t('by an administrator')}) </span>}
                   <time className="block" dateTime={String(e.at)}>
                     {dateTime(e.at)}

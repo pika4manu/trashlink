@@ -233,6 +233,13 @@ Each tool can be switched per installation, egg and server, and uses the phase 4
 - [x] 9.3 Own section on the dashboard and in the administration, Git, backups, moving and Radar as for servers
 - [~] 9.4 Next.js, Express, Vite, WordPress, Flask, Django and FastAPI were tried. _Open: certificates from Let's Encrypt for websites on a real server, projects with yarn._
 
+## Phase 10: Assistant
+
+- [x] 10.1 Models of any OpenAI compatible service, rules for servers, nodes, eggs and roles, limits
+- [x] 10.2 Chat on every page with tools for the whole API and for plugins, approvals and a second check
+- [x] 10.3 Setup of a server from a description
+- [x] 10.4 Repair after a crash
+
 ## Known problems and next steps
 
 - **Direct access to a node needs a reverse proxy with a certificate.** The daemon cannot request one. Without it everything runs through the panel.

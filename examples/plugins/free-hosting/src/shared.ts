@@ -86,6 +86,7 @@ export const features = {
   git: 'server.git.read',
   settings: 'server.settings.update',
   reinstall: 'server.settings.reinstall',
+  assistant: 'server.assistant.use',
 } as const
 export const tools = [
   'content',
@@ -150,7 +151,8 @@ export const defaults: Config = {
   backups: 1,
   databases: 0,
   allocations: 1,
-  off: [],
+  // Every message costs the administrator money.
+  off: ['assistant'],
   block: true,
   programs: '',
 }
@@ -278,6 +280,7 @@ export const siteFeatures = {
   people: 'server.users.read',
   activity: 'server.activity.read',
   settings: 'server.settings.update',
+  assistant: 'server.assistant.use',
 } as const
 export const siteDefaults: SiteConfig = {
   open: false,
@@ -294,8 +297,8 @@ export const siteDefaults: SiteConfig = {
   nodes: null,
   share: 20,
   days: 30,
-  // The console of a website is a shell.
-  off: ['command'],
+  // The console of a website is a shell. Every message to the assistant costs money.
+  off: ['command', 'assistant'],
 }
 export const siteRanges = {
   memory: [64, 1_048_576],
@@ -365,6 +368,7 @@ export interface VmConfig {
   days: number
   denyIn: boolean
   mail: boolean
+  assistant: boolean
   autoName: boolean
   /** Minutes with a full processor until administrators hear of it. 0: never. */
   busyMinutes: number
@@ -387,6 +391,7 @@ export const vmDefaults: VmConfig = {
   days: 30,
   denyIn: false,
   mail: false,
+  assistant: false,
   autoName: true,
   busyMinutes: 60,
 }

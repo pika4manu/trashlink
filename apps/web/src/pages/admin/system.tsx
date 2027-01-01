@@ -38,9 +38,10 @@ import {
   toast,
   useAction,
 } from '../../ui/core.tsx'
+import { AssistantSettings } from './assistant.tsx'
 import { QuotaFields } from './people.tsx'
 
-type Settings = Result<'/admin/settings'>
+export type Settings = Result<'/admin/settings'>
 type G = Record<string, any>
 const zones = () => ['UTC', ...Intl.supportedValuesOf('timeZone').filter((z) => z !== 'UTC')]
 const sections = (): [string, string][] => [
@@ -52,6 +53,7 @@ const sections = (): [string, string][] => [
   ['mail', t('Email')],
   ['notifications', t('Notifications')],
   ['minecraft', 'Minecraft'],
+  ['assistant', t('Assistant')],
   ['scanner', t('Scanner')],
   ['status', t('Status page')],
 ]
@@ -75,7 +77,7 @@ export function SettingsPage() {
   )
 }
 /** One group of settings with its own Save button. */
-function Group({
+export function Group({
   s,
   name,
   title,
@@ -151,6 +153,8 @@ function Section({ name, s }: { name: string; s: Settings }) {
     done: t('Test sent to your address.'),
   })
   switch (name) {
+    case 'assistant':
+      return <AssistantSettings s={s} />
     case 'look':
       return (
         <div className="grid gap-5">

@@ -4,6 +4,11 @@ This project follows [semantic versioning](https://semver.org). The newest relea
 
 ## [Unreleased]
 
+- **Assistant:** a chat next to every page that reads, explains and does things with your rights: servers, files, console, plugins, websites, virtual machines, administration and add-ons. What you ask for runs at once, other changes wait for a click. Works with every OpenAI compatible service, also with a model on your own computer
+- **Setup from a description:** write what kind of server you want. The assistant chooses egg, version, plugins and settings and tests the result. It takes the place of the ready-made setups, which stay one click away
+- **Repair after a crash:** the assistant finds the cause and suggests a repair or does it, as you choose for each server
+- **Assistant for some:** other models or none for servers, nodes, eggs and roles, limits for each day, and a switch for each server, website and machine, also in templates and through the API. Free hosting 2.1 leaves it off for free ones
+- **Fixed:** the notification about a crash led to a page that does not exist
 - **Free websites and virtual machines:** the plugin Free hosting 2.0 offers them next to free servers. You choose for each the number, size, nodes, allowed kinds or systems and features. Machines have a queue, and both stop if nobody renews them
 - **Limits for owners:** which kinds of websites they can publish, which systems they can install on a machine, and whether they may allow outgoing mail
 - **New for plugins:** a guard for starts of virtual machines, their events, and a place above every page of a machine

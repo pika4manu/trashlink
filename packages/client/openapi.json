@@ -4726,6 +4726,12 @@
                "null"
               ]
              },
+             "via": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
              "action": {
               "type": "string"
              },
@@ -4762,6 +4768,7 @@
              "actorId",
              "actorName",
              "impersonatorId",
+             "via",
              "action",
              "targetType",
              "targetId",
@@ -5376,6 +5383,12 @@
                "null"
               ]
              },
+             "via": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
              "action": {
               "type": "string"
              },
@@ -5412,6 +5425,7 @@
              "actorId",
              "actorName",
              "impersonatorId",
+             "via",
              "action",
              "targetType",
              "targetId",
@@ -12250,7 +12264,8 @@
               "server.players.read",
               "server.players.manage",
               "server.content.read",
-              "server.content.manage"
+              "server.content.manage",
+              "server.assistant.use"
              ]
             }
            },
@@ -12561,7 +12576,8 @@
               "server.players.read",
               "server.players.manage",
               "server.content.read",
-              "server.content.manage"
+              "server.content.manage",
+              "server.assistant.use"
              ]
             }
            },
@@ -13286,7 +13302,8 @@
                "server.players.read",
                "server.players.manage",
                "server.content.read",
-               "server.content.manage"
+               "server.content.manage",
+               "server.assistant.use"
               ]
              }
             },
@@ -13354,6 +13371,21 @@
             "cleanExitIsCrash"
            ],
            "additionalProperties": false
+          },
+          "crashRepair": {
+           "anyOf": [
+            {
+             "type": "string",
+             "enum": [
+              "off",
+              "suggest",
+              "fix"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
           },
           "features": {
            "type": "object",
@@ -13437,6 +13469,7 @@
           "permissions",
           "featureLimits",
           "crashPolicy",
+          "crashRepair",
           "features",
           "dockerImage",
           "imageVersion",
@@ -13537,6 +13570,21 @@
             "type": "boolean"
            }
           }
+         },
+         "crashRepair": {
+          "anyOf": [
+           {
+            "type": "string",
+            "enum": [
+             "off",
+             "suggest",
+             "fix"
+            ]
+           },
+           {
+            "type": "null"
+           }
+          ]
          },
          "sleep": {
           "type": "object",
@@ -13830,7 +13878,8 @@
               "server.players.read",
               "server.players.manage",
               "server.content.read",
-              "server.content.manage"
+              "server.content.manage",
+              "server.assistant.use"
              ]
             }
            },
@@ -16209,6 +16258,12 @@
                "null"
               ]
              },
+             "via": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
              "action": {
               "type": "string"
              },
@@ -16245,6 +16300,7 @@
              "actorId",
              "actorName",
              "impersonatorId",
+             "via",
              "action",
              "targetType",
              "targetId",
@@ -27054,6 +27110,84 @@
     }
    }
   },
+  "/api/v1/admin/settings/assistant": {
+   "patch": {
+    "operationId": "patchAdminSettingsAssistant",
+    "summary": "Change assistant settings",
+    "tags": [
+     "Settings"
+    ],
+    "description": "Requires `admin.settings.manage`.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "propertyNames": {
+         "type": "string"
+        },
+        "additionalProperties": {}
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/admin/settings/secrets/{name}": {
    "put": {
     "operationId": "putAdminSettingsSecretsName",
@@ -30637,6 +30771,8 @@
             "alert.resolved",
             "scan.finding",
             "mcp.approval",
+            "assistant.repair",
+            "assistant.approval",
             "panel.update",
             "panel.backup.failed",
             "security",
@@ -30895,6 +31031,8 @@
             "alert.resolved",
             "scan.finding",
             "mcp.approval",
+            "assistant.repair",
+            "assistant.approval",
             "panel.update",
             "panel.backup.failed",
             "security",
@@ -31255,6 +31393,8 @@
             "alert.resolved",
             "scan.finding",
             "mcp.approval",
+            "assistant.repair",
+            "assistant.approval",
             "panel.update",
             "panel.backup.failed",
             "security",
@@ -31514,6 +31654,8 @@
             "alert.resolved",
             "scan.finding",
             "mcp.approval",
+            "assistant.repair",
+            "assistant.approval",
             "panel.update",
             "panel.backup.failed",
             "security",
@@ -35743,7 +35885,8 @@
                   "server.players.read",
                   "server.players.manage",
                   "server.content.read",
-                  "server.content.manage"
+                  "server.content.manage",
+                  "server.assistant.use"
                  ]
                 }
                },
@@ -36069,7 +36212,8 @@
                 "server.players.read",
                 "server.players.manage",
                 "server.content.read",
-                "server.content.manage"
+                "server.content.manage",
+                "server.assistant.use"
                ]
               }
              },
@@ -36402,7 +36546,8 @@
                 "server.players.read",
                 "server.players.manage",
                 "server.content.read",
-                "server.content.manage"
+                "server.content.manage",
+                "server.assistant.use"
                ]
               }
              },
@@ -42117,7 +42262,8 @@
               "server.players.read",
               "server.players.manage",
               "server.content.read",
-              "server.content.manage"
+              "server.content.manage",
+              "server.assistant.use"
              ]
             }
            },
@@ -51196,6 +51342,1910 @@
     }
    }
   },
+  "/api/v1/assistant": {
+   "get": {
+    "operationId": "getAssistant",
+    "summary": "Whether the assistant is there for you, and what is left for today",
+    "tags": [
+     "Assistant"
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "available": {
+           "type": "boolean"
+          },
+          "auto": {
+           "type": "boolean"
+          },
+          "messages": {
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "used": {
+               "type": "number"
+              },
+              "limit": {
+               "type": "number"
+              }
+             },
+             "required": [
+              "used",
+              "limit"
+             ],
+             "additionalProperties": false
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "waiting": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "available",
+          "auto",
+          "messages",
+          "waiting"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/assistant/chats": {
+   "get": {
+    "operationId": "getAssistantChats",
+    "summary": "Your conversations with the assistant",
+    "tags": [
+     "Assistant"
+    ],
+    "parameters": [
+     {
+      "schema": {
+       "type": "string"
+      },
+      "in": "query",
+      "name": "cursor",
+      "required": false
+     },
+     {
+      "schema": {
+       "default": 50,
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100
+      },
+      "in": "query",
+      "name": "limit",
+      "required": false
+     },
+     {
+      "schema": {
+       "type": "string",
+       "maxLength": 100
+      },
+      "in": "query",
+      "name": "search",
+      "required": false
+     },
+     {
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "in": "query",
+      "name": "serverId",
+      "required": false
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "title": {
+              "type": "string"
+             },
+             "kind": {
+              "type": "string",
+              "enum": [
+               "chat",
+               "repair"
+              ]
+             },
+             "mode": {
+              "type": "string",
+              "enum": [
+               "auto",
+               "ask"
+              ]
+             },
+             "status": {
+              "type": "string",
+              "enum": [
+               "idle",
+               "running",
+               "waiting"
+              ]
+             },
+             "serverId": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "error": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "errorParams": {
+              "type": "object",
+              "propertyNames": {
+               "type": "string"
+              },
+              "additionalProperties": {}
+             },
+             "updatedAt": {
+              "type": "string",
+              "format": "date-time"
+             }
+            },
+            "required": [
+             "id",
+             "title",
+             "kind",
+             "mode",
+             "status",
+             "serverId",
+             "error",
+             "errorParams",
+             "updatedAt"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "nextCursor": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "items",
+          "nextCursor"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postAssistantChats",
+    "summary": "Start a conversation with the assistant",
+    "tags": [
+     "Assistant"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+         },
+         "page": {
+          "default": "",
+          "type": "string",
+          "maxLength": 2000
+         },
+         "serverId": {
+          "default": null,
+          "anyOf": [
+           {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "mode": {
+          "type": "string",
+          "enum": [
+           "auto",
+           "ask"
+          ]
+         }
+        },
+        "required": [
+         "text"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "id"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/assistant/chats/{chatId}": {
+   "get": {
+    "operationId": "getAssistantChatsChatId",
+    "summary": "One conversation with everything the assistant did",
+    "tags": [
+     "Assistant"
+    ],
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "in": "path",
+      "name": "chatId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "kind": {
+           "type": "string",
+           "enum": [
+            "chat",
+            "repair"
+           ]
+          },
+          "mode": {
+           "type": "string",
+           "enum": [
+            "auto",
+            "ask"
+           ]
+          },
+          "status": {
+           "type": "string",
+           "enum": [
+            "idle",
+            "running",
+            "waiting"
+           ]
+          },
+          "serverId": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "error": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "errorParams": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          },
+          "updatedAt": {
+           "type": "string",
+           "format": "date-time"
+          },
+          "messages": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "role": {
+              "type": "string",
+              "enum": [
+               "user",
+               "assistant"
+              ]
+             },
+             "content": {
+              "type": "string"
+             },
+             "page": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "crash": {
+              "type": "boolean"
+             },
+             "stopped": {
+              "type": "boolean"
+             },
+             "createdAt": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "actions": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string"
+                },
+                "tool": {
+                 "type": "string"
+                },
+                "input": {},
+                "changes": {
+                 "type": "boolean"
+                },
+                "sensitive": {
+                 "type": "boolean"
+                },
+                "status": {
+                 "type": "string",
+                 "enum": [
+                  "queued",
+                  "waiting",
+                  "approved",
+                  "running",
+                  "done",
+                  "failed",
+                  "denied",
+                  "skipped"
+                 ]
+                },
+                "reason": {
+                 "type": [
+                  "string",
+                  "null"
+                 ]
+                },
+                "result": {
+                 "type": [
+                  "string",
+                  "null"
+                 ]
+                }
+               },
+               "required": [
+                "id",
+                "tool",
+                "input",
+                "changes",
+                "sensitive",
+                "status",
+                "reason",
+                "result"
+               ],
+               "additionalProperties": false
+              }
+             }
+            },
+            "required": [
+             "id",
+             "role",
+             "content",
+             "page",
+             "crash",
+             "stopped",
+             "createdAt",
+             "actions"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "partial": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "id",
+          "title",
+          "kind",
+          "mode",
+          "status",
+          "serverId",
+          "error",
+          "errorParams",
+          "updatedAt",
+          "messages",
+          "partial"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "operationId": "patchAssistantChatsChatId",
+    "summary": "Rename a conversation or change what the assistant may do alone",
+    "tags": [
+     "Assistant"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+         },
+         "mode": {
+          "type": "string",
+          "enum": [
+           "auto",
+           "ask"
+          ]
+         }
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "in": "path",
+      "name": "chatId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteAssistantChatsChatId",
+    "summary": "Delete a conversation",
+    "tags": [
+     "Assistant"
+    ],
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "in": "path",
+      "name": "chatId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/assistant/chats/{chatId}/messages": {
+   "post": {
+    "operationId": "postAssistantChatsChatIdMessages",
+    "summary": "Write to the assistant. Open questions are answered with no.",
+    "tags": [
+     "Assistant"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000
+         },
+         "page": {
+          "default": "",
+          "type": "string",
+          "maxLength": 2000
+         },
+         "serverId": {
+          "default": null,
+          "anyOf": [
+           {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "mode": {
+          "type": "string",
+          "enum": [
+           "auto",
+           "ask"
+          ]
+         }
+        },
+        "required": [
+         "text"
+        ]
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "in": "path",
+      "name": "chatId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "id"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/assistant/chats/{chatId}/stop": {
+   "post": {
+    "operationId": "postAssistantChatsChatIdStop",
+    "summary": "Stop the assistant",
+    "tags": [
+     "Assistant"
+    ],
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "in": "path",
+      "name": "chatId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/assistant/chats/{chatId}/continue": {
+   "post": {
+    "operationId": "postAssistantChatsChatIdContinue",
+    "summary": "Let the assistant go on after an error",
+    "tags": [
+     "Assistant"
+    ],
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "in": "path",
+      "name": "chatId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/assistant/chats/{chatId}/decide": {
+   "post": {
+    "operationId": "postAssistantChatsChatIdDecide",
+    "summary": "Allow or deny what the assistant wants to do",
+    "tags": [
+     "Assistant"
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "actions": {
+          "minItems": 1,
+          "maxItems": 40,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "format": "uuid",
+           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+         },
+         "allow": {
+          "type": "boolean"
+         },
+         "always": {
+          "default": false,
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "actions",
+         "allow"
+        ]
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "in": "path",
+      "name": "chatId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/admin/assistant/models": {
+   "get": {
+    "operationId": "getAdminAssistantModels",
+    "summary": "Models of the assistant",
+    "tags": [
+     "Assistant"
+    ],
+    "description": "Requires `admin.settings.read`.",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+           },
+           "url": {
+            "type": "string",
+            "maxLength": 500,
+            "format": "uri"
+           },
+           "model": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+           },
+           "context": {
+            "default": 128000,
+            "type": "integer",
+            "minimum": 8000,
+            "maximum": 10000000
+           },
+           "extra": {
+            "default": {},
+            "type": "object",
+            "propertyNames": {
+             "type": "string"
+            },
+            "additionalProperties": {}
+           },
+           "enabled": {
+            "default": true,
+            "type": "boolean"
+           },
+           "id": {
+            "type": "string"
+           },
+           "hasKey": {
+            "type": "boolean"
+           },
+           "lastError": {
+            "type": [
+             "string",
+             "null"
+            ]
+           }
+          },
+          "required": [
+           "name",
+           "url",
+           "model",
+           "context",
+           "extra",
+           "enabled",
+           "id",
+           "hasKey",
+           "lastError"
+          ],
+          "additionalProperties": false
+         }
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "operationId": "postAdminAssistantModels",
+    "summary": "Add a model",
+    "tags": [
+     "Assistant"
+    ],
+    "description": "Requires `admin.settings.manage`.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+         },
+         "url": {
+          "type": "string",
+          "maxLength": 500,
+          "format": "uri"
+         },
+         "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+         },
+         "key": {
+          "default": null,
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 2000
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "context": {
+          "default": 128000,
+          "type": "integer",
+          "minimum": 8000,
+          "maximum": 10000000
+         },
+         "extra": {
+          "default": {},
+          "type": "object",
+          "propertyNames": {
+           "type": "string"
+          },
+          "additionalProperties": {}
+         },
+         "enabled": {
+          "default": true,
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "name",
+         "url",
+         "model"
+        ]
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "id"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/admin/assistant/models/{modelId}": {
+   "patch": {
+    "operationId": "patchAdminAssistantModelsModelId",
+    "summary": "Change a model",
+    "tags": [
+     "Assistant"
+    ],
+    "description": "Requires `admin.settings.manage`.",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+         },
+         "url": {
+          "type": "string",
+          "maxLength": 500,
+          "format": "uri"
+         },
+         "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+         },
+         "key": {
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 2000
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "context": {
+          "type": "integer",
+          "minimum": 8000,
+          "maximum": 10000000
+         },
+         "extra": {
+          "type": "object",
+          "propertyNames": {
+           "type": "string"
+          },
+          "additionalProperties": {}
+         },
+         "enabled": {
+          "type": "boolean"
+         }
+        }
+       }
+      }
+     }
+    },
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "in": "path",
+      "name": "modelId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "operationId": "deleteAdminAssistantModelsModelId",
+    "summary": "Remove a model",
+    "tags": [
+     "Assistant"
+    ],
+    "description": "Requires `admin.settings.manage`.",
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "in": "path",
+      "name": "modelId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/admin/assistant/models/{modelId}/test": {
+   "post": {
+    "operationId": "postAdminAssistantModelsModelIdTest",
+    "summary": "Ask a model for a short answer and a tool call",
+    "tags": [
+     "Assistant"
+    ],
+    "description": "Requires `admin.settings.manage`.",
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "in": "path",
+      "name": "modelId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean"
+          },
+          "tools": {
+           "type": "boolean"
+          },
+          "ms": {
+           "type": "number"
+          },
+          "code": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "ok",
+          "tools",
+          "ms",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/admin/assistant/usage": {
+   "get": {
+    "operationId": "getAdminAssistantUsage",
+    "summary": "How much the assistant was used",
+    "tags": [
+     "Assistant"
+    ],
+    "description": "Requires `admin.settings.read`.",
+    "parameters": [
+     {
+      "schema": {
+       "default": 30,
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 365
+      },
+      "in": "query",
+      "name": "days",
+      "required": false
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "people": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "username": {
+              "type": "string"
+             },
+             "messages": {
+              "type": "number"
+             },
+             "tokens": {
+              "type": "number"
+             }
+            },
+            "required": [
+             "id",
+             "username",
+             "messages",
+             "tokens"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "models": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "name": {
+              "type": "string"
+             },
+             "requests": {
+              "type": "number"
+             },
+             "input": {
+              "type": "number"
+             },
+             "output": {
+              "type": "number"
+             }
+            },
+            "required": [
+             "name",
+             "requests",
+             "input",
+             "output"
+            ],
+            "additionalProperties": false
+           }
+          }
+         },
+         "required": [
+          "people",
+          "models"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/admin/migrations": {
    "get": {
     "operationId": "getAdminMigrations",
@@ -57557,6 +59607,10 @@
            "mail": {
             "default": true,
             "type": "boolean"
+           },
+           "assistant": {
+            "default": true,
+            "type": "boolean"
            }
           }
          },
@@ -58265,13 +60319,18 @@
             "mail": {
              "default": true,
              "type": "boolean"
+            },
+            "assistant": {
+             "default": true,
+             "type": "boolean"
             }
            },
            "required": [
             "backups",
             "forwards",
             "images",
-            "mail"
+            "mail",
+            "assistant"
            ],
            "additionalProperties": false
           },
@@ -58477,6 +60536,9 @@
             ]
            },
            "mail": {
+            "type": "boolean"
+           },
+           "assistant": {
             "type": "boolean"
            }
           }

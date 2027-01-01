@@ -277,6 +277,16 @@ The package is a `.tgz` with an `airlink.json`. `packages/schemas/src/extension.
 
 **Store.** A registry is a folder with an `index.json` on any web server, for example a Git repository. It lists plugins, themes and images with size, SHA-256 and compatible versions. If a registry has a public key, the panel only accepts an index with a valid Ed25519 signature. Checksums are always verified. The official registry ships inside the panel, so it works offline. Any package also installs from a file.
 
+### Assistant
+
+`apps/api/src/assistant` runs a loop: the history goes to the model, its tool calls become rows in `ai_actions`, and their results go back until it only answers. Each run is a job (`assistant.run`) that does not take a place in the queue, because it waits for other jobs. All state is in the database, so a question can wait for days and survives a restart.
+
+- **Tools** call the public API through `callApi` as the person, like MCP. Common work has own tools. Everything else goes through `find_actions`, which searches the OpenAPI document and the routes of plugins, and `call_api`.
+- **Policy:** an actor with `assistant` set passes `limitAssistant` after the policy of each route. It refuses personal routes and routes with `secret`. `requireServer` and `requireVm` ask the gate in `access.ts`, which knows `server.assistant.use` and the rules.
+- **Decisions:** reading runs. `sensitive` actions wait for a click. The rest goes to `judge`, a separate request with only the words of the person. An error there means a click.
+- **Text** reaches the browser in pieces over the topic `user:<id>`. Each one names its position. After a gap the page loads the conversation again.
+- **Models** differ in small things. `llm.ts` repeats a refused request without the part that was refused and remembers it.
+
 ## 14. Translation
 
 - Source text is English in ICU format, collected into `apps/web/locales/en.json`. CI fails when a text is missing there or in German.

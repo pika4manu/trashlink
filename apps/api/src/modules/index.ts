@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import account from './account.ts'
+import assistant from './assistant.ts'
 import audit from './audit.ts'
 import auth from './auth.ts'
 import automations from './automations.ts'
@@ -61,6 +62,7 @@ export const modules: ((app: FastifyInstance) => void | Promise<void>)[] = [
   extensions,
   minecraft,
   mcp,
+  assistant,
   migrate,
   system,
   nodeBackups,

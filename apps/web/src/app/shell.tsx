@@ -77,6 +77,7 @@ import {
   Tabs,
   useAction,
 } from '../ui/core.tsx'
+import { AssistantIcon, assistant, useAssistant } from './ask.tsx'
 import { Avatar } from './avatar.tsx'
 import { Elevate } from './elevate.tsx'
 import { TaskButton, TaskTray } from './jobs.tsx'
@@ -86,6 +87,7 @@ import { label, loadLook, previewTheme, savePrefs, signOut, useCan, useLook, use
 import { FirstFile } from './windows.tsx'
 
 const Palette_ = lazy(() => import('./palette.tsx'))
+const Assistant_ = lazy(() => import('./assistant.tsx'))
 export const paletteOpen = store(false)
 export const shortcutsOpen = store(false)
 export interface Entry {
@@ -877,7 +879,7 @@ const themedNav = (g: Group[], path: string) =>
       ...(e.badge ? { badge: e.badge } : {}),
     })),
   }))
-function useShortcuts() {
+function useShortcuts(ai: boolean) {
   const go = useNavigate()
   useEffect(() => {
     let g = 0
@@ -885,6 +887,10 @@ function useShortcuts() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         return paletteOpen.set(!paletteOpen.get())
+      }
+      if (ai && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'j') {
+        e.preventDefault()
+        return assistant.set({ open: !assistant.get().open })
       }
       const el = e.target as HTMLElement
       if (
@@ -920,9 +926,9 @@ function useShortcuts() {
     }
     addEventListener('keydown', on)
     return () => removeEventListener('keydown', on)
-  }, [go])
+  }, [go, ai])
 }
-function Shortcuts() {
+function Shortcuts({ ai }: { ai: boolean }) {
   const open = shortcutsOpen.use()
   const k = (...keys: string[]) => (
     <span className="flex gap-1">
@@ -940,6 +946,7 @@ function Shortcuts() {
         {(
           [
             [t('Search servers, pages and actions'), k(mod, 'K')],
+            ...(ai ? [[t('Open or close the assistant'), k(mod, 'J')] as [string, ReactNode]] : []),
             [t('Search this page'), k('/')],
             [t('Go to servers'), k('g', 's')],
             [t('Go to administration'), k('g', 'a')],
@@ -966,7 +973,22 @@ function Shortcuts() {
 export function Shell() {
   useLocale()
   useMode()
-  useShortcuts()
+  const ai = useAssistant()
+  const helper = !!ai?.available
+  useShortcuts(helper)
+  const chat = assistant.use()
+  const navigate = useNavigate()
+  // A message can link to a conversation.
+  const link = useRouterState({ select: (s) => (s.location.search as { assistant?: string }).assistant })
+  useEffect(() => {
+    if (!link) return
+    assistant.set({ open: true, chat: String(link) })
+    void navigate({ to: place.pathname, replace: true })
+  }, [link, navigate])
+  const docked = helper && chat.open
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-assistant', docked)
+  }, [docked])
   const nav = useNav()
   const look = useLook()
   const palette = paletteOpen.use()
@@ -986,8 +1008,22 @@ export function Shell() {
       {nav.back.label}
     </Link>
   )
+  const helperButton = helper && (
+    <IconButton
+      label={ai.waiting ? t('Assistant, waits for you') : t('Assistant')}
+      aria-expanded={chat.open}
+      onClick={() => assistant.set({ open: !chat.open })}
+      icon={
+        <span className="relative">
+          <AssistantIcon className="size-4" />
+          {ai.waiting > 0 && <i className="absolute -end-1 -top-1 size-2 rounded-full bg-warn" />}
+        </span>
+      }
+    />
+  )
   const tools = (
     <div className="flex items-center gap-1">
+      {helperButton}
       <Bell_ />
       <TaskButton />
       <IconButton
@@ -1062,12 +1098,13 @@ export function Shell() {
         {nav.title && <span className="text-dim">{nav.title} / </span>}
         {here?.label ?? look.name}
       </p>
+      {helperButton}
       <Bell_ />
       <TaskButton />
       <button
         type="button"
         onClick={() => paletteOpen.set(true)}
-        className="flex h-9 w-64 items-center gap-2 rounded-md border border-edge bg-field px-3 text-dim hover:border-ctl"
+        className="flex h-9 w-64 min-w-0 items-center gap-2 rounded-md border border-edge bg-field px-3 text-dim hover:border-ctl"
       >
         <Search className="size-4" />
         <span className="flex-1 truncate text-start">{t('Search')}</span>
@@ -1095,7 +1132,12 @@ export function Shell() {
           <main id="main">{page}</main>
         </TShell>
       ) : (
-        <div className={clsx(!topNav && 'md:grid md:grid-cols-[var(--sidebar)_minmax(0,1fr)]')}>
+        <div
+          className={clsx(
+            !topNav && 'md:grid md:grid-cols-[var(--sidebar)_minmax(0,1fr)]',
+            docked && 'xl:pe-(--assistant)',
+          )}
+        >
           {!topNav && side}
           <div className="min-w-0">
             {top}
@@ -1125,7 +1167,7 @@ export function Shell() {
       )}
       <nav
         aria-label={t('Main navigation')}
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t bg-side pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t bg-side pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <Link to="/" aria-current={nav.path === '/' ? 'page' : undefined} className={bar}>
           <LayoutGrid className="size-5" />
@@ -1135,6 +1177,15 @@ export function Shell() {
           <Search className="size-5" />
           {t('Search')}
         </button>
+        {helper && (
+          <button type="button" className={bar} onClick={() => assistant.set({ open: true })}>
+            <span className="relative">
+              <AssistantIcon className="size-5" />
+              {ai.waiting > 0 && <i className="absolute -end-1 -top-1 size-2 rounded-full bg-warn" />}
+            </span>
+            {t('Assistant')}
+          </button>
+        )}
         <div className={bar}>
           <Bell_ />
         </div>
@@ -1159,7 +1210,12 @@ export function Shell() {
           <Palette_ />
         </Suspense>
       )}
-      <Shortcuts />
+      {docked && (
+        <Suspense>
+          <Assistant_ />
+        </Suspense>
+      )}
+      <Shortcuts ai={helper} />
       <TaskTray />
       <FirstFile />
       <Elevate />

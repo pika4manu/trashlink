@@ -16,7 +16,16 @@ export default defineConfig({
       editLink: { baseUrl: 'https://github.com/pika4manu/trashlink/edit/main/apps/docs/' },
       sidebar: [
         group('Start', 'install', 'docker', 'nodes', 'first-server', 'migration'),
-        group('Use servers', 'user-guide', 'files', 'backups', 'automations', 'databases', 'minecraft'),
+        group(
+          'Use servers',
+          'user-guide',
+          'assistant',
+          'files',
+          'backups',
+          'automations',
+          'databases',
+          'minecraft',
+        ),
         group(
           'Run a panel',
           'administration',

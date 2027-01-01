@@ -278,6 +278,7 @@ export async function vms(h: Host) {
     forwards: config.forwards,
     images: config.images,
     mail: config.mail,
+    assistant: config.assistant,
   })
   ctx.route('POST', '/vms', { access: 'user' }, async (req) => {
     const u = req.user!
@@ -357,15 +358,20 @@ export async function vms(h: Host) {
       return no(req, 'vmFull')
     })
   })
-  ctx.route('POST', '/vms/:id/start', { access: 'user' }, async (req) => {
-    const r = await own(req)
-    if (!r) return no(req, 'none')
-    if (r.expired) return no(req, 'renew')
-    await ctx.kv.set(`locale:${r.user_id}`, req.user!.locale)
-    if (await alone(async () => ask((await row(r.vm_id))!))) await begin((await row(r.vm_id))!, false)
-    h.changed()
-    return null
-  })
+  ctx.route(
+    'POST',
+    '/vms/:id/start',
+    { access: 'user', summary: 'Free hosting: start a free machine, or wait in the queue for a place' },
+    async (req) => {
+      const r = await own(req)
+      if (!r) return no(req, 'none')
+      if (r.expired) return no(req, 'renew')
+      await ctx.kv.set(`locale:${r.user_id}`, req.user!.locale)
+      if (await alone(async () => ask((await row(r.vm_id))!))) await begin((await row(r.vm_id))!, false)
+      h.changed()
+      return null
+    },
+  )
   ctx.route('POST', '/vms/:id/leave', { access: 'user' }, async (req) => {
     const r = await own(req)
     if (r)
@@ -375,12 +381,17 @@ export async function vms(h: Host) {
     h.changed()
     return null
   })
-  ctx.route('POST', '/vms/:id/renew', { access: 'user' }, async (req) => {
-    const r = await own(req)
-    if (!r) return no(req, 'none')
-    await time.renew(r.vm_id)
-    return null
-  })
+  ctx.route(
+    'POST',
+    '/vms/:id/renew',
+    { access: 'user', summary: 'Free hosting: say that a free machine is still needed' },
+    async (req) => {
+      const r = await own(req)
+      if (!r) return no(req, 'none')
+      await time.renew(r.vm_id)
+      return null
+    },
+  )
   ctx.route('DELETE', '/vms/:id', { access: 'user' }, async (req) => {
     const r = await own(req)
     if (!r) return no(req, 'none')
@@ -392,27 +403,32 @@ export async function vms(h: Host) {
   })
 
   // ── Administration ──────────────────────────────────────────────────────
-  ctx.route('GET', '/admin/vms', { access: 'admin' }, async (): Promise<AdminVms> => {
-    const p = await panel()
-    return {
-      config,
-      hosts: (await hosts()).map((x) => ({
-        id: x.id,
-        name: x.name,
-        online: x.online,
-        memory: x.memory,
-        pools: x.pools.map((y) => ({ id: y.id, name: y.name })),
-        networks: x.networks.map((y) => ({ id: y.id, name: y.name, nat: y.nat, cidr: y.cidr })),
-      })),
-      images: p.images
-        .filter((i) => i.enabled)
-        .map((i) => ({ id: i.id, name: i.name, kind: i.kind, minDisk: i.minDisk })),
-      free: (await info())?.free ?? 0,
-      list: await q(
-        "select vm_id id, username, name, place, expired, created_at from vms order by (place = 'on') desc, (place = 'waiting') desc, waiting_since, created_at desc limit 500",
-      ),
-    }
-  })
+  ctx.route(
+    'GET',
+    '/admin/vms',
+    { access: 'admin', summary: 'Free hosting: settings and list of free machines' },
+    async (): Promise<AdminVms> => {
+      const p = await panel()
+      return {
+        config,
+        hosts: (await hosts()).map((x) => ({
+          id: x.id,
+          name: x.name,
+          online: x.online,
+          memory: x.memory,
+          pools: x.pools.map((y) => ({ id: y.id, name: y.name })),
+          networks: x.networks.map((y) => ({ id: y.id, name: y.name, nat: y.nat, cidr: y.cidr })),
+        })),
+        images: p.images
+          .filter((i) => i.enabled)
+          .map((i) => ({ id: i.id, name: i.name, kind: i.kind, minDisk: i.minDisk })),
+        free: (await info())?.free ?? 0,
+        list: await q(
+          "select vm_id id, username, name, place, expired, created_at from vms order by (place = 'on') desc, (place = 'waiting') desc, waiting_since, created_at desc limit 500",
+        ),
+      }
+    },
+  )
   const change = async (body: object) => {
     const all = await q<Row>('select * from vms')
     let done = 0
@@ -427,39 +443,48 @@ export async function vms(h: Host) {
       }
     return { done, all: all.length }
   }
-  ctx.route('PUT', '/admin/vms/config', { access: 'admin' }, async (req) => {
-    const b = req.body ?? {}
-    const c = { ...config }
-    const wrong = simple(b, c, vmDefaults, vmRanges)
-    if (wrong) return bad(wrong)
-    if ('images' in b) c.images = strings(b.images)
-    if ('nodes' in b)
-      c.nodes = Object.fromEntries(
-        entries(b.nodes)
-          .map(
-            ([id, n]) =>
-              [
-                id,
-                {
-                  share: percent(n?.share),
-                  pool: String(n?.pool ?? '').slice(0, 40),
-                  networks: strings(n?.networks, 8),
-                },
-              ] as const,
-          )
-          .filter(([, n]) => n.share),
-      )
-    const rules = () => JSON.stringify([config.images, config.mail])
-    const before = rules()
-    config = c
-    await ctx.kv.set('vms', config)
-    known = null
-    h.changed()
-    // What is allowed counts for all machines. Sizes change only when asked.
-    if (before !== rules()) await change({ limits: { images: config.images, mail: config.mail } })
-    await alone(next)
-    return config
-  })
+  if (h.fresh) void change({ limits: { assistant: config.assistant } })
+  ctx.route(
+    'PUT',
+    '/admin/vms/config',
+    { access: 'admin', summary: 'Free hosting: change settings of free machines' },
+    async (req) => {
+      const b = req.body ?? {}
+      const c = { ...config }
+      const wrong = simple(b, c, vmDefaults, vmRanges)
+      if (wrong) return bad(wrong)
+      if ('images' in b) c.images = strings(b.images)
+      if ('nodes' in b)
+        c.nodes = Object.fromEntries(
+          entries(b.nodes)
+            .map(
+              ([id, n]) =>
+                [
+                  id,
+                  {
+                    share: percent(n?.share),
+                    pool: String(n?.pool ?? '').slice(0, 40),
+                    networks: strings(n?.networks, 8),
+                  },
+                ] as const,
+            )
+            .filter(([, n]) => n.share),
+        )
+      const rules = () => JSON.stringify([config.images, config.mail, config.assistant])
+      const before = rules()
+      config = c
+      await ctx.kv.set('vms', config)
+      known = null
+      h.changed()
+      // What is allowed counts for all machines. Sizes change only when asked.
+      if (before !== rules())
+        await change({
+          limits: { images: config.images, mail: config.mail, assistant: config.assistant },
+        })
+      await alone(next)
+      return config
+    },
+  )
   ctx.route('POST', '/admin/vms/apply', { access: 'admin' }, () => change({ ...size(), limits: allowed() }))
   ctx.route('POST', '/admin/vms/:id/stop', { access: 'admin' }, async (req) => {
     const r = await row(req.params.id!)

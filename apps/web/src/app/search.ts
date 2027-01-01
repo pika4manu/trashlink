@@ -160,6 +160,8 @@ export const places: Place[] = [
     on: 'server',
     need: 'server.settings.update',
   }),
+  p(`${S}/assistant`, msg('Models'), 'ai ki openai api key llm chat assistant assistent modell schluessel'),
+  p(`${S}/assistant`, msg('What it may do'), 'ai ki assistant repair crash limit assistent reparatur'),
   p('~/settings', msg('Sleep when empty'), 'hibernate idle stop schlafen leer', {
     on: 'server',
     minecraft: true,

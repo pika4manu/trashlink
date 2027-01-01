@@ -320,7 +320,7 @@ export function TaskTray() {
   return (
     <section
       aria-label={t('Tasks')}
-      className="fixed end-5 bottom-5 z-30 flex max-h-[70dvh] w-96 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border bg-panel shadow-float max-md:end-4 max-md:bottom-[calc(4.75rem+env(safe-area-inset-bottom))]"
+      className="fixed end-5 bottom-5 z-30 xl:in-data-assistant:end-[calc(var(--assistant)+1.25rem)] flex max-h-[70dvh] w-96 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border bg-panel shadow-float max-md:end-4 max-md:bottom-[calc(4.75rem+env(safe-area-inset-bottom))]"
     >
       <div className="flex items-center gap-2 border-b py-2 ps-4 pe-2">
         <h2 className="flex-1">{t('Tasks')}</h2>

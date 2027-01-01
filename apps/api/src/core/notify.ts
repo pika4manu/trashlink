@@ -25,6 +25,8 @@ export const notificationKinds = [
   'alert.resolved',
   'scan.finding',
   'mcp.approval',
+  'assistant.repair',
+  'assistant.approval',
   'panel.update',
   'panel.backup.failed',
   'security',

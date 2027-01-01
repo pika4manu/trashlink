@@ -30,6 +30,73 @@ export interface _Migrations {
   name: string;
 }
 
+export interface AiActions {
+  call_id: string;
+  changes: boolean;
+  chat_id: string;
+  created_at: Generated<Timestamp>;
+  elevated: Generated<boolean>;
+  extra: Json | null;
+  finished_at: Timestamp | null;
+  id: string;
+  input: Json;
+  kind: Generated<string>;
+  message_id: string;
+  reason: string | null;
+  result: string | null;
+  sensitive: Generated<boolean>;
+  status: string;
+  tool: string;
+}
+
+export interface AiChats {
+  allowed: Generated<string[]>;
+  created_at: Generated<Timestamp>;
+  error: string | null;
+  error_params: Generated<Json>;
+  id: string;
+  job_id: string | null;
+  kind: Generated<string>;
+  mode: Generated<string>;
+  server_id: string | null;
+  status: Generated<string>;
+  title: string;
+  updated_at: Generated<Timestamp>;
+  user_id: string;
+}
+
+export interface AiMessages {
+  chat_id: string;
+  content: Generated<string>;
+  created_at: Generated<Timestamp>;
+  id: string;
+  meta: Generated<Json>;
+  role: string;
+}
+
+export interface AiModels {
+  context: Generated<number>;
+  created_at: Generated<Timestamp>;
+  enabled: Generated<boolean>;
+  extra: Generated<Json>;
+  id: string;
+  key_enc: string | null;
+  last_error: string | null;
+  model: string;
+  name: string;
+  url: string;
+}
+
+export interface AiUsage {
+  day: Timestamp;
+  input_tokens: Generated<Int8>;
+  messages: Generated<number>;
+  model: string;
+  output_tokens: Generated<Int8>;
+  requests: Generated<number>;
+  user_id: string;
+}
+
 export interface AlertRules {
   builtin: string | null;
   created_at: Generated<Timestamp>;
@@ -121,6 +188,7 @@ export interface AuditLog {
   server_id: string | null;
   target_id: string | null;
   target_type: string | null;
+  via: string | null;
 }
 
 export interface AutomationRuns {
@@ -733,6 +801,7 @@ export interface ServerPrefs {
 export interface Servers {
   background: Generated<string>;
   crash_policy: Generated<Json>;
+  crash_repair: string | null;
   created_at: Generated<Timestamp>;
   deleted_at: Timestamp | null;
   description: Generated<string>;
@@ -1173,6 +1242,11 @@ export interface Webhooks {
 
 export interface DB {
   _migrations: _Migrations;
+  ai_actions: AiActions;
+  ai_chats: AiChats;
+  ai_messages: AiMessages;
+  ai_models: AiModels;
+  ai_usage: AiUsage;
   alert_rules: AlertRules;
   alerts: Alerts;
   allocations: Allocations;
