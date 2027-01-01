@@ -184,7 +184,7 @@ async function judge(
   const fix = chat.kind === 'repair' && chat.mode === 'auto'
   if (!people.length && !fix) return ask()
   const made = before
-    .filter((a) => a.tool === 'create_server' && a.status === 'done')
+    .filter((a) => a.tool.startsWith('create_') && a.status === 'done')
     .map((a) => a.result)
     .join()
   try {
@@ -367,7 +367,7 @@ async function think(chat: Chat, actor: Actor, signal: AbortSignal): Promise<boo
   const model = await pickModel(actor, place, chat.kind === 'repair' ? 'repair' : 'chat')
   const s = await getSetting('assistant')
   const server = chat.kind === 'repair' && chat.server_id ? await serverAccess(actor, chat.server_id) : null
-  const specs = allTools.filter((t) => chat.kind !== 'repair' || t.name !== 'create_server')
+  const specs = allTools.filter((t) => chat.kind !== 'repair' || !t.name.startsWith('create_'))
   const intro = system({
     panel: (await getSetting('general')).name,
     person: actor,

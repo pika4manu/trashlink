@@ -1,6 +1,6 @@
 import { Trash2 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
-import { SetupPrompt, serverIdeas, useAssistant } from '../../app/ask.tsx'
+import { SetupPrompt, useAssistant } from '../../app/ask.tsx'
 import { NumberInput, ServerPicker } from '../../app/inputs.tsx'
 import { showJob } from '../../app/jobs.tsx'
 import { api, type Result, useApi } from '../../lib/api.ts'
@@ -95,14 +95,18 @@ export function Setups() {
         <div className="grid gap-8">
           {helper && (
             <SetupPrompt
-              title={t('Describe the server you want')}
+              title={t('Describe the Minecraft server you want')}
               hint={t(
                 'The assistant chooses plugins or mods, installs them, writes the settings and tests the result.',
               )}
               prefix={t('Set up this server:')}
               ideas={
                 d.presets.length
-                  ? serverIdeas
+                  ? [
+                      msg('Survival for me and five friends with homes, claims and a shop'),
+                      msg('The newest Paper version with voice chat and a small lobby'),
+                      msg('Fabric with performance mods and a hard, large world'),
+                    ]
                   : [
                       msg('Let Bedrock players join and add voice chat'),
                       msg('Ranks for admins, builders and players with colored prefixes'),

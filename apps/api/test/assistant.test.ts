@@ -1,17 +1,24 @@
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { find, search } from '../src/assistant/catalog.ts'
 import { reader } from '../src/assistant/llm.ts'
 import { history, repair } from '../src/assistant/run.ts'
 import { allTools } from '../src/assistant/tools.ts'
 import { actorFor } from '../src/core/auth.ts'
 import { bus } from '../src/core/bus.ts'
-import { uuidv7 } from '../src/core/crypto.ts'
+import { decrypt, uuidv7 } from '../src/core/crypto.ts'
 import { callApi } from '../src/core/internal.ts'
 import { dispatch } from '../src/core/jobs.ts'
 import { setSetting } from '../src/core/settings.ts'
 import { boot, db, server, shutdown, subuser, user } from './helpers.ts'
+
+/** Nodes that count as connected */
+const online = new Set<string>()
+vi.mock('../src/core/gateway.ts', async (actual) => {
+  const real = await actual<typeof import('../src/core/gateway.ts')>()
+  return { ...real, isOnline: (id: string) => online.has(id) || real.isOnline(id) }
+})
 
 type Asked = { model: string; messages: any[]; tools?: any[]; auth?: string }
 type Say = { text?: string; calls?: [string, object][]; status?: number }
@@ -377,6 +384,71 @@ test('daily limits, keys that never come back, and errors of the service', async
   // The key does not follow the model to another service
   await admin.call('PATCH', `/admin/assistant/models/${model}`, { url: 'https://example.com/v1' })
   expect((await admin.call('GET', '/admin/assistant/models')).body[0].hasKey).toBe(false)
+})
+test('creates machines with the keys of the account, and only for those who may', async () => {
+  const u = await user(['admin.vms.read', 'admin.vms.manage'])
+  const { node } = await server(u.id)
+  const [pool, image] = [uuidv7(), uuidv7()]
+  await db
+    .updateTable('nodes')
+    .set({ info: JSON.stringify({ cpuThreads: 8, memoryTotal: 16 * 1024 ** 3 }) })
+    .where('id', '=', node)
+    .execute()
+  await db.insertInto('vm_hosts').values({ node_id: node, enabled: true }).execute()
+  await db
+    .insertInto('vm_pools')
+    .values({ id: pool, node_id: node, name: 'p', kinds: ['disks'], total: 1e12 })
+    .execute()
+  await db
+    .insertInto('vm_images')
+    .values({ id: image, name: 'Debian 13', kind: 'cloud', url: `https://example.com/${image}` })
+    .execute()
+  const order = ['create_vm', { name: 'Docker', system: 'debian', node, packages: ['docker.io'] }] as [
+    string,
+    object,
+  ]
+  const run = async (who: typeof u) => {
+    turns = 0
+    chat = (_, n) => (n === 0 ? { calls: [order] } : { text: 'ok' })
+    return actions(await say(who, 'Create a Debian machine with Docker'))[0]
+  }
+  online.add(node)
+  try {
+    expect(await run(await user())).toMatchObject({ status: 'failed' })
+    expect((await run(u)).result).toContain('/account/ssh')
+    const key = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPublicKeyOfThePersonForTheTest'
+    await db
+      .insertInto('ssh_keys')
+      .values({ id: uuidv7(), user_id: u.id, name: 'k', public_key: key, fingerprint: uuidv7() })
+      .execute()
+    asked.length = 0
+    const done = run(u)
+    const made = () => db.selectFrom('vms').selectAll().where('node_id', '=', node).executeTakeFirst()
+    await expect.poll(made).toBeTruthy()
+    // No node does the work here
+    await expect
+      .poll(async () => {
+        const r = await db
+          .updateTable('jobs')
+          .set({ status: 'succeeded' })
+          .where('type', 'like', 'vm.%')
+          .where('status', '=', 'queued')
+          .executeTakeFirst()
+        return Number(r.numUpdatedRows)
+      })
+      .toBe(1)
+    expect((await done).status).toBe('done')
+    const vm = (await made())!
+    expect(vm).toMatchObject({ name: 'Docker', owner_id: u.id, image_id: image })
+    expect(JSON.parse(decrypt(vm.cloud_enc!, `vms:cloud:${vm.id}`))).toMatchObject({
+      sshKeys: [key],
+      packages: ['docker.io'],
+    })
+    // The service of the model never gets the key
+    expect(JSON.stringify(asked)).not.toContain('PublicKeyOfThePerson')
+  } finally {
+    online.delete(node)
+  }
 })
 test('rules choose the model for a server', async () => {
   const admin = await user('owner')

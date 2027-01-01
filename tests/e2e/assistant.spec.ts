@@ -33,6 +33,10 @@ const scripts: Record<string, (id: string) => Step[]> = {
     },
     { text: 'Both servers are in the bin.' },
   ],
+  'Create a website': () => [
+    { calls: [['create_website', { name: 'Sports club', type: 'static' }]] },
+    { text: 'The website is there.' },
+  ],
   'The server crashed': (server) => [
     {
       calls: [
@@ -58,7 +62,7 @@ test.beforeAll(async () => {
     if (system.startsWith('You guard')) {
       const all = JSON.parse(messages[1].content)
       const asked = all.conversation.at(-1)?.person ?? ''
-      const ok = all.allowance || /Say hello|Delete both/.test(asked)
+      const ok = all.allowance || /Say hello|Delete both|Create a website/.test(asked)
       step = {
         text: JSON.stringify(
           all.actions.map((a: any) => ({
@@ -161,19 +165,36 @@ test('works on the open page, which stays open', async ({ page: p }) => {
   // Setting up a server starts in the chat too
   await p.goto('/servers/new')
   await chat.getByRole('button', { name: 'New chat' }).click()
-  await expect(chat.getByRole('button', { name: /^Create a survival server/ })).toBeVisible()
+  await expect(chat.getByRole('button', { name: /^A website for/ })).toBeVisible()
   await chat.getByRole('button', { name: 'Close' }).click()
   await expect(chat).toHaveCount(0)
-  const box = p.locator('main').getByRole('textbox', { name: 'Describe the server you want' })
+  const box = p.locator('main').getByRole('textbox', { name: 'Describe what you want to run' })
   await box.fill('A small lobby')
   await shot(p, 'box')
   await box.press('Enter')
-  await expect(chat.getByText('Create a new server: A small lobby')).toBeVisible()
+  await expect(chat.getByRole('log').getByText('Create this for me: A small lobby')).toBeVisible()
   await expect(chat.getByText('Hello.', { exact: true })).toBeVisible({ timeout: 20_000 })
   await expect(p).toHaveURL(/servers\/new$/)
   await shot(p, 'create')
   await call('DELETE', `/servers/${s.id}`)
   w.check()
+})
+test('creates a website from its own page', async ({ page: p }) => {
+  const call = api(p)
+  // Chrome drops what it loads while Docker removes the network of the last server.
+  await expect(async () => {
+    await p.goto('/admin/websites/new')
+    await expect(p.locator('main')).toBeVisible({ timeout: 3000 })
+  }).toPass()
+  await p.getByRole('textbox', { name: 'Describe the website you want' }).fill('For my sports club')
+  await shot(p, 'website')
+  await p.getByRole('button', { name: 'Set up', exact: true }).click()
+  const chat = p.getByRole('complementary', { name: 'Assistant' })
+  await expect(chat.getByRole('log').getByText('Create a website: For my sports club')).toBeVisible()
+  await expect(chat.getByText('The website is there.')).toBeVisible({ timeout: 90_000 })
+  const made = (await call('GET', '/servers?kind=site')).items.find((s: any) => s.name === 'Sports club')
+  expect(made.kind).toBe('site')
+  await call('DELETE', `/servers/${made.id}`)
 })
 test('deletes several servers after one click', async ({ page: p }) => {
   const call = api(p)

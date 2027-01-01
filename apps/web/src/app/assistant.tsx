@@ -34,7 +34,7 @@ import {
   useAction,
   useDebounced,
 } from '../ui/core.tsx'
-import { ask, assistant, useAssistant } from './ask.tsx'
+import { ask, assistant, createPrefix, useAssistant, useExamples } from './ask.tsx'
 import { Markdown } from './markdown.tsx'
 import { useCan, useMe } from './session.tsx'
 import { currentServer } from './shell.tsx'
@@ -60,6 +60,8 @@ const words: Record<string, string> = {
   wait_for_job: msg('Wait until the task is done'),
   list_eggs: msg('Look for an egg'),
   create_server: msg('Create the server “{name}”'),
+  create_website: msg('Create the website “{name}”'),
+  create_vm: msg('Create the virtual machine “{name}”'),
   minecraft_info: msg('Look at plugins, mods and version of {server}'),
   find_content: msg('Search for “{query}”'),
   install_content: msg('Install {items}'),
@@ -430,12 +432,12 @@ function Ideas() {
   const path = useRouterState({ select: (s) => s.location.pathname })
   const s = currentServer.use()
   const here = s && new RegExp(`^/(servers|vms)/${s.id}`).test(path) ? s : null
-  const list = /^\/(admin\/)?servers\/new/.test(path)
-    ? [
-        msg('Create a survival server for me and five friends with homes, claims and a shop'),
-        msg('Create a server with the newest Paper version, voice chat and a small lobby'),
-        msg('Create a Fabric server with performance mods and a hard, large world'),
-      ]
+  // On a page that creates something, the same examples as above its form
+  const creates = /^\/(?:admin\/)?(servers|websites|vms)\/new$/.exec(path)?.[1]
+  const kind = creates === 'websites' ? 'website' : creates === 'vms' ? 'vm' : 'server'
+  const examples = useExamples(creates ? kind : null)
+  const list = creates
+    ? examples
     : here?.minecraft && path.endsWith('/content')
       ? [
           msg('Let Bedrock players join and add voice chat'),
@@ -460,11 +462,13 @@ function Ideas() {
             ? [
                 msg('Which servers and nodes need attention?'),
                 msg('List all servers that have not been used for a month'),
+                msg('Create a website for my sports club'),
                 msg('Set up a Minecraft server for me and my friends'),
               ]
             : [
                 msg('What can you do for me?'),
                 msg('How are my servers doing?'),
+                msg('Set up a Discord bot in Python'),
                 msg('Set up a Minecraft server for me and my friends'),
               ]
   return (
@@ -479,7 +483,7 @@ function Ideas() {
         <Button
           key={x}
           className="h-auto justify-start! whitespace-normal! py-1.5 text-start"
-          onClick={() => ask(t(x))}
+          onClick={() => ask(creates ? `${createPrefix(kind)} ${t(x)}` : t(x))}
         >
           {t(x)}
         </Button>

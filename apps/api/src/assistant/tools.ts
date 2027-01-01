@@ -423,6 +423,138 @@ export const tools: Record<string, Tool> = {
     },
   }),
 
+  create_website: tool({
+    description:
+      'Creates a website with its own address and HTTPS, as its own thing and not as a server. Afterwards write its files with write_file and publish, or let it load a public Git repository. Not for WordPress: there the person has to choose a password, on the page /admin/websites/new. Without the right for this, look with find_actions for an add-on that offers websites.',
+    changes: true,
+    needs: (_, c) => (canAdmin(c.actor, 'admin.servers.create') ? null : help.forbidden!),
+    input: z.object({
+      name: z.string().min(1).max(100),
+      type: z
+        .enum(['auto', 'static', 'build', 'php', 'node', 'python'])
+        .default('auto')
+        .describe('auto finds it out from the files. build: made with npm, then static'),
+      host: z.string().max(253).optional().describe('Own domain, if the person named one'),
+      subdomain: z
+        .string()
+        .max(60)
+        .optional()
+        .describe('Name below a domain of the panel, if there is one and no own domain was named'),
+      git_url: z.url().optional().describe('A public repository'),
+      git_branch: z.string().max(200).default(''),
+      memory_mb: z.number().int().min(64).default(1024),
+      disk_mb: z.number().int().min(100).default(5120),
+      owner: z.uuid().optional(),
+      node: z.uuid().optional(),
+    }),
+    async run(i, c) {
+      const domain =
+        i.subdomain && !i.host ? (await get(c, '/admin/sites/options')).domains[0]?.id : undefined
+      const r = await request(c, 'POST', '/admin/sites', {
+        name: i.name,
+        type: i.type,
+        limits: { memory: i.memory_mb * 1024 ** 2, disk: i.disk_mb * 1024 ** 2, cpu: 0 },
+        ...(i.host ? { address: { host: i.host } } : {}),
+        ...(domain ? { address: { name: i.subdomain, domainId: domain } } : {}),
+        ...(i.git_url ? { git: { url: i.git_url, branch: i.git_branch } } : {}),
+        ...(i.owner ? { ownerId: i.owner } : {}),
+        ...(i.node ? { nodeId: i.node } : {}),
+      })
+      return {
+        website: r.body.id,
+        page: `/servers/${r.body.id}`,
+        note:
+          i.subdomain && !i.host && !domain
+            ? 'No domain is connected to the panel, so it has no address yet. Domains are on the page /servers/ID/domains.'
+            : undefined,
+        publishing: r.body.jobId ? await follow(c, r.body.jobId, 600) : undefined,
+      }
+    },
+  }),
+  create_vm: tool({
+    description:
+      'Creates a virtual machine, a whole Linux system of its own, and waits until it is ready. It picks node, storage and network unless they are given. The SSH keys in the account of the owner open it, so no password is needed. Without the right for this, look with find_actions for an add-on that offers machines.',
+    changes: true,
+    needs: (_, c) => (canAdmin(c.actor, 'admin.vms.manage') ? null : help.forbidden!),
+    input: z.object({
+      name: z.string().min(1).max(60),
+      system: z.string().min(1).max(100).describe('For example "Debian 13" or "Ubuntu"'),
+      cores: z.number().int().min(1).max(256).default(2),
+      memory_mb: z.number().int().min(128).default(2048),
+      disk_gb: z.number().int().min(1).default(20),
+      packages: z.array(z.string().max(100)).max(100).default([]).describe('Installed at the first start'),
+      commands: z
+        .array(z.string().min(1).max(4000))
+        .max(100)
+        .default([])
+        .describe('Run as root at the first start, after the packages'),
+      owner: z.uuid().optional(),
+      node: z.uuid().optional(),
+    }),
+    async run(i, c) {
+      const d = await get(c, '/admin/vm')
+      const words = i.system
+        .toLowerCase()
+        .split(/[^a-z0-9.]+/)
+        .filter(Boolean)
+      const images = d.images.filter((x: any) => x.enabled && x.kind === 'cloud')
+      const image = images.find((x: any) => words.every((w) => x.name.toLowerCase().includes(w)))
+      if (!image)
+        throw new ToolError(
+          `There is no system like that. Ready ones: ${images.map((x: any) => x.name).join(', ') || 'none. An administrator adds them on the page /admin/virtualization/images'}.`,
+        )
+      const disks = (node: string) =>
+        d.pools.find((p: any) => p.nodeId === node && p.kinds.includes('disks'))?.id
+      const host = d.hosts.find(
+        (h: any) =>
+          h.enabled &&
+          h.online &&
+          h.roles.includes('compute') &&
+          (!i.node || h.nodeId === i.node) &&
+          disks(h.nodeId),
+      )
+      if (!host)
+        throw new ToolError(
+          'No connected node can run virtual machines and has storage for them. That is set up on the page /admin/virtualization.',
+        )
+      const owner = i.owner ?? c.actor.userId
+      // The keys go straight into the machine. The model sees only how many there are.
+      const keys = await db.selectFrom('ssh_keys').select('public_key').where('user_id', '=', owner).execute()
+      if (!keys.length)
+        throw new ToolError(
+          'The owner has no SSH key in the account, so nobody could sign in to the machine. Ask the person to add one on the page /account/ssh and to come back, or to create the machine with a password on the page /admin/vms/new. Do not ask for a password in the chat.',
+        )
+      const nets = d.networks.filter((n: any) => n.nodeId === host.nodeId)
+      const r = await request(c, 'POST', '/vms', {
+        name: i.name,
+        nodeId: host.nodeId,
+        ownerId: owner,
+        imageId: image.id,
+        vcpus: i.cores,
+        memory: i.memory_mb * 1024 ** 2,
+        disks: [{ poolId: disks(host.nodeId), size: Math.max(i.disk_gb * 1024 ** 3, image.minDisk) }],
+        networks: [
+          nets.find((n: any) => !n.cidr.includes(':')),
+          nets.find((n: any) => n.cidr.includes(':')),
+        ].flatMap((n) => (n ? [{ id: n.id }] : [])),
+        cloud: {
+          username: image.username || 'admin',
+          sshKeys: keys.map((k) => k.public_key),
+          packages: i.packages,
+          commands: i.commands,
+        },
+      })
+      return {
+        machine: r.body.id,
+        page: `/vms/${r.body.id}`,
+        system: image.name,
+        username: image.username || 'admin',
+        keys: keys.length,
+        creation: await follow(c, r.body.jobId, 600),
+      }
+    },
+  }),
+
   minecraft_info: tool({
     description:
       'Everything about a Minecraft server at once: software and version, installed plugins or mods, and the guided setups with what is set up already.',

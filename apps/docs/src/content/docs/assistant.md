@@ -23,14 +23,19 @@ Open it with the button at the top, with **Assistant** at the bottom of a phone,
 Some things you can ask for:
 
 - "Why did this server crash? Fix it."
-- "Create a Paper server for ten friends with claims, homes and voice chat."
+- "Create a Minecraft server with Paper for ten friends, with claims, homes and voice chat."
+- "Set up a Discord bot in Python."
+- "Create a website for my sports club."
+- "I need a Debian machine with Docker."
 - "Delete all Fabric servers that are off."
 - "Which plugins are outdated? Update them and restart at night."
 - "Explain how I connect my domain."
 
 Every step is listed in the chat. Select one to see exactly what was sent and what came back. Links in the answers lead to pages of the panel.
 
-**New server** and the setups of a Minecraft server start with a field for a description. What you send there continues in the chat. The ready-made setups are still there under **Choose it yourself**, and without an assistant they are shown right away.
+The pages **New server**, **New website** and **Create machine** have a field for a description above the form, and so do the setups of a Minecraft server. What you send there continues in the chat. The examples next to it fit your panel: bots and apps appear when their eggs are installed. The ready-made Minecraft setups are still there under **Choose it yourself**, and without an assistant they are shown right away.
+
+Two things need you. A virtual machine opens with the SSH keys of your account, so add one to your account first. For WordPress you choose the password yourself on the page **New website**.
 
 ## What it does alone
 

@@ -5,7 +5,7 @@ This project follows [semantic versioning](https://semver.org). The newest relea
 ## [Unreleased]
 
 - **Assistant:** a chat next to every page that reads, explains and does things with your rights: servers, files, console, plugins, websites, virtual machines, administration and add-ons. What you ask for runs at once, other changes wait for a click. Works with every OpenAI compatible service, also with a model on your own computer
-- **Setup from a description:** write what kind of server you want. The assistant chooses egg, version, plugins and settings and tests the result. It takes the place of the ready-made setups, which stay one click away
+- **Setup from a description:** write what you need, such as a Discord bot, a game server, a website or a virtual machine. The assistant chooses egg, version and settings and tests the result. For Minecraft it takes the place of the ready-made setups, which stay one click away
 - **Repair after a crash:** the assistant finds the cause and suggests a repair or does it, as you choose for each server
 - **Assistant for some:** other models or none for servers, nodes, eggs and roles, limits for each day, and a switch for each server, website and machine, also in templates and through the API. Free hosting 2.1 leaves it off for free ones
 - **Fixed:** the notification about a crash led to a page that does not exist
