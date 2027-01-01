@@ -49,7 +49,7 @@ export const endpoint = (url: string) =>
   `${url.replace(/\/+$/, '').replace(/\/chat\/completions$/, '')}/chat/completions`
 
 /** What a model refused once is left out from then on. */
-const learned = new Map<string, Set<'usage' | 'effort' | 'reasoning'>>()
+const learned = new Map<string, Set<'usage' | 'effort' | 'no-effort' | 'reasoning'>>()
 const wait = (ms: number, signal?: AbortSignal) =>
   new Promise<void>((ok, no) => {
     const stop = () => {
@@ -64,6 +64,7 @@ const wait = (ms: number, signal?: AbortSignal) =>
   })
 
 function body(m: Model, a: Ask, known: Set<string>) {
+  const { reasoning_effort, ...extra } = m.extra
   return {
     model: m.model,
     stream: true,
@@ -90,8 +91,11 @@ function body(m: Model, a: Ask, known: Set<string>) {
           : x,
     ),
     ...(a.tools?.length ? { tools: a.tools.map((t) => ({ type: 'function', function: t })) } : {}),
-    ...m.extra,
-    ...(known.has('effort') && a.tools?.length ? { reasoning_effort: 'none' } : {}),
+    ...extra,
+    ...(reasoning_effort !== undefined && !known.has('no-effort') ? { reasoning_effort } : {}),
+    ...(known.has('effort') && !known.has('no-effort') && a.tools?.length
+      ? { reasoning_effort: 'none' }
+      : {}),
   }
 }
 /** The part of an error that helps an administrator. Never contains the key, which some services repeat. */
@@ -148,9 +152,11 @@ export async function complete(m: Model, a: Ask): Promise<Answer> {
           ? 'usage'
           : /reasoning_effort/.test(why) && /none|tool/i.test(why) && !known.has('effort')
             ? 'effort'
-            : /reasoning_content/.test(why) && !/must be passed/.test(why) && !known.has('reasoning')
-              ? 'reasoning'
-              : null
+            : /reasoning_effort|reasoning effort/i.test(why) && !known.has('no-effort')
+              ? 'no-effort'
+              : /reasoning_content/.test(why) && !/must be passed/.test(why) && !known.has('reasoning')
+                ? 'reasoning'
+                : null
       if (fix) {
         known.add(fix)
         continue

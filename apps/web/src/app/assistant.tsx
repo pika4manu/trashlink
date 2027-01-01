@@ -1,11 +1,13 @@
-import { useRouterState } from '@tanstack/react-router'
+import { Link, useRouterState } from '@tanstack/react-router'
 import {
   ArrowUp,
   Ban,
   Check,
   ChevronRight,
+  Circle,
   Hand,
   History,
+  ListChecks,
   LoaderCircle,
   Plus,
   ShieldCheck,
@@ -18,90 +20,38 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, freshen, type Result, refresh, useApi, usePages } from '../lib/api.ts'
 import { ago } from '../lib/format.ts'
 import { msg, t } from '../lib/i18n.ts'
-import { useLive } from '../lib/live.ts'
+import { refreshSoon, useLive } from '../lib/live.ts'
 import { place } from '../lib/place.ts'
 import {
   Button,
   Checkbox,
+  CopyButton,
   clsx,
   codeText,
   IconButton,
   Input,
+  LinkButton,
   Load,
   Menu,
   More,
   Note,
+  Progress,
   useAction,
   useDebounced,
 } from '../ui/core.tsx'
 import { ask, assistant, createPrefix, useAssistant, useExamples } from './ask.tsx'
+import { serverOf, useLabel, useServerName } from './assistant-words.ts'
 import { Markdown } from './markdown.tsx'
+import { addressOf, StatusBadge } from './servers.tsx'
 import { useCan, useMe } from './session.tsx'
 import { currentServer } from './shell.tsx'
+import { UndoButton } from './versions.tsx'
 
 type Chat = Result<'/assistant/chats/{chatId}'>
 type Message = Chat['messages'][number]
 type Action = Omit<Message['actions'][number], 'input'> & { input?: any }
 type Mode = Chat['mode']
 
-// ── What the assistant does, in words ─────────────────────────────────────
-const words: Record<string, string> = {
-  list_servers: msg('Look at the servers'),
-  get_server: msg('Look at {server}'),
-  read_console: msg('Read the console of {server}'),
-  list_files: msg('Look into {path}'),
-  read_file: msg('Read {path}'),
-  search_files: msg('Search files for “{text}”'),
-  write_file: msg('Write {path}'),
-  edit_file: msg('Change {path}'),
-  delete_files: msg('Delete {paths}'),
-  wait_for_server: msg('Wait for {server}'),
-  run_command: msg('Send “{command}” to {server}'),
-  wait_for_job: msg('Wait until the task is done'),
-  list_eggs: msg('Look for an egg'),
-  create_server: msg('Create the server “{name}”'),
-  create_website: msg('Create the website “{name}”'),
-  create_vm: msg('Create the virtual machine “{name}”'),
-  minecraft_info: msg('Look at plugins, mods and version of {server}'),
-  find_content: msg('Search for “{query}”'),
-  install_content: msg('Install {items}'),
-  change_minecraft_software: msg('Change {server} to {software} {version}'),
-  minecraft_setup: msg('Set up {setup} on {server}'),
-  accept_minecraft_eula: msg('Accept the Minecraft EULA for {server}'),
-  find_actions: msg('Look up what the panel can do'),
-  read_docs: msg('Read the documentation'),
-}
-const power: Record<string, string> = {
-  start: msg('Start {server}'),
-  stop: msg('Stop {server}'),
-  restart: msg('Restart {server}'),
-  kill: msg('Force {server} to stop'),
-}
-const serverOf = (a: Action): string | null =>
-  a.input?.server ??
-  /^\/servers\/([0-9a-f]{8}(?:-[0-9a-f-]{27})?)(?:\/|$)/i.exec(a.input?.path ?? '')?.[1] ??
-  null
-function useServerName(id: string | null) {
-  const q = useApi('/servers/{serverId}', id ? { path: { serverId: id } } : null, {
-    retry: false,
-    staleTime: 300_000,
-  })
-  return q.data?.name ?? (id ? t('the server') : '')
-}
-function useLabel(a: Action) {
-  const i = a.input ?? {}
-  const server = useServerName(serverOf(a))
-  if (a.tool === 'call_api') return String(i.purpose ?? '')
-  const text = a.tool === 'power' ? power[i.action] : words[a.tool]
-  if (!text) return a.tool
-  return t(text, {
-    ...Object.fromEntries(Object.entries(i).map(([k, v]) => [k, typeof v === 'string' ? v : ''])),
-    server,
-    path: i.path || '/',
-    paths: Array.isArray(i.paths) ? i.paths.join(', ') : '',
-    items: Array.isArray(i.items) ? i.items.map((x: any) => x.name).join(', ') : '',
-  })
-}
 /** What exactly happens. The sentence above comes partly from the model, this does not. */
 function Exactly({ a }: { a: Action }) {
   const i = a.input ?? {}
@@ -202,6 +152,133 @@ function Steps({ list, live }: { list: Action[]; live: boolean }) {
       </summary>
       <div className="ps-3">{rows}</div>
     </details>
+  )
+}
+
+/** What will be built. One click covers all of it, with the EULA of Minecraft where one is needed. */
+function Plan({ chat, a }: { chat: string; a: Action }) {
+  const i = a.input
+  const waiting = a.status === 'waiting'
+  const [eula, setEula] = useState(false)
+  const decide = useAction(async (allow: boolean) => {
+    await api.post('/assistant/chats/{chatId}/decide', {
+      path: { chatId: chat },
+      body: { actions: [a.id], allow, always: false, eula: allow && eula },
+    })
+    await refresh('/assistant')
+  })
+  return (
+    <div
+      className={clsx('grid gap-3 rounded-lg border p-3.5', waiting ? 'border-edge bg-panel' : 'bg-panel/50')}
+      role="group"
+      aria-label={t('Plan')}
+    >
+      <div>
+        <p className="flex items-center gap-2 text-sm text-dim">
+          <ListChecks aria-hidden className="size-4" />
+          {waiting ? t('Plan') : a.status === 'done' ? t('Approved plan') : t('Plan, not carried out')}
+        </p>
+        <p className="mt-1 text-lg font-semibold break-words">{i.title}</p>
+      </div>
+      <dl className="rows rounded-lg border">
+        {i.items?.map((x: { name: string; purpose: string }, n: number) => (
+          <div key={n} className="px-3 py-2">
+            <dt className="font-medium break-words">{x.name}</dt>
+            <dd className="text-sm text-dim break-words">{x.purpose}</dd>
+          </div>
+        ))}
+      </dl>
+      {waiting && (
+        <>
+          <ol className="grid list-decimal gap-0.5 ps-5 text-sm text-dim">
+            {i.steps?.map((x: string, n: number) => (
+              <li key={n}>{x}</li>
+            ))}
+          </ol>
+          {i.minecraft_eula && (
+            <Checkbox
+              label={
+                <>
+                  {t('I have read and accept the Minecraft EULA.')}{' '}
+                  <a href="https://aka.ms/MinecraftEULA" target="_blank" rel="noreferrer" className="link">
+                    {t('Read it')}
+                  </a>
+                </>
+              }
+              checked={eula}
+              onChange={(e) => setEula(e.target.checked)}
+            />
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="primary"
+              busy={decide.busy}
+              disabled={i.minecraft_eula && !eula}
+              onClick={() => decide.run(true)}
+            >
+              {t('Build it')}
+            </Button>
+            <Button disabled={decide.busy} onClick={() => decide.run(false)}>
+              {t('Not like this')}
+            </Button>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+/** The checklist of a task with several steps. */
+function Checklist({ a, live }: { a: Action; live: boolean }) {
+  const steps = (a.input?.steps ?? []) as { text: string; state: 'done' | 'active' | 'open' }[]
+  const done = steps.filter((s) => s.state === 'done').length
+  return (
+    <div className="grid gap-2.5 rounded-lg border bg-panel p-3.5" role="group" aria-label={t('Progress')}>
+      <Progress value={done} max={steps.length} label={t('{done} of {n} steps', { done, n: steps.length })} />
+      <ol className="grid gap-1.5">
+        {steps.map((s, n) => {
+          const on = live && s.state === 'active'
+          return (
+            <li key={n} className={clsx('flex items-start gap-2', s.state !== 'done' && !on && 'text-dim')}>
+              <span className="grid h-6 flex-none place-items-center">
+                {s.state === 'done' ? (
+                  <Check className="size-4 text-ok" aria-label={t('Done')} />
+                ) : on ? (
+                  <LoaderCircle className="size-4 animate-spin text-info" aria-label={t('Working')} />
+                ) : (
+                  <Circle className="size-4" aria-label={t('Open')} />
+                )}
+              </span>
+              <span className={clsx('min-w-0 break-words', on && 'font-medium')}>{s.text}</span>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
+/** Something new that can be used now. State and address come from the panel, not from the model. */
+function Ready({ id }: { id: string }) {
+  const q = useApi('/servers/{serverId}', { path: { serverId: id } }, { retry: false })
+  const s = q.data
+  useLive(`server:${id}`, () => refreshSoon('/servers/{serverId}'))
+  if (!s) return null
+  const to = s.site?.url || addressOf(s.address)
+  return (
+    <div className="grid gap-3 rounded-lg border border-ok/25 bg-ok/8 p-3.5" role="group" aria-label={s.name}>
+      <p className="flex flex-wrap items-center gap-2">
+        <span className="min-w-0 text-lg font-semibold break-words">{s.name}</span>
+        <StatusBadge status={s.status} />
+      </p>
+      {to && (
+        <p className="flex items-center gap-2 rounded-md border bg-field py-1 ps-3 pe-1">
+          <code className="min-w-0 flex-1 truncate font-mono">{to}</code>
+          <CopyButton text={to} label={t('Copy address')} />
+        </p>
+      )}
+      <LinkButton size="sm" className="justify-self-start" to={`/servers/${s.shortId}`}>
+        {t('Open')}
+      </LinkButton>
+    </div>
   )
 }
 
@@ -326,27 +403,70 @@ type Block =
   | { kind: 'person'; m: Message }
   | { kind: 'text'; id: string; text: string; stopped: boolean }
   | { kind: 'steps'; id: string; list: Action[] }
+  | { kind: 'plan'; id: string; a: Action }
+  | { kind: 'progress'; id: string; a: Action }
+  | { kind: 'ready'; id: string; a: Action }
+  | { kind: 'undo'; id: string; versions: Chat['versions'] }
+/** Shown as what they say, not as a step. Hidden while they fail, because then there is nothing to show. */
+const cards: Record<string, 'plan' | 'progress' | 'ready'> = {
+  propose_plan: 'plan',
+  show_progress: 'progress',
+  show_server: 'ready',
+}
 /** Steps that follow each other without words between them belong together. */
-function blocks(messages: Message[]): Block[] {
+function blocks({ messages, versions, status }: Chat): Block[] {
   const out: Block[] = []
+  let turn = ''
+  const end = () => {
+    const list = versions.filter((v) => turn && v.messageId === turn)
+    if (list.length) out.push({ kind: 'undo', id: `undo${turn}`, versions: list })
+  }
+  // Only the newest checklist of each turn
+  const lists = new Set<string>()
+  let last = ''
+  for (const m of messages) {
+    if (m.role === 'user' && last) {
+      lists.add(last)
+      last = ''
+    }
+    last = m.actions.findLast((a) => a.tool === 'show_progress' && a.status !== 'failed')?.id ?? last
+  }
+  lists.add(last)
   for (const m of messages) {
     if (m.role === 'user') {
+      end()
+      turn = m.id
       out.push({ kind: 'person', m })
       continue
     }
     if (m.content.trim()) out.push({ kind: 'text', id: m.id, text: m.content, stopped: m.stopped })
-    const list = m.actions.filter((a) => a.status !== 'waiting')
-    if (!list.length) continue
-    const last = out.at(-1)
-    if (last?.kind === 'steps') last.list.push(...list)
-    else out.push({ kind: 'steps', id: m.id, list: [...list] })
+    for (const a of m.actions) {
+      const card = cards[a.tool]
+      if (card) {
+        const on =
+          card === 'progress'
+            ? lists.has(a.id)
+            : card === 'ready'
+              ? a.status === 'done'
+              : a.status !== 'failed'
+        if (on && a.status !== 'waiting') out.push({ kind: card, id: a.id, a })
+        continue
+      }
+      if (a.status === 'waiting') continue
+      const before = out.at(-1)
+      if (before?.kind === 'steps') before.list.push(a)
+      else out.push({ kind: 'steps', id: a.id, list: [a] })
+    }
   }
+  if (status === 'idle') end()
   return out
 }
 function Conversation({ c, writing }: { c: Chat; writing: string }) {
-  const list = useMemo(() => blocks(c.messages), [c.messages])
+  const list = useMemo(() => blocks(c), [c])
   const waiting =
     c.status === 'waiting' ? c.messages.flatMap((m) => m.actions.filter((a) => a.status === 'waiting')) : []
+  const plan = waiting.find((a) => a.tool === 'propose_plan')
+  const rest = waiting.filter((a) => a !== plan)
   const again = useAction(async () => {
     await api.post('/assistant/chats/{chatId}/continue', { path: { chatId: c.id } })
   })
@@ -394,6 +514,14 @@ function Conversation({ c, writing }: { c: Chat; writing: string }) {
               <Markdown chat text={b.text} />
               {b.stopped && <p className="mt-1 text-sm text-dim">{t('Stopped')}</p>}
             </div>
+          ) : b.kind === 'plan' ? (
+            <Plan key={b.id} chat={c.id} a={b.a} />
+          ) : b.kind === 'progress' ? (
+            <Checklist key={b.id} a={b.a} live={busy && !list.slice(i).some((x) => x.kind === 'person')} />
+          ) : b.kind === 'ready' ? (
+            <Ready key={b.id} id={b.a.input.server} />
+          ) : b.kind === 'undo' ? (
+            <Undo key={b.id} list={b.versions} />
           ) : (
             <Steps key={b.id} list={b.list} live={busy && i === list.length - 1} />
           ),
@@ -405,7 +533,8 @@ function Conversation({ c, writing }: { c: Chat; writing: string }) {
             {t('Thinking')}
           </p>
         )}
-        {waiting.length > 0 && <Decide key={waiting.map((a) => a.id).join()} chat={c.id} list={waiting} />}
+        {plan && <Plan key={plan.id} chat={c.id} a={plan} />}
+        {rest.length > 0 && <Decide key={rest.map((a) => a.id).join()} chat={c.id} list={rest} />}
         {c.error && (
           <Note
             kind="bad"
@@ -422,6 +551,37 @@ function Conversation({ c, writing }: { c: Chat; writing: string }) {
           </Note>
         )}
       </div>
+    </div>
+  )
+}
+
+/** Takes the work of one message back, for each server it touched. */
+function Undo({ list }: { list: Chat['versions'] }) {
+  return (
+    <div className="grid gap-2">
+      {list.map((v) => (
+        <UndoOne key={v.id} v={v} named={list.length > 1} />
+      ))}
+    </div>
+  )
+}
+function UndoOne({ v, named }: { v: Chat['versions'][number]; named: boolean }) {
+  const s = useApi('/servers/{serverId}', { path: { serverId: v.serverId } }, { retry: false }).data
+  if (!s) return null
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm text-dim">
+      {v.undone ? (
+        <span>{named ? t('Undone on {name}', { name: s.name }) : t('Undone')}</span>
+      ) : (
+        s.permissions.includes('server.backups.restore') && (
+          <UndoButton server={v.serverId} version={v.id}>
+            {named ? t('Undo on {name}', { name: s.name }) : t('Undo')}
+          </UndoButton>
+        )
+      )}
+      <Link to={`/servers/${s.shortId}/versions` as string} className="link">
+        {t('Versions')}
+      </Link>
     </div>
   )
 }
@@ -550,15 +710,83 @@ function Chats({ onPick }: { onPick: (id: string) => void }) {
 }
 
 const MODE = 'airlink.assistant.mode'
+const USE = 'airlink.assistant.use'
+interface Use {
+  modelId: string | null
+  effort: Chat['effort']
+}
+const savedUse = (): Use => {
+  try {
+    return { modelId: null, effort: null, ...JSON.parse(localStorage.getItem(USE) ?? '{}') }
+  } catch {
+    return { modelId: null, effort: null }
+  }
+}
+/** Which model answers and how long it thinks, where the administrator leaves that open. */
+function PickModel({ value, onChange }: { value: Use; onChange: (u: Use) => void }) {
+  const info = useAssistant()
+  if (!info?.usual) return null
+  const own = info.models.find((m) => m.id === value.modelId)
+  const others = info.models.some((m) => m.id !== info.usual!.id)
+  const efforts = (own ?? info.usual).effort
+  if (!others && !efforts) return null
+  const levels = { low: t('Low effort'), medium: t('Medium effort'), high: t('High effort') }
+  const label = [
+    own?.name ?? (others ? t('Usual model') : ''),
+    efforts && value.effort && levels[value.effort],
+  ]
+  return (
+    <Menu
+      trigger={
+        <Button size="sm" variant="ghost" className="min-w-0 text-dim">
+          <span className="truncate">{label.filter(Boolean).join(' · ') || t('Usual effort')}</span>
+        </Button>
+      }
+      items={[
+        others && {
+          label: t('Usual model'),
+          checked: !own,
+          onClick: () => onChange({ ...value, modelId: null }),
+        },
+        ...(others
+          ? info.models.map((m) => ({
+              label: m.name,
+              checked: m.id === own?.id,
+              onClick: () => onChange({ ...value, modelId: m.id }),
+            }))
+          : []),
+        others && efforts && '-',
+        efforts && {
+          label: t('Usual effort'),
+          checked: !value.effort,
+          onClick: () => onChange({ ...value, effort: null }),
+        },
+        ...(efforts
+          ? (['low', 'medium', 'high'] as const).map((e) => ({
+              label: levels[e],
+              checked: value.effort === e,
+              onClick: () => onChange({ ...value, effort: e }),
+            }))
+          : []),
+      ]}
+    />
+  )
+}
 export default function Assistant() {
   const me = useMe()
   const info = useAssistant()
   const st = assistant.use()
   const [list, setList] = useState(false)
   const [text, setText] = useState('')
-  const [mode, setMode] = useState<Mode>(() => (localStorage.getItem(MODE) === 'ask' ? 'ask' : 'auto'))
+  const [mode, setMode] = useState<Mode>(() => {
+    const m = localStorage.getItem(MODE)
+    return m === 'ask' || m === 'plan' ? m : 'auto'
+  })
+  const [use, setUse] = useState(savedUse)
   const q = useApi('/assistant/chats/{chatId}', st.chat ? { path: { chatId: st.chat } } : null, {
     retry: false,
+    // A change that arrives during the first load would be lost, so it asks again while the work goes on.
+    refetchInterval: ((x: any) => (x.state.data?.status === 'running' ? 4000 : false)) as any,
   })
   const c = st.chat && q.data?.id === st.chat ? q.data : null
   const field = useRef<HTMLTextAreaElement>(null)
@@ -599,13 +827,17 @@ export default function Assistant() {
       text: words,
       page: `${path}${place.search}`.slice(0, 2000),
       serverId: on,
+    }
+    const fresh = {
       mode,
+      modelId: info?.models.some((m) => m.id === use.modelId) ? use.modelId : null,
+      effort: use.effort,
     }
     setText('')
     try {
       const r = st.chat
         ? await api.post('/assistant/chats/{chatId}/messages', { path: { chatId: st.chat }, body })
-        : await api.post('/assistant/chats', { body })
+        : await api.post('/assistant/chats', { body: { ...body, ...fresh } })
       assistant.set({ chat: r.id })
       await refresh('/assistant')
     } catch (e) {
@@ -639,7 +871,18 @@ export default function Assistant() {
     localStorage.setItem(MODE, m)
     if (c) void api.patch('/assistant/chats/{chatId}', { path: { chatId: c.id }, body: { mode: m } })
   }
-  const auto = !!info?.auto && (c?.mode ?? mode) === 'auto'
+  const pickUse = (u: Use) => {
+    setUse(u)
+    localStorage.setItem(USE, JSON.stringify(u))
+    if (c) void api.patch('/assistant/chats/{chatId}', { path: { chatId: c.id }, body: u })
+  }
+  const now = c?.mode ?? mode
+  const modes = {
+    auto: [t('Automatic'), t('Does what you ask for. Asks before other changes.'), ShieldCheck],
+    plan: [t('Plan first'), t('Shows you a plan. Starts when you agree.'), ListChecks],
+    ask: [t('Ask every time'), t('Every change waits for you.'), Hand],
+  } as const
+  const ModeIcon = modes[now][2]
   const busy = c?.status === 'running' || send.busy
   const submit = () => {
     if (text.trim() && !busy) void send.run(text.trim())
@@ -729,39 +972,26 @@ export default function Assistant() {
                 {info?.auto ? (
                   <Menu
                     trigger={
-                      <Button size="sm" variant="ghost" className="text-dim">
-                        {auto ? <ShieldCheck className="size-4" /> : <Hand className="size-4" />}
-                        {auto ? t('Automatic') : t('Ask every time')}
+                      <Button size="sm" variant="ghost" className="flex-none text-dim">
+                        <ModeIcon className="size-4" />
+                        {modes[now][0]}
                       </Button>
                     }
-                    items={[
-                      {
-                        label: (
-                          <>
-                            {t('Automatic')}
-                            <span className="block text-sm text-dim">
-                              {t('Does what you ask for. Asks before other changes.')}
-                            </span>
-                          </>
-                        ),
-                        checked: auto,
-                        onClick: () => pickMode('auto'),
-                      },
-                      {
-                        label: (
-                          <>
-                            {t('Ask every time')}
-                            <span className="block text-sm text-dim">{t('Every change waits for you.')}</span>
-                          </>
-                        ),
-                        checked: !auto,
-                        onClick: () => pickMode('ask'),
-                      },
-                    ]}
+                    items={(['auto', 'plan', 'ask'] as const).map((m) => ({
+                      label: (
+                        <>
+                          {modes[m][0]}
+                          <span className="block text-sm text-dim">{modes[m][1]}</span>
+                        </>
+                      ),
+                      checked: now === m,
+                      onClick: () => pickMode(m),
+                    }))}
                   />
                 ) : (
                   <span className="px-2 text-sm text-dim">{t('Every change waits for you.')}</span>
                 )}
+                <PickModel value={c ? { modelId: c.modelId, effort: c.effort } : use} onChange={pickUse} />
                 <span className="flex-1" />
                 {left !== null && left <= 10 && (
                   <span className="text-sm text-dim">

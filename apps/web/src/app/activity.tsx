@@ -46,6 +46,7 @@ const things: Record<string, string> = {
   'server.minecraft.content': msg('Plugin or mod'),
   'server.automation': msg('Automation'),
   'server.backup': msg('Backup'),
+  'server.version': msg('Version'),
   'server.database': msg('Database'),
   'server.firewall': msg('Firewall'),
   'server.network': msg('Port'),

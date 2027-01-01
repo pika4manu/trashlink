@@ -22497,6 +22497,345 @@
     }
    }
   },
+  "/api/v1/servers/{serverId}/versions": {
+   "get": {
+    "operationId": "getServersServerIdVersions",
+    "summary": "States of the server from before the assistant changed it, newest first",
+    "tags": [
+     "Versions"
+    ],
+    "description": "Requires `server.backups.read`.",
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "pattern": "^([0-9a-f]{8}|[0-9a-f-]{36})$"
+      },
+      "in": "path",
+      "name": "serverId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "kind": {
+              "type": "string",
+              "enum": [
+               "assistant",
+               "undo",
+               "redo"
+              ]
+             },
+             "steps": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "tool": {
+                 "type": "string"
+                },
+                "input": {
+                 "type": "object",
+                 "propertyNames": {
+                  "type": "string"
+                 },
+                 "additionalProperties": {}
+                },
+                "failed": {
+                 "type": "boolean"
+                }
+               },
+               "required": [
+                "tool",
+                "input",
+                "failed"
+               ],
+               "additionalProperties": false
+              }
+             },
+             "user": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "size": {
+              "type": "number"
+             },
+             "undone": {
+              "type": "boolean"
+             },
+             "createdAt": {
+              "type": "string",
+              "format": "date-time"
+             }
+            },
+            "required": [
+             "id",
+             "kind",
+             "steps",
+             "user",
+             "size",
+             "undone",
+             "createdAt"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "limit": {
+           "type": "number"
+          },
+          "stored": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "items",
+          "limit",
+          "stored"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/servers/{serverId}/versions/{versionId}/restore": {
+   "post": {
+    "operationId": "postServersServerIdVersionsVersionIdRestore",
+    "summary": "Put files and startup settings back to this state. Worlds, databases and uploads stay.",
+    "tags": [
+     "Versions"
+    ],
+    "description": "Requires `server.backups.restore`.",
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "pattern": "^([0-9a-f]{8}|[0-9a-f-]{36})$"
+      },
+      "in": "path",
+      "name": "serverId",
+      "required": true
+     },
+     {
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "in": "path",
+      "name": "versionId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "202": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "jobId": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "jobId"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/servers/{serverId}/versions/{versionId}": {
+   "delete": {
+    "operationId": "deleteServersServerIdVersionsVersionId",
+    "summary": "Forget a version. The server stays as it is.",
+    "tags": [
+     "Versions"
+    ],
+    "description": "Requires `server.backups.delete`.",
+    "parameters": [
+     {
+      "schema": {
+       "type": "string",
+       "pattern": "^([0-9a-f]{8}|[0-9a-f-]{36})$"
+      },
+      "in": "path",
+      "name": "serverId",
+      "required": true
+     },
+     {
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "in": "path",
+      "name": "versionId",
+      "required": true
+     }
+    ],
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "No content"
+     },
+     "4XX": {
+      "description": "Default Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "type": {
+           "type": "string"
+          },
+          "title": {
+           "type": "string"
+          },
+          "status": {
+           "type": "number"
+          },
+          "code": {
+           "type": "string"
+          },
+          "params": {
+           "type": "object",
+           "propertyNames": {
+            "type": "string"
+           },
+           "additionalProperties": {}
+          }
+         },
+         "required": [
+          "type",
+          "title",
+          "status",
+          "code",
+          "params"
+         ],
+         "additionalProperties": false
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/servers/{serverId}/databases": {
    "get": {
     "operationId": "getServersServerIdDatabases",
@@ -51393,13 +51732,61 @@
           },
           "waiting": {
            "type": "number"
+          },
+          "models": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "name": {
+              "type": "string"
+             },
+             "effort": {
+              "type": "boolean"
+             }
+            },
+            "required": [
+             "id",
+             "name",
+             "effort"
+            ],
+            "additionalProperties": false
+           }
+          },
+          "usual": {
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "id": {
+               "type": "string"
+              },
+              "effort": {
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "id",
+              "effort"
+             ],
+             "additionalProperties": false
+            },
+            {
+             "type": "null"
+            }
+           ]
           }
          },
          "required": [
           "available",
           "auto",
           "messages",
-          "waiting"
+          "waiting",
+          "models",
+          "usual"
          ],
          "additionalProperties": false
         }
@@ -51530,7 +51917,29 @@
               "type": "string",
               "enum": [
                "auto",
-               "ask"
+               "ask",
+               "plan"
+              ]
+             },
+             "modelId": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "effort": {
+              "anyOf": [
+               {
+                "type": "string",
+                "enum": [
+                 "low",
+                 "medium",
+                 "high"
+                ]
+               },
+               {
+                "type": "null"
+               }
               ]
              },
              "status": {
@@ -51570,6 +51979,8 @@
              "title",
              "kind",
              "mode",
+             "modelId",
+             "effort",
              "status",
              "serverId",
              "error",
@@ -51676,7 +52087,35 @@
           "type": "string",
           "enum": [
            "auto",
-           "ask"
+           "ask",
+           "plan"
+          ]
+         },
+         "modelId": {
+          "anyOf": [
+           {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "effort": {
+          "anyOf": [
+           {
+            "type": "string",
+            "enum": [
+             "low",
+             "medium",
+             "high"
+            ]
+           },
+           {
+            "type": "null"
+           }
           ]
          }
         },
@@ -51803,7 +52242,29 @@
            "type": "string",
            "enum": [
             "auto",
-            "ask"
+            "ask",
+            "plan"
+           ]
+          },
+          "modelId": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "effort": {
+           "anyOf": [
+            {
+             "type": "string",
+             "enum": [
+              "low",
+              "medium",
+              "high"
+             ]
+            },
+            {
+             "type": "null"
+            }
            ]
           },
           "status": {
@@ -51944,6 +52405,33 @@
           },
           "partial": {
            "type": "string"
+          },
+          "versions": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "serverId": {
+              "type": "string"
+             },
+             "messageId": {
+              "type": "string"
+             },
+             "undone": {
+              "type": "boolean"
+             }
+            },
+            "required": [
+             "id",
+             "serverId",
+             "messageId",
+             "undone"
+            ],
+            "additionalProperties": false
+           }
           }
          },
          "required": [
@@ -51951,13 +52439,16 @@
           "title",
           "kind",
           "mode",
+          "modelId",
+          "effort",
           "status",
           "serverId",
           "error",
           "errorParams",
           "updatedAt",
           "messages",
-          "partial"
+          "partial",
+          "versions"
          ],
          "additionalProperties": false
         }
@@ -52007,7 +52498,7 @@
    },
    "patch": {
     "operationId": "patchAssistantChatsChatId",
-    "summary": "Rename a conversation or change what the assistant may do alone",
+    "summary": "Rename a conversation, or change its model and what the assistant may do alone",
     "tags": [
      "Assistant"
     ],
@@ -52027,7 +52518,35 @@
           "type": "string",
           "enum": [
            "auto",
-           "ask"
+           "ask",
+           "plan"
+          ]
+         },
+         "modelId": {
+          "anyOf": [
+           {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "effort": {
+          "anyOf": [
+           {
+            "type": "string",
+            "enum": [
+             "low",
+             "medium",
+             "high"
+            ]
+           },
+           {
+            "type": "null"
+           }
           ]
          }
         }
@@ -52207,7 +52726,35 @@
           "type": "string",
           "enum": [
            "auto",
-           "ask"
+           "ask",
+           "plan"
+          ]
+         },
+         "modelId": {
+          "anyOf": [
+           {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "effort": {
+          "anyOf": [
+           {
+            "type": "string",
+            "enum": [
+             "low",
+             "medium",
+             "high"
+            ]
+           },
+           {
+            "type": "null"
+           }
           ]
          }
         },
@@ -52467,6 +53014,10 @@
          "always": {
           "default": false,
           "type": "boolean"
+         },
+         "eula": {
+          "default": false,
+          "type": "boolean"
          }
         },
         "required": [
@@ -52596,6 +53147,14 @@
             "default": true,
             "type": "boolean"
            },
+           "choice": {
+            "default": false,
+            "type": "boolean"
+           },
+           "effort": {
+            "default": false,
+            "type": "boolean"
+           },
            "id": {
             "type": "string"
            },
@@ -52616,6 +53175,8 @@
            "context",
            "extra",
            "enabled",
+           "choice",
+           "effort",
            "id",
            "hasKey",
            "lastError"
@@ -52724,6 +53285,14 @@
          },
          "enabled": {
           "default": true,
+          "type": "boolean"
+         },
+         "choice": {
+          "default": false,
+          "type": "boolean"
+         },
+         "effort": {
+          "default": false,
           "type": "boolean"
          }
         },
@@ -52857,6 +53426,12 @@
           "additionalProperties": {}
          },
          "enabled": {
+          "type": "boolean"
+         },
+         "choice": {
+          "type": "boolean"
+         },
+         "effort": {
           "type": "boolean"
          }
         }

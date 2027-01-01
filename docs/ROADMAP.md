@@ -239,6 +239,9 @@ Each tool can be switched per installation, egg and server, and uses the phase 4
 - [x] 10.2 Chat on every page with tools for the whole API and for plugins, approvals and a second check
 - [x] 10.3 Setup of a server from a description
 - [x] 10.4 Repair after a crash
+- [x] 10.5 Plans to approve, a checklist of the work, and a card with the address at the end
+- [x] 10.6 Versions of a server: undo what the assistant changed, without touching worlds
+- [x] 10.7 Choice of model and effort in the chat
 
 ## Known problems and next steps
 

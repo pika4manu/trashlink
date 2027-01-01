@@ -31,6 +31,7 @@ export interface _Migrations {
 }
 
 export interface AiActions {
+  accepted: Generated<boolean>;
   call_id: string;
   changes: boolean;
   chat_id: string;
@@ -52,12 +53,14 @@ export interface AiActions {
 export interface AiChats {
   allowed: Generated<string[]>;
   created_at: Generated<Timestamp>;
+  effort: string | null;
   error: string | null;
   error_params: Generated<Json>;
   id: string;
   job_id: string | null;
   kind: Generated<string>;
   mode: Generated<string>;
+  model_id: string | null;
   server_id: string | null;
   status: Generated<string>;
   title: string;
@@ -75,8 +78,10 @@ export interface AiMessages {
 }
 
 export interface AiModels {
+  choice: Generated<boolean>;
   context: Generated<number>;
   created_at: Generated<Timestamp>;
+  effort: Generated<boolean>;
   enabled: Generated<boolean>;
   extra: Generated<Json>;
   id: string;
@@ -252,6 +257,7 @@ export interface Backups {
   snapshot_id: string | null;
   status: Generated<string>;
   verified_at: Timestamp | null;
+  version: Generated<boolean>;
 }
 
 export interface BackupTargets {
@@ -844,6 +850,20 @@ export interface ServerVariables {
   value: string;
 }
 
+export interface ServerVersions {
+  backup_id: string;
+  chat_id: string | null;
+  created_at: Generated<Timestamp>;
+  id: string;
+  kind: string;
+  message_id: string | null;
+  server_id: string;
+  settings: Json;
+  steps: Generated<Json>;
+  undone_by: string | null;
+  user_id: string | null;
+}
+
 export interface Sessions {
   created_at: Generated<Timestamp>;
   device_hash: Buffer | null;
@@ -1311,6 +1331,7 @@ export interface DB {
   server_prefs: ServerPrefs;
   server_templates: ServerTemplates;
   server_variables: ServerVariables;
+  server_versions: ServerVersions;
   servers: Servers;
   sessions: Sessions;
   settings: Settings;

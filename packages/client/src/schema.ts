@@ -2632,6 +2632,66 @@ export interface paths {
         patch: operations["patchAdminBackupTargetsTargetId"];
         trace?: never;
     };
+    "/api/v1/servers/{serverId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * States of the server from before the assistant changed it, newest first
+         * @description Requires `server.backups.read`.
+         */
+        get: operations["getServersServerIdVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{serverId}/versions/{versionId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put files and startup settings back to this state. Worlds, databases and uploads stay.
+         * @description Requires `server.backups.restore`.
+         */
+        post: operations["postServersServerIdVersionsVersionIdRestore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/servers/{serverId}/versions/{versionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Forget a version. The server stays as it is.
+         * @description Requires `server.backups.delete`.
+         */
+        delete: operations["deleteServersServerIdVersionsVersionId"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/servers/{serverId}/databases": {
         parameters: {
             query?: never;
@@ -6402,7 +6462,7 @@ export interface paths {
         delete: operations["deleteAssistantChatsChatId"];
         options?: never;
         head?: never;
-        /** Rename a conversation or change what the assistant may do alone */
+        /** Rename a conversation, or change its model and what the assistant may do alone */
         patch: operations["patchAssistantChatsChatId"];
         trace?: never;
     };
@@ -17097,6 +17157,145 @@ export interface operations {
                 };
             };
         };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getServersServerIdVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            id: string;
+                            /** @enum {string} */
+                            kind: "assistant" | "undo" | "redo";
+                            steps: {
+                                tool: string;
+                                input: {
+                                    [key: string]: unknown;
+                                };
+                                failed: boolean;
+                            }[];
+                            user: string | null;
+                            size: number;
+                            undone: boolean;
+                            /** Format: date-time */
+                            createdAt: string;
+                        }[];
+                        limit: number;
+                        stored: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    postServersServerIdVersionsVersionIdRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        jobId: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        type: string;
+                        title: string;
+                        status: number;
+                        code: string;
+                        params: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    deleteServersServerIdVersionsVersionId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverId: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description No content */
             204: {
@@ -28621,6 +28820,15 @@ export interface operations {
                             limit: number;
                         } | null;
                         waiting: number;
+                        models: {
+                            id: string;
+                            name: string;
+                            effort: boolean;
+                        }[];
+                        usual: {
+                            id: string;
+                            effort: boolean;
+                        } | null;
                     };
                 };
             };
@@ -28670,7 +28878,9 @@ export interface operations {
                             /** @enum {string} */
                             kind: "chat" | "repair";
                             /** @enum {string} */
-                            mode: "auto" | "ask";
+                            mode: "auto" | "ask" | "plan";
+                            modelId: string | null;
+                            effort: ("low" | "medium" | "high") | null;
                             /** @enum {string} */
                             status: "idle" | "running" | "waiting";
                             serverId: string | null;
@@ -28720,7 +28930,9 @@ export interface operations {
                     /** @default null */
                     serverId?: string | null;
                     /** @enum {string} */
-                    mode?: "auto" | "ask";
+                    mode?: "auto" | "ask" | "plan";
+                    modelId?: string | null;
+                    effort?: ("low" | "medium" | "high") | null;
                 };
             };
         };
@@ -28778,7 +28990,9 @@ export interface operations {
                         /** @enum {string} */
                         kind: "chat" | "repair";
                         /** @enum {string} */
-                        mode: "auto" | "ask";
+                        mode: "auto" | "ask" | "plan";
+                        modelId: string | null;
+                        effort: ("low" | "medium" | "high") | null;
                         /** @enum {string} */
                         status: "idle" | "running" | "waiting";
                         serverId: string | null;
@@ -28811,6 +29025,12 @@ export interface operations {
                             }[];
                         }[];
                         partial: string;
+                        versions: {
+                            id: string;
+                            serverId: string;
+                            messageId: string;
+                            undone: boolean;
+                        }[];
                     };
                 };
             };
@@ -28884,7 +29104,9 @@ export interface operations {
                 "application/json": {
                     title?: string;
                     /** @enum {string} */
-                    mode?: "auto" | "ask";
+                    mode?: "auto" | "ask" | "plan";
+                    modelId?: string | null;
+                    effort?: ("low" | "medium" | "high") | null;
                 };
             };
         };
@@ -28933,7 +29155,9 @@ export interface operations {
                     /** @default null */
                     serverId?: string | null;
                     /** @enum {string} */
-                    mode?: "auto" | "ask";
+                    mode?: "auto" | "ask" | "plan";
+                    modelId?: string | null;
+                    effort?: ("low" | "medium" | "high") | null;
                 };
             };
         };
@@ -29058,6 +29282,8 @@ export interface operations {
                     allow: boolean;
                     /** @default false */
                     always?: boolean;
+                    /** @default false */
+                    eula?: boolean;
                 };
             };
         };
@@ -29116,6 +29342,10 @@ export interface operations {
                         };
                         /** @default true */
                         enabled: boolean;
+                        /** @default false */
+                        choice: boolean;
+                        /** @default false */
+                        effort: boolean;
                         id: string;
                         hasKey: boolean;
                         lastError: string | null;
@@ -29165,6 +29395,10 @@ export interface operations {
                     };
                     /** @default true */
                     enabled?: boolean;
+                    /** @default false */
+                    choice?: boolean;
+                    /** @default false */
+                    effort?: boolean;
                 };
             };
         };
@@ -29258,6 +29492,8 @@ export interface operations {
                         [key: string]: unknown;
                     };
                     enabled?: boolean;
+                    choice?: boolean;
+                    effort?: boolean;
                 };
             };
         };

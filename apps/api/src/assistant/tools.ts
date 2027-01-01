@@ -25,6 +25,8 @@ export interface Tool<S extends z.ZodObject = any> {
   needs?: ServerPermission | ((i: z.output<S>, c: Ctx) => string | null)
   /** What "always allow in this conversation" covers. */
   kind?: (i: z.output<S>) => string
+  /** The server whose files or startup settings it changes, so the state before can be kept. */
+  saves?: (i: z.output<S>) => string | null
   /** Where the text comes from, when people outside wrote it. */
   untrusted?: string
   run(i: z.output<S>, c: Ctx): Promise<unknown>
@@ -246,6 +248,7 @@ export const tools: Record<string, Tool> = {
     needs: 'server.files.write',
     changes: true,
     sensitive: (i) => isEula(i.path),
+    saves: (i) => i.server,
     input: z.object({ server, path, content: z.string().max(1_000_000) }),
     async run(i, c) {
       const to = `${S(i.server)}/files/content${q({ path: i.path })}`
@@ -264,6 +267,7 @@ export const tools: Record<string, Tool> = {
     needs: 'server.files.write',
     changes: true,
     sensitive: (i) => isEula(i.path),
+    saves: (i) => i.server,
     input: z.object({
       server,
       path,
@@ -286,6 +290,7 @@ export const tools: Record<string, Tool> = {
     description: 'Moves files or folders to the recycle bin.',
     needs: 'server.files.delete',
     changes: true,
+    saves: (i) => i.server,
     input: z.object({ server, paths: z.array(path).min(1).max(100) }),
     run: async (i, c) =>
       started(c, await request(c, 'POST', `${S(i.server)}/files/jobs/delete`, { paths: i.paths })),
@@ -602,6 +607,7 @@ export const tools: Record<string, Tool> = {
       'Installs or updates plugins, mods, datapacks or resource packs with everything they depend on, in versions that fit the server. Waits until it is done. The server loads them at the next start.',
     needs: 'server.content.manage',
     changes: true,
+    saves: (i) => i.server,
     input: z.object({
       server,
       kind: z.enum(['plugin', 'mod', 'datapack', 'resourcepack']),
@@ -631,6 +637,7 @@ export const tools: Record<string, Tool> = {
       'Changes the software or version of a Minecraft server, for example to `paper` or `fabric`, with a backup before. Check it first with POST /servers/{serverId}/minecraft/software/check.',
     needs: 'server.content.manage',
     changes: true,
+    saves: (i) => i.server,
     input: z.object({
       server,
       software: z.string().max(30),
@@ -652,6 +659,7 @@ export const tools: Record<string, Tool> = {
     needs: 'server.content.manage',
     changes: true,
     kind: (i) => `minecraft_setup:${i.setup}`,
+    saves: (i) => i.server,
     input: z.object({
       server,
       setup: z.enum(Object.keys(setupSettings) as [string]),
@@ -679,6 +687,49 @@ export const tools: Record<string, Tool> = {
       await request(c, 'POST', `${S(i.server)}/minecraft/eula`, { accept: true })
       return 'Accepted by the person.'
     },
+  }),
+
+  propose_plan: tool({
+    description:
+      'Shows the person a plan with one button before you build something. They see what they get and why, and accept the EULA of Minecraft with it if one is needed. Look first, so that every item really exists and fits: you may not change the plan afterwards without asking. Write it in the language of the person.',
+    changes: true,
+    sensitive: true,
+    input: z.object({
+      title: z.string().min(1).max(80).describe('What will be there, for example "Survival for 10 friends"'),
+      items: z
+        .array(
+          z.object({
+            name: z.string().min(1).max(80).describe('For example "Paper 1.21.8" or "LuckPerms"'),
+            purpose: z.string().min(1).max(200).describe('What it is good for, in plain words'),
+          }),
+        )
+        .min(1)
+        .max(20),
+      steps: z.array(z.string().min(1).max(80)).min(1).max(10).describe('What you will do, in order'),
+      minecraft_eula: z
+        .boolean()
+        .default(false)
+        .describe('true if a Minecraft server will run that has no accepted EULA yet'),
+    }),
+    run: async () =>
+      'The person read and approved this plan. Carry it out now and change nothing else. Call show_progress with its steps first.',
+  }),
+  show_progress: tool({
+    description:
+      'Shows the person a checklist of your work. Use it for tasks with several steps. Call it again with all steps whenever one is finished or begins, together with the next tool. One step is active at a time. At the end all are done, or open if they did not work.',
+    input: z.object({
+      steps: z
+        .array(z.object({ text: z.string().min(1).max(80), state: z.enum(['done', 'active', 'open']) }))
+        .min(1)
+        .max(12),
+    }),
+    run: async () => 'Shown.',
+  }),
+  show_server: tool({
+    description:
+      'Shows the person a card with the state and the address of a server or website and buttons to copy and open it. Use it once at the end when something new is ready to use, instead of writing the address.',
+    input: z.object({ server }),
+    run: async (i, c) => brief(await get(c, S(i.server))),
   }),
 
   find_actions: tool({
@@ -727,6 +778,9 @@ export const tools: Record<string, Tool> = {
       return o.policy && 'server' in o.policy && o.policy.server !== true ? o.policy.server : null
     },
     kind: (i) => `${i.method} ${templated(i.path)}`,
+    saves: (i) =>
+      /^\/servers\/([0-9a-f-]{8,36})\/(?:files|startup|minecraft|git|site)(?:\/|$)/i.exec(i.path)?.[1] ??
+      null,
     untrusted: 'panel',
     async run(i, c) {
       // The router decodes the path once more, so nothing may hide in it.

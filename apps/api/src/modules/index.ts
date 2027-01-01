@@ -30,6 +30,7 @@ import settings from './settings.ts'
 import sites from './sites/index.ts'
 import support from './support.ts'
 import system from './system.ts'
+import versions from './versions.ts'
 import vmAdmin from './vm/admin.ts'
 import vms from './vm/machines.ts'
 import webhooks from './webhooks.ts'
@@ -48,6 +49,7 @@ export const modules: ((app: FastifyInstance) => void | Promise<void>)[] = [
   files,
   desktop,
   backups,
+  versions,
   databases,
   infra,
   settings,

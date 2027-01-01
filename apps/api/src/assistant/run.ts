@@ -18,6 +18,7 @@ import { notifyUsers } from '../core/notify.ts'
 import { type Actor, askAssistantGate, loadServer, serverAccess } from '../core/policy.ts'
 import { getSetting } from '../core/settings.ts'
 import { db } from '../db/index.ts'
+import { addStep, type Step, saveVersion } from '../modules/versions.ts'
 import { described } from '../plugins/manager.ts'
 import { assertShare, available, count, pickModel, placeOf } from './access.ts'
 import { type Call, complete, type Message, type Model } from './llm.ts'
@@ -156,6 +157,71 @@ export function history([messages, actions]: Rows, model: Model, used: number): 
   return out
 }
 
+// ── What can be undone ────────────────────────────────────────────────────
+/** What was changed, short enough for a list and without the contents of files. */
+function step(a: Action, failed: boolean): Step {
+  const i = a.input as Record<string, any>
+  const name = (v: unknown) => (typeof v === 'string' ? v.slice(0, 160) : undefined)
+  return {
+    tool: a.tool,
+    input: {
+      ...Object.fromEntries(
+        ['path', 'name', 'purpose', 'method', 'setup', 'software', 'version'].flatMap((k) =>
+          name(i[k]) ? [[k, name(i[k])]] : [],
+        ),
+      ),
+      ...(Array.isArray(i.paths) ? { paths: i.paths.slice(0, 10).map(name) } : {}),
+      ...(Array.isArray(i.items)
+        ? { items: i.items.slice(0, 30).map((x) => ({ name: name(x?.name) })) }
+        : {}),
+    },
+    ...(failed ? { failed } : {}),
+  }
+}
+/** Keeps how a server was before the first change that one message leads to. Null: not for this action. */
+async function keepBefore(chat: Chat, a: Action, [messages]: Rows, actor: Actor, signal: AbortSignal) {
+  const id = tools[a.tool]?.saves?.(a.input as any)
+  if (!id || !(await getSetting('assistant')).versions) return null
+  const access = await serverAccess(actor, id)
+  const message = messages.findLast((m) => m.role === 'user')
+  if (!access || !message) return null
+  const have = await db
+    .selectFrom('server_versions')
+    .select('id')
+    .where('server_id', '=', access.server.id)
+    .where('message_id', '=', message.id)
+    .where('kind', '=', 'assistant')
+    .executeTakeFirst()
+  if (have) return have.id
+  return saveVersion(
+    access.server,
+    { kind: 'assistant', userId: actor.userId, chatId: chat.id, messageId: message.id },
+    { id: chat.job_id!, actor_id: actor.userId, server_id: access.server.id },
+    signal,
+  )
+}
+
+// ── Plans ─────────────────────────────────────────────────────────────────
+type PlanInput = { title: string; items: { name: string; purpose: string }[]; steps: string[] }
+/** The newest plan that the person approved. */
+const planOf = (actions: Action[]) =>
+  actions.findLast((a) => a.tool === 'propose_plan' && a.status === 'done')
+/** The EULA was accepted with a plan. That counts for servers that were made for it, and for the one it was about. */
+const eulaCovered = (chat: Chat, actions: Action[], a: Action) => {
+  const plan = planOf(actions)
+  const id = (a.input as { server?: string }).server
+  return (
+    a.tool === 'accept_minecraft_eula' &&
+    !!plan?.accepted &&
+    !!id &&
+    (chat.server_id === id ||
+      actions.some(
+        (x) =>
+          x.tool === 'create_server' && x.status === 'done' && x.id > plan.id && !!x.result?.includes(id),
+      ))
+  )
+}
+
 // ── Who decides ───────────────────────────────────────────────────────────
 /**
  * A second look at what the assistant wants to change. It sees the words of the person and the actions, not the files and
@@ -169,6 +235,7 @@ async function judge(
   signal: AbortSignal,
 ) {
   const ask = (why: string | null = null) => list.map(() => ({ run: false, why }))
+  const plan = planOf(before)
   const people = messages.flatMap((m, i) => {
     if (m.role !== 'user') return []
     const meta = m.meta as MessageMeta
@@ -198,6 +265,7 @@ async function judge(
           role: 'user',
           content: JSON.stringify({
             conversation: people.slice(-12),
+            ...(plan ? { plan: plan.input as unknown as PlanInput } : {}),
             ...(fix
               ? {
                   allowance: `The server ${chat.server_id} crashed. Its owner allows repairs of this server without a click: a backup, changed configuration files and startup settings, updating, disabling or reinstalling a faulty plugin or mod, another Java version, starting and restarting it. Not allowed: deleting worlds, player data, databases or backups, changing access, limits or the version of a world, or touching anything else.`,
@@ -290,8 +358,12 @@ const setAction = (id: string, set: Partial<{ status: string; reason: string | n
     .where('id', '=', id)
     .execute()
 
+/** Plan mode: nothing changes between a message and the plan for it. */
+const plansFirst = (chat: Chat, a: Action) => chat.mode === 'plan' && a.tool !== 'propose_plan'
 /** Goes through the open actions in their order. False when a person has to decide first. */
 async function act(chat: Chat, actor: Actor, signal: AbortSignal): Promise<boolean> {
+  let unsaved = ''
+  const without = new Set<string>()
   for (;;) {
     const all = await rows(chat.id)
     const open = all[1].filter((a) => ['queued', 'waiting', 'approved'].includes(a.status))
@@ -307,6 +379,12 @@ async function act(chat: Chat, actor: Actor, signal: AbortSignal): Promise<boole
       for (const x of list) {
         const no = await refused(tools[x.tool]!, x.input, ctx)
         if (no) await setAction(x.id, { status: 'failed', result: no })
+        else if (plansFirst(chat, x))
+          await setAction(x.id, {
+            status: 'failed',
+            result: 'Nothing was changed: the person wants to read a plan first. Call propose_plan.',
+          })
+        else if (eulaCovered(chat, all[1], x)) await setAction(x.id, { status: 'approved' })
         else if (x.sensitive) await setAction(x.id, { status: 'waiting' })
         else if (x.kind && chat.allowed.includes(x.kind)) await setAction(x.id, { status: 'approved' })
         else ask.push(x)
@@ -327,6 +405,19 @@ async function act(chat: Chat, actor: Actor, signal: AbortSignal): Promise<boole
     const t = tools[a.tool]!
     let status = 'done'
     let result: string
+    let version: string | null = null
+    const place = t.saves?.(a.input as any)
+    if (place && !without.has(place))
+      try {
+        version = await keepBefore(chat, a, all, actor, signal)
+      } catch (e) {
+        // Some servers have no place for it, for example while their node has no storage for backups.
+        log.warn({ err: e, chat: chat.id }, 'the state before a change could not be kept')
+        if (signal.aborted) throw e
+        without.add(place)
+        unsaved = 'The state before this could not be kept, so it cannot be undone with one click.'
+      }
+    signal.throwIfAborted()
     try {
       result = wrap(await t.run(t.input.parse(a.input), ctx), t.untrusted)
     } catch (e) {
@@ -336,6 +427,22 @@ async function act(chat: Chat, actor: Actor, signal: AbortSignal): Promise<boole
         log.error({ err: e, tool: a.tool }, 'tool of the assistant failed')
         result = 'Error: this did not work because of a problem in the panel.'
       }
+    }
+    if (version) await addStep(version, step(a, status === 'failed'))
+    else if (unsaved) {
+      result += `\n${unsaved}`
+      unsaved = ''
+    }
+    if (a.tool === 'propose_plan' && status === 'done') {
+      // The plan is what they asked for now. Going on needs no second one.
+      if (chat.mode === 'plan') {
+        chat.mode = 'auto'
+        await db.updateTable('ai_chats').set({ mode: 'auto' }).where('id', '=', chat.id).execute()
+      }
+      if ((a.input as { minecraft_eula?: boolean }).minecraft_eula)
+        result += a.accepted
+          ? ' They accepted the EULA of Minecraft with it.'
+          : ' They did not accept the EULA of Minecraft yet.'
     }
     if (signal.aborted) {
       await setAction(a.id, { status, result: clean(result) })
@@ -364,16 +471,20 @@ async function think(chat: Chat, actor: Actor, signal: AbortSignal): Promise<boo
   const all = await rows(chat.id)
   const last = all[0].findLast((m) => m.role === 'user')?.meta as MessageMeta | undefined
   const place = await placeOf(last?.serverId ?? chat.server_id)
-  const model = await pickModel(actor, place, chat.kind === 'repair' ? 'repair' : 'chat')
+  const model = await pickModel(actor, place, chat.kind === 'repair' ? 'repair' : 'chat', chat)
   const s = await getSetting('assistant')
   const server = chat.kind === 'repair' && chat.server_id ? await serverAccess(actor, chat.server_id) : null
-  const specs = allTools.filter((t) => chat.kind !== 'repair' || !t.name.startsWith('create_'))
+  const specs = allTools.filter(
+    (t) => chat.kind !== 'repair' || !/^(create_|propose_plan|show_)/.test(t.name),
+  )
   const intro = system({
     panel: (await getSetting('general')).name,
     person: actor,
     instructions: s.instructions,
     addons: described(),
-    auto: s.auto && chat.mode === 'auto',
+    auto: s.auto && chat.mode !== 'ask',
+    plan: chat.mode === 'plan',
+    undo: s.versions > 0,
     repair: server ? { id: server.server.id, name: server.server.name, fix: chat.mode === 'auto' } : null,
   })
   const fixed = (intro.length + JSON.stringify(specs).length) / 3.4

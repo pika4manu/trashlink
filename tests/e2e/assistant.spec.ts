@@ -4,6 +4,14 @@ import { expect, test } from '@playwright/test'
 import { api, dialog, echoServer, origin, unique, until, watch } from './lib.ts'
 
 type Step = { text?: string; calls?: [string, object][] }
+const list = ['Write the configuration', 'Add the plugins', 'Start it and check the console'].map(
+  (text, i) => ({
+    text,
+    state: i ? 'open' : 'active',
+  }),
+)
+const at = (n: number) =>
+  list.map(({ text }, i) => ({ text, state: i < n ? 'done' : i === n ? 'active' : 'open' }))
 /** Stands in for a model. Each task has a script, and the second look allows what the task names. */
 const scripts: Record<string, (id: string) => Step[]> = {
   'Say hello': (server) => [
@@ -32,6 +40,46 @@ const scripts: Record<string, (id: string) => Step[]> = {
         ]),
     },
     { text: 'Both servers are in the bin.' },
+  ],
+  'Build a lobby': (server) => [
+    { text: 'I look at what is there first.', calls: [['list_files', { server }]] },
+    {
+      calls: [
+        [
+          'propose_plan',
+          {
+            title: 'Lobby for 10 friends',
+            items: [
+              { name: 'Paper 1.21.8', purpose: 'The server software. Fast, and runs all plugins you need.' },
+              { name: 'EssentialsX', purpose: 'Homes, warps and kits' },
+              { name: 'LuckPerms', purpose: 'Ranks for you and your friends' },
+            ],
+            steps: list.map((s) => s.text),
+            minecraft_eula: true,
+          },
+        ],
+      ],
+    },
+    {
+      calls: [
+        ['show_progress', { steps: list }],
+        ['write_file', { server, path: 'config.txt', content: 'motd=new\n' }],
+      ],
+    },
+    {
+      calls: [
+        ['show_progress', { steps: at(1) }],
+        ['write_file', { server, path: 'plugins/ranks/new.yml', content: 'a: 1\n' }],
+        ['power', { server, action: 'restart' }],
+      ],
+    },
+    {
+      calls: [
+        ['show_progress', { steps: at(3) }],
+        ['show_server', { server }],
+      ],
+    },
+    { text: 'Your lobby is ready. Send the address to your friends.' },
   ],
   'Create a website': () => [
     { calls: [['create_website', { name: 'Sports club', type: 'static' }]] },
@@ -62,7 +110,7 @@ test.beforeAll(async () => {
     if (system.startsWith('You guard')) {
       const all = JSON.parse(messages[1].content)
       const asked = all.conversation.at(-1)?.person ?? ''
-      const ok = all.allowance || /Say hello|Delete both|Create a website/.test(asked)
+      const ok = all.allowance || all.plan || /Say hello|Delete both|Create a website/.test(asked)
       step = {
         text: JSON.stringify(
           all.actions.map((a: any) => ({
@@ -176,6 +224,79 @@ test('works on the open page, which stays open', async ({ page: p }) => {
   await expect(chat.getByText('Hello.', { exact: true })).toBeVisible({ timeout: 20_000 })
   await expect(p).toHaveURL(/servers\/new$/)
   await shot(p, 'create')
+  await call('DELETE', `/servers/${s.id}`)
+  w.check()
+})
+test('builds after one look at a plan, and undoes it without touching the world', async ({ page: p }) => {
+  const w = watch(p)
+  const call = api(p)
+  const s = await call('GET', `/servers/${(await echoServer(call, unique('lobby'))).id}`)
+  ids = s.id
+  const file = (path: string) => `/api/v1/servers/${s.id}/files/content?path=${path}`
+  const put = (path: string, data: string) =>
+    p.request.fetch(file(path), {
+      method: 'PUT',
+      data,
+      headers: { origin, 'content-type': 'application/octet-stream' },
+    })
+  const read = async (path: string) => {
+    const r = await p.request.get(file(path))
+    return r.ok() ? r.text() : r.status()
+  }
+  await call('POST', `/servers/${s.id}/files/mkdir`, { path: 'arena' })
+  await put('config.txt', 'motd=old\n')
+  await put('arena/level.dat', 'day 1')
+  const [m] = await call('GET', '/admin/assistant/models')
+  await call('PATCH', `/admin/assistant/models/${m.id}`, { effort: true })
+
+  await p.goto(`/servers/${s.id}`)
+  await p.getByRole('button', { name: 'Assistant', exact: true }).click()
+  const chat = p.getByRole('complementary', { name: 'Assistant' })
+  await chat.getByRole('button', { name: 'Automatic' }).click()
+  await p.getByRole('menuitem', { name: 'Plan first' }).click()
+  await chat.getByRole('button', { name: 'Usual effort' }).click()
+  await p.getByRole('menuitem', { name: 'High effort' }).click()
+  await chat.getByRole('textbox').fill('Build a lobby for 10 friends with homes and ranks')
+  await p.keyboard.press('Enter')
+  const plan = chat.getByRole('group', { name: 'Plan' })
+  await expect(plan.getByText('Lobby for 10 friends')).toBeVisible({ timeout: 20_000 })
+  await expect(plan.getByRole('button', { name: 'Build it' })).toBeDisabled()
+  await plan.getByRole('checkbox').check()
+  await shot(p, 'plan')
+  await plan.getByRole('button', { name: 'Build it' }).click()
+  await expect(chat.getByRole('group', { name: 'Progress' })).toContainText('Add the plugins')
+  await shot(p, 'progress')
+  await expect(chat.getByText('Your lobby is ready.')).toBeVisible({ timeout: 60_000 })
+  await expect(chat.getByRole('group', { name: s.name })).toContainText(String(s.address.port))
+  await expect(chat.getByRole('button', { name: 'High effort' })).toBeVisible()
+  await shot(p, 'ready')
+  expect(await read('config.txt')).toBe('motd=new\n')
+
+  // People play on before somebody undoes it
+  await put('arena/level.dat', 'day 2, longer')
+  await chat.getByRole('button', { name: 'Undo', exact: true }).click()
+  await dialog(p).getByRole('button', { name: 'Undo' }).click()
+  await expect(chat.getByText('Undone', { exact: true })).toBeVisible({ timeout: 60_000 })
+  expect([
+    await read('config.txt'),
+    await read('plugins/ranks/new.yml'),
+    await read('arena/level.dat'),
+  ]).toEqual(['motd=old\n', 404, 'day 2, longer'])
+  await until(call, `/servers/${s.id}`, (x) => x.status === 'running')
+  // They are no backups, and the page brings the work back
+  expect((await call('GET', `/servers/${s.id}/backups`)).items).toHaveLength(0)
+  await chat.getByRole('link', { name: 'Versions' }).click()
+  const main = p.locator('main')
+  await expect(main.getByText('Undone: Write config.txt')).toBeVisible()
+  await shot(p, 'versions')
+  await main.getByRole('button', { name: 'Undo', exact: true }).click()
+  await dialog(p).getByRole('button', { name: 'Undo' }).click()
+  await expect(main.getByText('Brought back: Write config.txt')).toBeVisible({ timeout: 60_000 })
+  await expect.poll(() => read('config.txt'), { timeout: 30_000 }).toBe('motd=new\n')
+  expect([await read('plugins/ranks/new.yml'), await read('arena/level.dat')]).toEqual([
+    'a: 1\n',
+    'day 2, longer',
+  ])
   await call('DELETE', `/servers/${s.id}`)
   w.check()
 })

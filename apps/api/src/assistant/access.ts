@@ -12,6 +12,12 @@ export type Purpose = 'chat' | 'repair' | 'check'
 
 const loadModels = () =>
   db.selectFrom('ai_models').selectAll().where('enabled', '=', true).orderBy('created_at').execute()
+export const efforts = ['low', 'medium', 'high'] as const
+/** What the person picked in a conversation. */
+export interface Choice {
+  model_id: string | null
+  effort: string | null
+}
 export const asModel = (r: Awaited<ReturnType<typeof loadModels>>[number]): Model => ({
   id: r.id,
   name: r.name,
@@ -19,7 +25,7 @@ export const asModel = (r: Awaited<ReturnType<typeof loadModels>>[number]): Mode
   model: r.model,
   key: r.key_enc ? decrypt(r.key_enc, keyContext(r.id)) : null,
   context: r.context,
-  extra: r.extra as Record<string, unknown>,
+  extra: { ...(r.extra as Record<string, unknown>) },
 })
 const rolesOf = async (userId: string) =>
   new Set(
@@ -71,19 +77,30 @@ setAssistantGate(async (server, permissions) => {
     throw new ApiError(403, 'assistant_off')
 })
 
-export async function pickModel(a: Actor, place: Place | null, purpose: Purpose): Promise<Model> {
+/** Models a person may pick. Administrators see all of them. */
+export const choices = async (a: Actor) => (await loadModels()).filter((m) => m.choice || a.grants.length)
+export async function pickModel(
+  a: Actor,
+  place: Place | null,
+  purpose: Purpose,
+  choice?: Choice,
+): Promise<Model> {
   const s = await getSetting('assistant')
   const list = await loadModels()
   const by = (id: string | null | undefined) => (id ? list.find((m) => m.id === id) : undefined)
+  const own = by(choice?.model_id)
   const usual =
     by((await rule(s, place, await rolesOf(a.userId)))?.model) ??
+    (own && (own.choice || a.grants.length) ? own : undefined) ??
     (purpose === 'repair' ? by(s.repairModel) : undefined) ??
     (a.grants.length ? by(s.adminModel) : undefined) ??
     by(s.model) ??
     list[0]
   const m = purpose === 'check' ? (by(s.checkModel) ?? usual) : usual
   if (!m) throw new ApiError(409, 'assistant_no_model')
-  return asModel(m)
+  const r = asModel(m)
+  if (purpose !== 'check' && m.effort && choice?.effort) r.extra.reasoning_effort = choice.effort
+  return r
 }
 export const placeOf = async (serverId: string | null | undefined) =>
   serverId

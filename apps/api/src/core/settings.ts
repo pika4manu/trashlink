@@ -102,6 +102,8 @@ export const settingGroups = {
     auto: z.boolean().default(true),
     /** After a crash, for servers without an own choice. */
     repair: z.enum(['off', 'suggest', 'fix']).default('off'),
+    /** How many states of each server are kept from before its changes. 0: none, so nothing can be undone. */
+    versions: z.number().int().min(0).max(100).default(10),
     repairsPerDay: z.number().int().min(1).max(50).default(3),
     /** For each person and day, administrators excluded. 0: no limit. */
     dailyMessages: z.number().int().min(0).max(100_000).default(100),

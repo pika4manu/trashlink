@@ -336,6 +336,7 @@ export function useServerNav(): Group[] {
   const look = useLook()
   const locale = useLocale()
   const tabs = useTabs('server.tab')
+  const ai = useAssistant()
   if (!s) return []
   if (s.vm) {
     const b = `/vms/${s.id}`
@@ -353,6 +354,8 @@ export function useServerNav(): Group[] {
     ]
   }
   const b = `/servers/${s.id}`
+  const versions = !!ai?.available &&
+    s.can('server.backups.read') && { to: `${b}/versions`, label: t('Versions'), icon: History }
   if (s.site)
     return [
       {
@@ -364,6 +367,7 @@ export function useServerNav(): Group[] {
           s.can('server.console.read') && { to: `${b}/log`, label: t('Log'), icon: Terminal },
           s.can('server.databases.read') && { to: `${b}/databases`, label: t('Databases'), icon: Database },
           s.can('server.backups.read') && { to: `${b}/backups`, label: t('Backups'), icon: Archive },
+          versions,
           s.can('server.automations.read') && {
             to: `${b}/automations`,
             label: t('Automations'),
@@ -384,6 +388,7 @@ export function useServerNav(): Group[] {
         s.can('server.console.read') && { to: b, label: t('Console'), icon: Terminal, exact: true },
         s.can('server.files.read') && { to: `${b}/files`, label: t('Files'), icon: Files },
         s.can('server.backups.read') && { to: `${b}/backups`, label: t('Backups'), icon: Archive },
+        versions,
         s.can('server.databases.read') && { to: `${b}/databases`, label: t('Databases'), icon: Database },
         s.can('server.automations.read') && {
           to: `${b}/automations`,

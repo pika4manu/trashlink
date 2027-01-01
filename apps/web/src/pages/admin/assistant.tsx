@@ -144,6 +144,17 @@ export function AssistantSettings({ s }: { s: Settings }) {
                     onChange={(repairsPerDay) => set({ repairsPerDay })}
                   />
                 </Field>
+                <Field
+                  label={t('Versions per server')}
+                  hint={t('How often its changes can be undone. They take storage like backups. 0: never.')}
+                >
+                  <NumberInput
+                    min={0}
+                    max={100}
+                    value={g.versions}
+                    onChange={(versions) => set({ versions })}
+                  />
+                </Field>
                 <Field label={t('Keep chats for')} hint={t('days')}>
                   <NumberInput
                     min={1}
@@ -292,6 +303,8 @@ function ModelForm({ m, onClose }: { m: Partial<Model>; onClose: () => void }) {
     model: m.model ?? '',
     key: '',
     context: m.context ?? 128_000,
+    choice: !!m.choice,
+    effort: !!m.effort,
     extra: m.extra && Object.keys(m.extra).length ? JSON.stringify(m.extra) : '',
   })
   const [bad, setBad] = useState(false)
@@ -361,6 +374,18 @@ function ModelForm({ m, onClose }: { m: Partial<Model>; onClose: () => void }) {
         >
           <PasswordInput autoComplete="off" value={f.key} onChange={(e) => set({ key: e.target.value })} />
         </Field>
+        <Toggle
+          label={t('Everyone can choose it in the chat')}
+          hint={t('Administrators always can. Exceptions for a server or role count more.')}
+          checked={f.choice}
+          onChange={(choice) => set({ choice })}
+        />
+        <Toggle
+          label={t('The effort can be chosen')}
+          hint={t('For models that understand “reasoning_effort”. More effort thinks longer and costs more.')}
+          checked={f.effort}
+          onChange={(effort) => set({ effort })}
+        />
         <details>
           <summary className="text-dim">{t('Advanced')}</summary>
           <div className="mt-3 grid gap-4">

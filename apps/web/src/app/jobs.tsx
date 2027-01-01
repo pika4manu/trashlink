@@ -19,6 +19,9 @@ const names: Record<string, string> = {
   'backup.delete': msg('Delete backup'),
   'backup.verify': msg('Check backup'),
   'backup.import': msg('Import backup'),
+  'version.save': msg('Keep a version'),
+  'version.restore': msg('Go back to a version'),
+  'version.rollback': msg('Put files back'),
   'server.install': msg('Install server'),
   'git.run': msg('Run Git'),
   'git.deploy': msg('Deploy from Git'),
@@ -203,7 +206,8 @@ const tray = store<{ open: boolean; id: string | null }>({ open: false, id: null
 export const showJob = (id: string) => tray.set({ open: true, id })
 /** Steps of a larger task. The larger one shows the progress. */
 const step = (j: Pick<Job, 'type' | 'label'>) =>
-  j.type === 'site.build' || (j.type === 'files.fetchMany' && !j.label)
+  ['site.build', 'version.save', 'version.rollback'].includes(j.type) ||
+  (j.type === 'files.fetchMany' && !j.label)
 
 function Row({ j: listed, open, onFlip }: { j: Job; open: boolean; onFlip: () => void }) {
   const j = useJob(open ? listed.id : null) ?? listed

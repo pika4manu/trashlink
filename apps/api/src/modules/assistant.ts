@@ -2,7 +2,17 @@ import { changeOf } from '@airlink/schemas'
 import type { FastifyInstance } from 'fastify'
 import { sql } from 'kysely'
 import { z } from 'zod'
-import { asModel, assertShare, available, count, keyContext, today } from '../assistant/access.ts'
+import {
+  asModel,
+  assertShare,
+  available,
+  choices,
+  count,
+  efforts,
+  keyContext,
+  pickModel,
+  today,
+} from '../assistant/access.ts'
 import { find } from '../assistant/catalog.ts'
 import { complete, endpoint } from '../assistant/llm.ts'
 import { changed, go, loadChat, type MessageMeta, partial } from '../assistant/run.ts'
@@ -15,12 +25,16 @@ import { type Actor, serverAccess } from '../core/policy.ts'
 import { getSetting } from '../core/settings.ts'
 import { db } from '../db/index.ts'
 
-const mode = z.enum(['auto', 'ask'])
+const mode = z.enum(['auto', 'ask', 'plan'])
+/** Null: what the administrator chose. */
+const choice = { modelId: z.uuid().nullable().optional(), effort: z.enum(efforts).nullable().optional() }
 const chatView = z.object({
   id: z.string(),
   title: z.string(),
   kind: z.enum(['chat', 'repair']),
   mode,
+  modelId: z.string().nullable(),
+  effort: z.enum(efforts).nullable(),
   status: z.enum(['idle', 'running', 'waiting']),
   serverId: z.string().nullable(),
   error: z.string().nullable(),
@@ -54,6 +68,8 @@ const view = (c: Chat) => ({
   title: c.title,
   kind: c.kind as 'chat',
   mode: c.mode as 'auto',
+  modelId: c.model_id,
+  effort: c.effort as 'low' | null,
   status: c.status as 'idle',
   serverId: c.server_id,
   error: c.error,
@@ -98,19 +114,32 @@ export default function assistant(app: FastifyInstance) {
       messages: z.object({ used: z.number(), limit: z.number() }).nullable(),
       /** Conversations that wait for you. */
       waiting: z.number(),
+      /** What you can choose from. Empty when the administrator decides. */
+      models: z.array(z.object({ id: z.string(), name: z.string(), effort: z.boolean() })),
+      /** The one that is used without a choice. */
+      usual: z.object({ id: z.string(), effort: z.boolean() }).nullable(),
     }),
     handler: async ({ actor }) => {
       const s = await getSetting('assistant')
       if (actor.impersonatorId || !(await available(actor)))
-        return { available: false, auto: false, messages: null, waiting: 0 }
+        return { available: false, auto: false, messages: null, waiting: 0, models: [], usual: null }
       const w = await db
         .selectFrom('ai_chats')
         .select((e) => e.fn.countAll<string>().as('n'))
         .where('user_id', '=', actor.userId)
         .where('status', '=', 'waiting')
         .executeTakeFirstOrThrow()
+      const usual = await pickModel(actor, null, 'chat')
+      const efforted = await db
+        .selectFrom('ai_models')
+        .select('effort')
+        .where('id', '=', usual.id)
+        .executeTakeFirst()
+      const list = await choices(actor)
       return {
         available: true,
+        models: list.map((m) => ({ id: m.id, name: m.name, effort: m.effort })),
+        usual: { id: usual.id, effort: !!efforted?.effort },
         auto: s.auto,
         messages:
           actor.grants.length || !s.dailyMessages
@@ -144,16 +173,34 @@ export default function assistant(app: FastifyInstance) {
       messages: z.array(messageView),
       /** What it is writing right now. */
       partial: z.string(),
+      /** What can be undone: the state of a server before the work that one message led to. */
+      versions: z.array(
+        z.object({ id: z.string(), serverId: z.string(), messageId: z.string(), undone: z.boolean() }),
+      ),
     }),
     handler: async ({ actor, params }) => {
       const c = await mine(actor, (params as any).chatId)
-      const [messages, actions] = await Promise.all([
+      const [messages, actions, versions] = await Promise.all([
         db.selectFrom('ai_messages').selectAll().where('chat_id', '=', c.id).orderBy('id').execute(),
         db.selectFrom('ai_actions').selectAll().where('chat_id', '=', c.id).orderBy('id').execute(),
+        db
+          .selectFrom('server_versions as v')
+          .innerJoin('backups as b', 'b.id', 'v.backup_id')
+          .select(['v.id', 'v.server_id', 'v.message_id', 'v.undone_by'])
+          .where('v.chat_id', '=', c.id)
+          .where('b.status', '=', 'ready')
+          .orderBy('v.id')
+          .execute(),
       ])
       return {
         ...view(c),
         partial: partial(c.id),
+        versions: versions.map((v) => ({
+          id: v.id,
+          serverId: v.server_id,
+          messageId: v.message_id ?? '',
+          undone: !!v.undone_by,
+        })),
         messages: messages.map((m) => {
           const meta = m.meta as MessageMeta
           return {
@@ -187,7 +234,16 @@ export default function assistant(app: FastifyInstance) {
     page: z.string().max(2000).default(''),
     serverId: z.uuid().nullable().default(null),
     mode: mode.optional(),
+    ...choice,
   })
+  /** A model that this person may not use is refused and not silently replaced. */
+  async function chosen(actor: Actor, b: { modelId?: string | null; effort?: string | null }) {
+    if (b.modelId && !(await choices(actor)).some((m) => m.id === b.modelId)) throw notFound('model')
+    return {
+      ...(b.modelId !== undefined ? { model_id: b.modelId } : {}),
+      ...(b.effort !== undefined ? { effort: b.effort } : {}),
+    }
+  }
   async function say(actor: Actor, chatId: string | null, b: z.output<typeof text>) {
     await usable(actor)
     await assertShare(actor, true)
@@ -200,6 +256,7 @@ export default function assistant(app: FastifyInstance) {
     if (busy.length >= 3) throw new ApiError(429, 'assistant_busy', { max: 3 })
     // A server this person cannot see is not worth an error: the page may belong to an add-on.
     const server = b.serverId ? ((await serverAccess(actor, b.serverId))?.server.id ?? null) : null
+    const use = await chosen(actor, b)
     let c: Chat
     if (chatId) {
       c = await mine(actor, chatId)
@@ -210,6 +267,7 @@ export default function assistant(app: FastifyInstance) {
         .set({
           status: 'running',
           ...(b.mode ? { mode: b.mode } : {}),
+          ...use,
           ...(server ? { server_id: c.kind === 'repair' ? c.server_id : server } : {}),
         })
         .where('id', '=', c.id)
@@ -226,6 +284,7 @@ export default function assistant(app: FastifyInstance) {
           server_id: server,
           title: b.text.replace(/\s+/g, ' ').slice(0, 60),
           mode: b.mode ?? 'auto',
+          ...use,
           status: 'running',
         })
         .returningAll()
@@ -266,12 +325,14 @@ export default function assistant(app: FastifyInstance) {
     handler: ({ actor, params, body }) => say(actor, (params as any).chatId, body),
   })
   route('PATCH /chats/:chatId', {
-    summary: 'Rename a conversation or change what the assistant may do alone',
+    summary: 'Rename a conversation, or change its model and what the assistant may do alone',
     policy: own,
-    body: z.object({ title: z.string().trim().min(1).max(80).optional(), mode: mode.optional() }),
+    body: z.object({ title: z.string().trim().min(1).max(80).optional(), mode: mode.optional(), ...choice }),
     handler: async ({ actor, params, body }) => {
       const c = await mine(actor, (params as any).chatId)
-      if (body.title || body.mode) await db.updateTable('ai_chats').set(body).where('id', '=', c.id).execute()
+      const { modelId: _, effort: _e, ...rest } = body
+      const set = { ...rest, ...(await chosen(actor, body)) }
+      if (Object.keys(set).length) await db.updateTable('ai_chats').set(set).where('id', '=', c.id).execute()
       changed(c)
     },
   })
@@ -322,6 +383,8 @@ export default function assistant(app: FastifyInstance) {
       allow: z.boolean(),
       /** Also allow the same kind of action for the rest of this conversation. */
       always: z.boolean().default(false),
+      /** With a plan: you have read and accept the EULA of Minecraft. */
+      eula: z.boolean().default(false),
     }),
     handler: async ({ actor, params, body }) => {
       await usable(actor)
@@ -347,7 +410,12 @@ export default function assistant(app: FastifyInstance) {
           for (const x of list)
             await trx
               .updateTable('ai_actions')
-              .set({ status: 'approved', elevated: strict(x), reason: null })
+              .set({
+                status: 'approved',
+                elevated: strict(x),
+                reason: null,
+                accepted: body.eula && x.tool === 'propose_plan',
+              })
               .where('id', '=', x.id)
               .where('status', '=', 'waiting')
               .execute()
@@ -363,7 +431,11 @@ export default function assistant(app: FastifyInstance) {
           targetType: 'assistant',
           targetId: c.id,
           serverId: c.server_id,
-          changes: { actions: list.map((x) => x.kind || x.tool), always: body.always },
+          changes: {
+            actions: list.map((x) => x.kind || x.tool),
+            always: body.always,
+            ...(body.eula ? { eula: true } : {}),
+          },
         })
       } else {
         await db
@@ -418,6 +490,10 @@ export default function assistant(app: FastifyInstance) {
     context: z.number().int().min(8000).max(10_000_000).default(128_000),
     extra: z.record(z.string(), z.any()).default({}),
     enabled: z.boolean().default(true),
+    /** Everybody who may use the assistant can pick it in the chat. Administrators can always. */
+    choice: z.boolean().default(false),
+    /** It understands `reasoning_effort`, so how long it thinks can be picked too. */
+    effort: z.boolean().default(false),
   })
   const modelView = modelBody.omit({ key: true }).extend({
     id: z.string(),
@@ -437,6 +513,8 @@ export default function assistant(app: FastifyInstance) {
         context: m.context,
         extra: m.extra as Record<string, unknown>,
         enabled: m.enabled,
+        choice: m.choice,
+        effort: m.effort,
         hasKey: !!m.key_enc,
         lastError: m.last_error,
       })),

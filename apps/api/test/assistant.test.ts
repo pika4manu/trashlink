@@ -362,6 +362,92 @@ test('the EULA is always a question, however it is reached', async () => {
   const c = await say(u, 'Accept the EULA')
   expect(actions(c).map((a) => a.status)).toEqual(ways.map(() => 'waiting'))
 })
+const plan = (o: object = {}): [string, object] => [
+  'propose_plan',
+  {
+    title: 'Survival for friends',
+    items: [{ name: 'LuckPerms', purpose: 'Ranks' }],
+    steps: ['Rename it', 'Start it'],
+    ...o,
+  },
+]
+test('in plan mode nothing changes before the plan is approved, and then no further question comes', async () => {
+  const u = await user()
+  const s = await server(u.id)
+  const was = await nameOf(s.id)
+  chat = (_, n) =>
+    [{ calls: [rename(s.id, 'Too early')] }, { calls: [plan()] }, { calls: [rename(s.id, 'Planned')] }][
+      n
+    ] ?? {
+      text: 'ok',
+    }
+  let c = await say(u, 'Make it nice', { mode: 'plan' })
+  expect(c.status).toBe('waiting')
+  expect(actions(c).map((a) => a.status)).toEqual(['failed', 'waiting'])
+  expect(actions(c)[0].result).toContain('propose_plan')
+  expect(await nameOf(s.id)).toBe(was)
+  expect(asked.some(guard)).toBe(false)
+  await u.call('POST', `/assistant/chats/${c.id}/decide`, { actions: [actions(c)[1].id], allow: true })
+  c = await settle(u, c.id)
+  expect(await nameOf(s.id)).toBe('Planned')
+  expect(c.mode).toBe('auto')
+  // The second look knows the plan, because the person read it
+  expect(JSON.parse(asked.find(guard)!.messages[1].content).plan.title).toBe('Survival for friends')
+})
+test('the EULA goes with the plan only when the person ticked it, and only for that server', async () => {
+  const u = await user()
+  const s = await server(u.id)
+  const other = await server(u.id)
+  const eula = (id: string): [string, object] => ['accept_minecraft_eula', { server: id }]
+  for (const [ticked, id, mode] of [
+    [true, s.id, 'idle'],
+    [false, s.id, 'waiting'],
+    [true, other.id, 'waiting'],
+  ] as const) {
+    turns = 0
+    chat = (_, n) => [{ calls: [plan({ minecraft_eula: true })] }, { calls: [eula(id)] }][n] ?? { text: 'ok' }
+    let c = await say(u, 'A Minecraft server', { page: `/servers/${s.id}`, serverId: s.id })
+    expect(c.status).toBe('waiting')
+    await u.call('POST', `/assistant/chats/${c.id}/decide`, {
+      actions: [actions(c)[0].id],
+      allow: true,
+      eula: ticked,
+    })
+    c = await settle(u, c.id)
+    expect(c.status, `${ticked} ${mode}`).toBe(mode)
+    expect(actions(c)[0].result.includes('They accepted the EULA')).toBe(ticked)
+  }
+})
+test('people pick only models they may use, and how long those think', async () => {
+  const u = await user()
+  const admin = await user('owner')
+  const add = async (o: object) =>
+    (await admin.call('POST', '/admin/assistant/models', { url, name: 'x', model: 'x', ...o })).body.id
+  const open = await add({ name: 'Open', model: 'open', choice: true, effort: true })
+  const secret = await add({ name: 'Secret', model: 'secret' })
+  expect((await u.call('GET', '/assistant')).body).toMatchObject({
+    models: [{ id: open, name: 'Open', effort: true }],
+    usual: { effort: false },
+  })
+  expect((await admin.call('GET', '/assistant')).body.models).toHaveLength(3)
+  expect((await u.call('POST', '/assistant/chats', { text: 'hi', modelId: secret })).status).toBe(404)
+  const c = await say(u, 'hi', { modelId: open, effort: 'high' })
+  const used = () => asked.filter((a) => !guard(a) && !naming(a)).at(-1) as any
+  expect(used()).toMatchObject({ model: 'open', reasoning_effort: 'high' })
+  expect(c).toMatchObject({ modelId: open, effort: 'high' })
+  // The choice ends with the permission for it, and a model that cannot think gets no effort
+  await admin.call('PATCH', `/admin/assistant/models/${open}`, { choice: false })
+  await u.call('POST', `/assistant/chats/${c.id}/messages`, { text: 'again' })
+  await settle(u, c.id)
+  expect(used().model).toBe('m1')
+  expect(used().reasoning_effort).toBeUndefined()
+  // A rule of the administrator counts more
+  await admin.call('PATCH', `/admin/assistant/models/${open}`, { choice: true })
+  const s = await server(u.id)
+  await setSetting('assistant', { enabled: true, rules: [{ type: 'server', id: s.id, model }] })
+  await say(u, 'hi', { modelId: open, serverId: s.id })
+  expect(used().model).toBe('m1')
+})
 test('daily limits, keys that never come back, and errors of the service', async () => {
   const u = await user()
   await setSetting('assistant', { enabled: true, dailyMessages: 1 })

@@ -39,10 +39,15 @@ Two things need you. A virtual machine opens with the SSH keys of your account, 
 
 ## What it does alone
 
-Reading never needs a click. For changes there are two modes, below the message field:
+Reading never needs a click. For changes there are three modes, below the message field:
 
 - **Automatic:** what you asked for runs at once. A second request to the model checks every change. That check sees only your messages and the planned change, not the files and consoles that the assistant read. Everything you did not mention waits for your click.
+- **Plan first:** it looks around and shows a plan with everything it will install or set up and what that is good for. Nothing changes before you select **Build it**. Then it works without further questions, as long as it keeps to the plan.
 - **Ask every time:** every change waits.
+
+For a new Minecraft server it shows a plan in the automatic mode too, because you have to accept the EULA anyway. You do both in one step.
+
+Longer work appears as a checklist. When something new is ready, a card shows its state and address with a button to copy it.
 
 These always wait, whatever you wrote: everything for which the panel asks for your password, such as deleting a server, and the EULA of Minecraft. Several changes are confirmed together, and you can take single ones out.
 
@@ -50,12 +55,27 @@ It can never reach passwords, two-step login, keys, login services, secrets or i
 
 The activity log shows **with the assistant** next to everything it did.
 
+## Undo
+
+Before the assistant changes files or startup settings of a server, the panel keeps how they were. Select **Undo** below its answer, or open the page **Versions** of the server to go back further.
+
+- Going back also takes away what came later, including your own changes. The state before that is kept too, so you can undo the undo.
+- Worlds, player data, databases, uploads and logs are neither kept nor changed. Use [backups](../backups/) for those.
+- A running server restarts.
+- It needs the right **Restore backups**. The start command only goes back if you may change it.
+- The newest 10 versions of each server are kept. Administrators choose another number under **Versions per server**, and 0 turns them off. They lie in the default backup storage and do not count against the limit of backups.
+- The node needs the daemon of this version. What the assistant does to people, nodes, virtual machines and settings of the panel has no undo.
+
+## Model and effort
+
+Below the message field you can choose the model and how long it thinks. Administrators see all models. Others see the ones with **Everyone can choose it in the chat**, and the effort only for models with **The effort can be chosen**. An exception for a server, node, egg or role counts more than the choice.
+
 ## Repair after a crash
 
 Choose under **Settings → After a crash** of a server what happens, or in the administration for all servers:
 
 - **Find the cause and suggest a repair:** the owner gets a message and decides.
-- **Find the cause and repair it:** it creates a backup, changes the configuration, updates or turns off a broken plugin, and starts the server again. It changes nothing but this server, and it is told never to delete worlds or player data.
+- **Find the cause and repair it:** it keeps the present state, changes the configuration, updates or turns off a broken plugin, and starts the server again. It changes nothing but this server, and it is told never to delete worlds or player data.
 
 It starts about 20 seconds after the crash. If the automatic restart helped, nothing happens until the next crash within ten minutes. By default there are at most three repairs for each server and day.
 
