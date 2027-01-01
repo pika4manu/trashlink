@@ -120,6 +120,12 @@ const server = z
 const path = z.string().min(1).max(4096).describe('Path relative to the folder of the server')
 const S = (id: string) => `/servers/${id}`
 const isEula = (p: string) => /(^|\/)eula\.txt$/i.test(p)
+async function nodeCalled(c: Ctx, name: string) {
+  const all: { id: string; name: string }[] = await get(c, '/admin/nodes')
+  const hit = all.find((n) => n.name.toLowerCase() === name.toLowerCase())
+  if (!hit) throw new ToolError(`There is no node called that. Nodes: ${all.map((n) => n.name).join(', ')}`)
+  return hit.id
+}
 const folderOf = (p: string) => p.slice(0, Math.max(0, p.lastIndexOf('/')))
 
 const brief = (s: any) => ({
@@ -167,15 +173,21 @@ const docs = new URL(
 export const tools: Record<string, Tool> = {
   list_servers: tool({
     description:
-      'Lists servers and websites with their state. `mine` are the ones of this person; `all` adds the ones an administrator may see.',
+      'Lists servers and websites with their state. `mine` are the ones of this person; `all` adds the ones an administrator may see. With `node` only the ones on that node, of everybody. There is more as long as `nextCursor` is set.',
     input: z.object({
       search: z.string().max(100).optional(),
-      scope: z.enum(['mine', 'all']).default('mine'),
+      scope: z.enum(['mine', 'all']).optional().describe('mine, or all with a node, when left out'),
+      node: z.string().min(1).max(100).optional().describe('Id or name of a node'),
       kind: z.enum(['server', 'site', 'all']).default('all'),
       cursor: z.string().optional(),
     }),
     async run(i, c) {
-      const r = await get(c, `/servers${q({ ...i, limit: 50 })}`)
+      const { node, ...rest } = i
+      const nodeId = node && (z.uuid().safeParse(node).success ? node : await nodeCalled(c, node))
+      const r = await get(
+        c,
+        `/servers${q({ ...rest, scope: i.scope ?? (node ? 'all' : 'mine'), nodeId, limit: 50 })}`,
+      )
       return { items: r.items.map(brief), nextCursor: r.nextCursor }
     },
   }),

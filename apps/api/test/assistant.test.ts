@@ -263,6 +263,73 @@ test('deleting servers in bulk takes one click and a recent password', async () 
         ?.deleted_at,
     ).toBeTruthy()
 })
+test('empties a node with more servers than fit into one answer', async () => {
+  const u = await user('owner')
+  const stranger = await user()
+  const first = await server(stranger.id)
+  const elsewhere = await server(u.id)
+  const row = await db.selectFrom('servers').selectAll().where('id', '=', first.id).executeTakeFirstOrThrow()
+  const copies = Array.from({ length: 54 }, () => {
+    const id = uuidv7()
+    return { ...row, id, short_id: id.slice(-8), name: `many-${id.slice(-8)}` }
+  })
+  const json = (x: unknown) => JSON.stringify(x) as any
+  await db
+    .insertInto('servers')
+    .values(
+      copies.map((x) => ({
+        ...x,
+        limits: json(x.limits),
+        feature_limits: json(x.feature_limits),
+        crash_policy: json(x.crash_policy),
+        features: json(x.features),
+      })),
+    )
+    .execute()
+  const node = await db
+    .selectFrom('nodes')
+    .select(['id', 'name'])
+    .where('id', '=', row.node_id)
+    .executeTakeFirstOrThrow()
+  const result = (m: any) => JSON.parse(m.content.replace(/<[^>]*>/g, ''))
+  const found: string[] = []
+  // Does what a careful model does, and asks for everything at once
+  chat = (r) => {
+    const last = r.messages.at(-1)
+    if (last.role === 'user' && last.content.startsWith('[From the panel')) {
+      expect(last.content).toContain('last 15 of your calls')
+      return { calls: found.slice(40).map(remove) }
+    }
+    if (last.role === 'user') return { calls: [['list_servers', { node: node.name }]] }
+    if (!last.content.includes('nextCursor')) return { calls: [['list_servers', { node: node.id }]] }
+    const { items, nextCursor } = result(last)
+    if (!items.length) return { text: 'The node is empty.' }
+    found.push(...items.map((x: any) => x.id))
+    return nextCursor
+      ? { calls: [['list_servers', { node: node.id, cursor: nextCursor }]] }
+      : { calls: found.map(remove) }
+  }
+  const remove = (id: string): [string, object] => [
+    'call_api',
+    { purpose: 'Delete', method: 'DELETE', path: `/servers/${id}` },
+  ]
+  let c = await say(u, 'Remove every server on this node', { page: `/admin/nodes/${node.id}` })
+  const rounds: number[] = []
+  while (c.status === 'waiting') {
+    const open = actions(c).filter((x) => x.status === 'waiting')
+    rounds.push(open.length)
+    await u.call('POST', `/assistant/chats/${c.id}/decide`, { actions: open.map((x) => x.id), allow: true })
+    c = await settle(u, c.id)
+  }
+  expect(rounds).toEqual([40, 15])
+  expect(last(c).content).toBe('The node is empty.')
+  const left = await db.selectFrom('servers').select('id').where('deleted_at', 'is', null).execute()
+  expect(left.map((x) => x.id)).toContain(elsewhere.id)
+  expect(left.filter((x) => found.includes(x.id))).toEqual([])
+  expect(new Set(found).size).toBe(55)
+  // The note is for the model, the person never wrote it
+  expect(c.messages.filter((m: any) => m.role === 'user')).toHaveLength(1)
+})
 test('it has the rights of its person and no more', async () => {
   const [owner, sub] = [await user(), await user()]
   const s = await server(owner.id)

@@ -26,6 +26,8 @@ import { checker, naming, system } from './prompts.ts'
 import { allTools, type Ctx, refused, ToolError, tools, wrap } from './tools.ts'
 
 const STEPS = 60
+/** The most calls in one answer. A person has to be able to read what they confirm. */
+const AT_ONCE = 40
 type Chat = Awaited<ReturnType<typeof loadChat>> & {}
 export const loadChat = (id: string) =>
   db.selectFrom('ai_chats').selectAll().where('id', '=', id).executeTakeFirst()
@@ -39,6 +41,8 @@ export interface MessageMeta {
   model?: string
   reasoning?: string
   stopped?: boolean
+  /** Assistant: how many calls were left out, because it wanted too many at once. */
+  left?: number
 }
 /** PostgreSQL stores no zero characters, and programs print them. */
 const clean = (s: string) => s.replaceAll('\0', '')
@@ -130,6 +134,12 @@ export function history([messages, actions]: Rows, model: Model, used: number): 
       })),
     })
     for (const a of mine) out.push({ role: 'tool', id: a.call_id, content: a.result ?? 'Not done.' })
+    // Otherwise the model takes them for done and says so.
+    if (meta.left && mine.length)
+      out.push({
+        role: 'user',
+        content: `[From the panel, not from the person: the last ${meta.left} of your calls were not run, because ${AT_ONCE} is the most at once. Nothing happened there. If they are still wanted, call them again now.]`,
+      })
   }
   // Long conversations: old results go first, then the oldest turns. The newest stay whole.
   let total = used + out.reduce((n, m) => n + size(m), 0)
@@ -535,7 +545,7 @@ async function save(
   signal: AbortSignal,
 ) {
   const id = uuidv7()
-  const list = r.calls.slice(0, 40).map((c) => {
+  const list = r.calls.slice(0, AT_ONCE).map((c) => {
     const t = Object.hasOwn(tools, c.name) ? tools[c.name] : undefined
     let input: any = {}
     let wrong = t ? '' : `There is no tool ${c.name}.`
@@ -580,6 +590,7 @@ async function save(
         meta: json({
           model: model.id,
           ...(r.reasoning ? { reasoning: r.reasoning } : {}),
+          ...(r.calls.length > AT_ONCE ? { left: r.calls.length - AT_ONCE } : {}),
         } satisfies MessageMeta),
       })
       .execute()

@@ -28,6 +28,7 @@ Some things you can ask for:
 - "Create a website for my sports club."
 - "I need a Debian machine with Docker."
 - "Delete all Fabric servers that are off."
+- "Remove every server on this node."
 - "Which plugins are outdated? Update them and restart at night."
 - "Explain how I connect my domain."
 
@@ -49,7 +50,7 @@ For a new Minecraft server it shows a plan in the automatic mode too, because yo
 
 Longer work appears as a checklist. When something new is ready, a card shows its state and address with a button to copy it.
 
-These always wait, whatever you wrote: everything for which the panel asks for your password, such as deleting a server, and the EULA of Minecraft. Several changes are confirmed together, and you can take single ones out.
+These always wait, whatever you wrote: everything for which the panel asks for your password, such as deleting a server, and the EULA of Minecraft. Several changes are confirmed together, and you can take single ones out. At most 40 are shown at once. For more, such as all servers of a large node, it comes back with the next ones until nothing is left.
 
 It can never reach passwords, two-step login, keys, login services, secrets or its own settings.
 
