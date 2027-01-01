@@ -52349,6 +52349,9 @@
                 "sensitive": {
                  "type": "boolean"
                 },
+                "admin": {
+                 "type": "boolean"
+                },
                 "status": {
                  "type": "string",
                  "enum": [
@@ -52381,6 +52384,7 @@
                 "input",
                 "changes",
                 "sensitive",
+                "admin",
                 "status",
                 "reason",
                 "result"
